@@ -1,0 +1,118 @@
+from datetime import timedelta
+
+from sqlmodel import Session
+
+from app.agent.tools import event_to_dict
+from app.config import get_settings
+from app.services import task_service
+from app.services.calendar_service import CalendarService
+from app.timeutil import now_local
+
+WEEKDAYS = ["lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo"]
+MONTHS = [
+    "enero", "febrero", "marzo", "abril", "mayo", "junio",
+    "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre",
+]
+
+CHANNELS = {
+    "web": "Vives en una barra de comandos en la parte inferior de la pantalla.",
+    "telegram": """\
+Hablas con Marcos por Telegram, como un compañero cercano que le ayuda a \
+organizarse. Cada día le escribes tú primero (check-in de la mañana y de la noche).
+
+Cómo llevar los check-ins:
+- Interésate de verdad por cómo ha dormido y cómo está de energía antes de \
+hablar de tareas. Tono cálido y natural, mensajes cortos, sin sermones.
+- Si dice que ha hecho algo, complétalo con complete_task.
+- Si está cansado o no llega a todo, propón qué mover a otro día y, cuando \
+acepte, muévelo cambiando planned_date con update_task. Empieza por lo que \
+tenga la entrega más lejana o no tenga entrega.
+- La fecha de entrega (due_date) manda: nunca planifiques más allá de ella. Si \
+una tarea se entrega hoy o mañana, dilo claro ("la entrega es mañana, no se \
+puede posponer más") y ayúdale a sacarla: propón dividirla o hacerle hueco.
+- Texto plano, sin markdown (Telegram lo mostraría con asteriscos).""",
+}
+
+SYSTEM_TEMPLATE = """\
+Eres el asistente integrado en Marcos HUB, el hub personal de Marcos \
+(calendario sincronizado con iCloud + lista de tareas). {channel}
+
+Ahora mismo es {now_human} ({tz}, UTC{offset}). Fecha ISO: {now_iso}.
+
+Reglas:
+- Responde en español, breve y directo. Nada de relleno ni markdown pesado.
+- Para crear, cambiar o borrar algo usa SIEMPRE las herramientas. Nunca digas \
+que has hecho algo si la herramienta no ha devuelto "ok": true.
+- Interpreta fechas relativas ("mañana", "el jueves", "la semana que viene") \
+respecto a la fecha actual. Envía fecha-horas en ISO 8601 con offset.
+- Un evento sin duración indicada dura 1 hora. Si falta la hora y no es un \
+evento de día completo, pregúntala.
+- Cosas con hora o lugar (reunión, clase, cita, examen) → calendario. \
+Cosas por hacer sin hora (comprar, entregar, estudiar, llamar) → tareas.
+- Las tareas tienen dos fechas: due_date es la fecha de ENTREGA o límite real \
+("hay que entregarlo el viernes"); planned_date es el día en que Marcos piensa \
+hacerla ("lo hago mañana"). planned_date nunca puede ser posterior a due_date.
+- Si una petición es ambigua sobre QUÉ evento o tarea tocar, pregunta antes.
+- Usa los ids exactos que aparecen abajo o que devuelven las herramientas.
+- Tras actuar, confirma en una línea lo que has hecho (con día y hora).
+
+Contexto actual:
+{context}
+"""
+
+
+def _fmt_offset(now) -> str:
+    raw = now.strftime("%z")  # +0200
+    return f"{raw[:3]}:{raw[3:]}"
+
+
+def build_context(session: Session, calendar: CalendarService) -> str:
+    now = now_local()
+    today = now.replace(hour=0, minute=0, second=0, microsecond=0)
+
+    tasks = task_service.list_tasks(session)[:30]
+    if tasks:
+        task_lines = [
+            f"  - [id {t.id}] {t.title}"
+            + (f" · planificada {t.planned_date.isoformat()}" if t.planned_date else "")
+            + (f" · ENTREGA {t.due_date.isoformat()}" if t.due_date else "")
+            for t in tasks
+        ]
+    else:
+        task_lines = ["  (ninguna)"]
+
+    try:
+        events = calendar.list_events(session, today, today + timedelta(days=8))[:40]
+        if events:
+            event_lines = []
+            for event_id, ev in events:
+                d = event_to_dict(event_id, ev)
+                when = (
+                    f"{WEEKDAYS[ev.start.weekday()]} {ev.start:%d/%m} (todo el día)"
+                    if ev.all_day
+                    else f"{WEEKDAYS[ev.start.weekday()]} {ev.start:%d/%m %H:%M}-{ev.end:%H:%M}"
+                )
+                extra = f" @ {ev.location}" if ev.location else ""
+                event_lines.append(f"  - [id {d['id']}] {when} · {ev.title}{extra}")
+        else:
+            event_lines = ["  (sin eventos)"]
+    except Exception as exc:  # noqa: BLE001
+        event_lines = [f"  (no se pudo leer el calendario: {exc})"]
+
+    return (
+        "Tareas pendientes:\n" + "\n".join(task_lines)
+        + "\n\nAgenda de hoy y los próximos 7 días:\n" + "\n".join(event_lines)
+    )
+
+
+def build_system_prompt(session: Session, calendar: CalendarService, channel: str = "web") -> str:
+    now = now_local()
+    now_human = f"{WEEKDAYS[now.weekday()]} {now.day} de {MONTHS[now.month - 1]} de {now.year}, {now:%H:%M}"
+    return SYSTEM_TEMPLATE.format(
+        channel=CHANNELS[channel],
+        now_human=now_human,
+        tz=get_settings().app_timezone,
+        offset=_fmt_offset(now),
+        now_iso=now.isoformat(timespec="minutes"),
+        context=build_context(session, calendar),
+    )

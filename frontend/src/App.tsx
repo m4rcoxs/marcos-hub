@@ -1,0 +1,114 @@
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useEffect } from "react";
+import { ArchiveView } from "./components/Archive/ArchiveView";
+import { Calendar } from "./components/Calendar/Calendar";
+import { Upcoming } from "./components/Calendar/Upcoming";
+import { ChatBar } from "./components/ChatBar/ChatBar";
+import { ComingSoon } from "./components/ComingSoon";
+import { BookIcon, FolderIcon, RingIcon } from "./components/icons";
+import { Login } from "./components/Login";
+import { MenuButton, Sidebar } from "./components/Menu/Menu";
+import { SettingsView } from "./components/Settings/SettingsView";
+import { TodoList } from "./components/TodoList/TodoList";
+import { useServerEvents } from "./hooks/useServerEvents";
+import { api, setUnauthorizedHandler } from "./lib/api";
+import { fmtLongDate } from "./lib/dates";
+import { applyTheme, useUI } from "./stores/uiStore";
+
+const greeting = () => {
+  const h = new Date().getHours();
+  if (h < 6) return "Buenas noches";
+  if (h < 13) return "Buenos días";
+  if (h < 21) return "Buenas tardes";
+  return "Buenas noches";
+};
+
+export default function App() {
+  const qc = useQueryClient();
+  const theme = useUI((s) => s.theme);
+  const auth = useQuery({ queryKey: ["auth"], queryFn: api.me, staleTime: Infinity });
+
+  // Si una petición devuelve 401 (sesión caducada), se vuelve a la pantalla de entrada.
+  useEffect(() => setUnauthorizedHandler(() => qc.invalidateQueries({ queryKey: ["auth"] })), [qc]);
+
+  // Si el tema es "Sistema", sigue los cambios del sistema operativo.
+  useEffect(() => {
+    applyTheme(theme);
+    if (theme !== "system") return;
+    const mq = matchMedia("(prefers-color-scheme: dark)");
+    const onChange = () => applyTheme("system");
+    mq.addEventListener("change", onChange);
+    return () => mq.removeEventListener("change", onChange);
+  }, [theme]);
+
+  if (auth.isPending) return null;
+  if (auth.isError) {
+    return (
+      <div className="grid min-h-dvh place-items-center px-6 text-center">
+        <div>
+          <p className="text-[17px] font-semibold text-ink">No se puede conectar con el servidor</p>
+          <button onClick={() => auth.refetch()} className="mt-3 text-[17px] text-accent active:opacity-60">
+            Reintentar
+          </button>
+        </div>
+      </div>
+    );
+  }
+  return auth.data.authenticated ? <Shell /> : <Login />;
+}
+
+function Shell() {
+  useServerEvents();
+  const { view, sidebarOpen } = useUI();
+
+  return (
+    <div className="flex min-h-dvh">
+      <Sidebar />
+
+      <div className="min-w-0 flex-1">
+        <header className="sticky top-0 z-20 bg-bg/80 pt-[env(safe-area-inset-top)] backdrop-blur-xl">
+          <div className="flex h-14 items-center px-3 sm:px-5">{!sidebarOpen && <MenuButton />}</div>
+        </header>
+
+        <main className="mx-auto max-w-6xl px-4 pb-44 sm:px-8">
+          {view === "dashboard" && (
+            <>
+              <p className="text-[13px] font-semibold uppercase tracking-wide text-muted">
+                {fmtLongDate(new Date())}
+              </p>
+              <h1 className="mb-6 text-[34px] font-bold leading-tight tracking-tight text-ink">{greeting()}, Marcos</h1>
+              <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
+                <div className="order-2 lg:order-1">
+                  <Calendar />
+                </div>
+                <div className="order-1 space-y-5 lg:order-2">
+                  <Upcoming />
+                  <TodoList />
+                </div>
+              </div>
+            </>
+          )}
+          {view === "school" && (
+            <ComingSoon title="Escolar" icon={<BookIcon width={26} height={26} />}>
+              Asignaturas, entregas, exámenes y apuntes.
+            </ComingSoon>
+          )}
+          {view === "projects" && (
+            <ComingSoon title="Proyectos" icon={<FolderIcon width={26} height={26} />}>
+              Tus proyectos personales, con sus tareas y su progreso.
+            </ComingSoon>
+          )}
+          {view === "habits" && (
+            <ComingSoon title="Hábitos" icon={<RingIcon width={26} height={26} />}>
+              Seguimiento diario de hábitos y rachas.
+            </ComingSoon>
+          )}
+          {view === "archive" && <ArchiveView />}
+          {view === "settings" && <SettingsView />}
+        </main>
+
+        <ChatBar />
+      </div>
+    </div>
+  );
+}

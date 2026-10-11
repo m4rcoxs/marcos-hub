@@ -1,0 +1,60 @@
+"""Entradas que no vienen del navegador: el webhook de Telegram y el cron de
+los check-ins. No usan la sesión de la app; cada una trae su propio secreto."""
+
+import asyncio
+import hmac
+import logging
+
+from fastapi import APIRouter, HTTPException, Request
+
+from app.auth import bearer_ok
+from app.config import get_settings
+from app.kv import kv_get, kv_set
+from app.runtime import get_telegram
+
+log = logging.getLogger(__name__)
+router = APIRouter(tags=["hooks"])
+
+LAST_UPDATE_KEY = "telegram.last_update_id"
+
+
+def _is_new(update_id: int) -> bool:
+    """Telegram reenvía un mensaje si tardamos en contestar: que no se procese dos veces."""
+    last = kv_get(LAST_UPDATE_KEY)
+    if last is not None and update_id <= int(last):
+        return False
+    kv_set(LAST_UPDATE_KEY, str(update_id))
+    return True
+
+
+@router.post("/api/telegram/webhook")
+async def telegram_webhook(request: Request):
+    settings = get_settings()
+    bot = get_telegram()
+    if bot is None or not settings.telegram_webhook_secret:
+        raise HTTPException(404)
+    received = request.headers.get("x-telegram-bot-api-secret-token", "")
+    if not hmac.compare_digest(received, settings.telegram_webhook_secret):
+        raise HTTPException(403)
+
+    update = await request.json()
+    update_id = update.get("update_id")
+    if isinstance(update_id, int) and not await asyncio.to_thread(_is_new, update_id):
+        return {"ok": True, "duplicate": True}
+    try:
+        await bot.handle_update(update)
+    except Exception:  # noqa: BLE001
+        # Se responde 200 igualmente: con un error Telegram reintentaría en bucle.
+        log.exception("Telegram: error procesando el webhook")
+    return {"ok": True}
+
+
+@router.api_route("/api/cron/tick", methods=["GET", "POST"])
+async def cron_tick(request: Request):
+    """Lo llama un programador externo cada pocos minutos. Envía los
+    check-ins que toquen (la hora se decide aquí, en hora local)."""
+    if not bearer_ok(request, get_settings().cron_secret):
+        raise HTTPException(403)
+    bot = get_telegram()
+    sent = await bot.run_due_checkins() if bot else []
+    return {"ok": True, "sent": sent}

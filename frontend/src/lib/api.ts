@@ -1,0 +1,84 @@
+import type { AppStatus, AuthState, CalEvent, ChatStreamEvent, Task } from "./types";
+
+/** Lo registra App: qué hacer cuando el servidor dice que la sesión ya no vale. */
+let onUnauthorized = () => {};
+export const setUnauthorizedHandler = (fn: () => void) => {
+  onUnauthorized = fn;
+};
+
+async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  const res = await fetch(path, {
+    ...init,
+    headers: { "Content-Type": "application/json", ...init?.headers },
+  });
+  if (res.status === 401 && !path.startsWith("/api/auth/")) onUnauthorized();
+  if (!res.ok) {
+    let detail = res.statusText;
+    try {
+      detail = (await res.json()).detail ?? detail;
+    } catch {
+      /* respuesta sin JSON */
+    }
+    throw new Error(detail);
+  }
+  return (res.status === 204 ? undefined : await res.json()) as T;
+}
+
+const json = (body: unknown) => JSON.stringify(body);
+
+export const api = {
+  // ── Tareas ──
+  listTasks: (archived = false) => request<Task[]>(`/api/tasks?archived=${archived}`),
+  createTask: (title: string) => request<Task>("/api/tasks", { method: "POST", body: json({ title }) }),
+  updateTask: (id: number, changes: Partial<{ title: string; completed: boolean; due_date: string | null }>) =>
+    request<Task>(`/api/tasks/${id}`, { method: "PATCH", body: json(changes) }),
+  moveTask: (id: number, prev_id: number | null, next_id: number | null) =>
+    request<Task>(`/api/tasks/${id}/move`, { method: "POST", body: json({ prev_id, next_id }) }),
+  deleteTask: (id: number) => request<void>(`/api/tasks/${id}`, { method: "DELETE" }),
+
+  // ── Calendario ──
+  listEvents: (start: Date, end: Date) =>
+    request<CalEvent[]>(
+      `/api/calendar/events?start=${encodeURIComponent(start.toISOString())}&end=${encodeURIComponent(end.toISOString())}`,
+    ),
+  syncCalendar: () => request<{ changed: boolean }>("/api/calendar/sync", { method: "POST" }),
+
+  status: () => request<AppStatus>("/api/status"),
+
+  // ── Sesión ──
+  me: () => request<AuthState>("/api/auth/me"),
+  login: (password: string) => request<AuthState>("/api/auth/login", { method: "POST", body: json({ password }) }),
+  logout: () => request<AuthState>("/api/auth/logout", { method: "POST" }),
+
+  // ── Chat (NDJSON en streaming) ──
+  async chat(
+    messages: { role: "user" | "assistant"; content: string }[],
+    onEvent: (ev: ChatStreamEvent) => void,
+    signal?: AbortSignal,
+  ) {
+    const res = await fetch("/api/chat", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: json({ messages }),
+      signal,
+    });
+    if (res.status === 401) onUnauthorized();
+    if (!res.ok || !res.body) throw new Error(`Error ${res.status} al hablar con el agente`);
+
+    const reader = res.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = "";
+    for (;;) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+      let newline: number;
+      while ((newline = buffer.indexOf("\n")) >= 0) {
+        const line = buffer.slice(0, newline).trim();
+        buffer = buffer.slice(newline + 1);
+        if (line) onEvent(JSON.parse(line) as ChatStreamEvent);
+      }
+    }
+    if (buffer.trim()) onEvent(JSON.parse(buffer) as ChatStreamEvent);
+  },
+};

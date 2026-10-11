@@ -1,0 +1,22 @@
+import os
+import tempfile
+
+# BD temporal y sin iCloud ni IA real, ANTES de importar la app.
+_tmp = tempfile.mkdtemp()
+os.environ["DATABASE_URL"] = f"sqlite:///{_tmp}/test.db"
+os.environ["ICLOUD_USER"] = ""
+os.environ["ICLOUD_APP_PASSWORD"] = ""
+os.environ["LLM_API_KEY"] = ""
+for _name in ("TELEGRAM_BOT_TOKEN", "TELEGRAM_WEBHOOK_SECRET", "CRON_SECRET", "APP_PASSWORD", "VERCEL"):
+    os.environ[_name] = ""
+
+import pytest  # noqa: E402
+from fastapi.testclient import TestClient  # noqa: E402
+
+from app.main import app  # noqa: E402
+
+
+@pytest.fixture()
+def client():
+    with TestClient(app) as c:
+        yield c

@@ -1,0 +1,68 @@
+import {
+  closestCenter,
+  DndContext,
+  KeyboardSensor,
+  PointerSensor,
+  useSensor,
+  useSensors,
+  type DragEndEvent,
+} from "@dnd-kit/core";
+import { restrictToVerticalAxis } from "./restrictToVerticalAxis";
+import { arrayMove, SortableContext, sortableKeyboardCoordinates, verticalListSortingStrategy } from "@dnd-kit/sortable";
+import { AnimatePresence } from "motion/react";
+import { useTaskActions, useTasks } from "../../hooks/useTasks";
+import { AddTask } from "./AddTask";
+import { TodoItem } from "./TodoItem";
+
+export function TodoList() {
+  const { data: tasks = [], isLoading } = useTasks();
+  const actions = useTaskActions();
+
+  const sensors = useSensors(
+    // 5 px de margen: un clic normal no inicia un arrastre.
+    useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
+    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
+  );
+
+  const onDragEnd = ({ active, over }: DragEndEvent) => {
+    if (!over || active.id === over.id) return;
+    const from = tasks.findIndex((t) => t.id === active.id);
+    const to = tasks.findIndex((t) => t.id === over.id);
+    actions.move.mutate({ id: Number(active.id), ordered: arrayMove(tasks, from, to) });
+  };
+
+  return (
+    <section className="card flex min-h-0 flex-col">
+      <header className="mb-2 flex items-baseline justify-between">
+        <h2 className="text-[17px] font-semibold text-ink">Tareas</h2>
+        {tasks.length > 0 && <span className="text-[15px] font-semibold tabular-nums text-accent">{tasks.length}</span>}
+      </header>
+
+      <AddTask onAdd={(title) => actions.add.mutate(title)} />
+
+      <div className="-mx-2 mt-2 min-h-0 overflow-y-auto px-2 lg:max-h-[calc(100dvh-30rem)] lg:min-h-40">
+        <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd} modifiers={[restrictToVerticalAxis]}>
+          <SortableContext items={tasks.map((t) => t.id)} strategy={verticalListSortingStrategy}>
+            <ul>
+              <AnimatePresence initial={false}>
+                {tasks.map((task) => (
+                  <TodoItem
+                    key={task.id}
+                    task={task}
+                    onComplete={() => actions.complete.mutate(task.id)}
+                    onRename={(title) => actions.rename.mutate({ id: task.id, title })}
+                    onDelete={() => actions.remove.mutate(task.id)}
+                  />
+                ))}
+              </AnimatePresence>
+            </ul>
+          </SortableContext>
+        </DndContext>
+
+        {!isLoading && tasks.length === 0 && (
+          <p className="py-8 text-center text-[15px] text-muted">Nada pendiente</p>
+        )}
+      </div>
+    </section>
+  );
+}

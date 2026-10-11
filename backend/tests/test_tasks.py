@@ -1,0 +1,23 @@
+def test_task_lifecycle(client):
+    a = client.post("/api/tasks", json={"title": "A"}).json()
+    b = client.post("/api/tasks", json={"title": "B"}).json()
+    c = client.post("/api/tasks", json={"title": "C"}).json()
+
+    # Las nuevas entran arriba: C, B, A
+    titles = [t["title"] for t in client.get("/api/tasks").json()]
+    assert titles[:3] == ["C", "B", "A"]
+
+    # Mover A entre C y B → C, A, B
+    client.post(f"/api/tasks/{a['id']}/move", json={"prev_id": c["id"], "next_id": b["id"]})
+    titles = [t["title"] for t in client.get("/api/tasks").json()]
+    assert titles[:3] == ["C", "A", "B"]
+
+    # Completar B lo manda al archivo
+    client.patch(f"/api/tasks/{b['id']}", json={"completed": True})
+    assert "B" not in [t["title"] for t in client.get("/api/tasks").json()]
+    assert "B" in [t["title"] for t in client.get("/api/tasks?archived=true").json()]
+
+    # Restaurar y borrar
+    client.patch(f"/api/tasks/{b['id']}", json={"completed": False})
+    assert client.delete(f"/api/tasks/{b['id']}").status_code == 204
+    assert client.patch(f"/api/tasks/{b['id']}", json={"title": "x"}).status_code == 404

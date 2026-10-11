@@ -1,0 +1,84 @@
+import asyncio
+import logging
+from contextlib import asynccontextmanager
+
+from fastapi import Depends, FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+
+from app import auth
+from app.api import calendar, chat, events, hooks, tasks
+from app.auth import require_login
+from app.config import get_settings
+from app.db import init_db
+from app.event_bus import bus
+from app.runtime import get_telegram
+from app.services.calendar_service import get_calendar_service
+
+logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
+# httpx registra cada URL a nivel INFO, y la de Telegram lleva el token.
+logging.getLogger("httpx").setLevel(logging.WARNING)
+
+# Al importar y no en el arranque: una función serverless puede atender su
+# primera petición sin haber pasado por `lifespan`.
+init_db()
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    """Tareas en segundo plano. Solo existen con un proceso persistente
+    (desarrollo local); en serverless las sustituyen el webhook y el cron."""
+    settings = get_settings()
+    background: list[asyncio.Task] = []
+    if not settings.serverless:
+        bus.bind_loop(asyncio.get_running_loop())
+        cal = get_calendar_service()
+        if cal.provider.remote:
+            background.append(asyncio.create_task(cal.run_sync_loop()))
+        if settings.telegram_polling:
+            background.append(asyncio.create_task(get_telegram().run()))
+    try:
+        yield
+    finally:
+        for task in background:
+            task.cancel()
+
+
+app = FastAPI(title="Marcos HUB", lifespan=lifespan)
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=get_settings().cors_origins,
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+private = [Depends(require_login)]
+app.include_router(auth.router)
+app.include_router(hooks.router)  # cada entrada valida su propio secreto
+app.include_router(tasks.router, dependencies=private)
+app.include_router(calendar.router, dependencies=private)
+app.include_router(chat.router, dependencies=private)
+app.include_router(events.router, dependencies=private)
+
+
+@app.get("/api/status", dependencies=private)
+def status():
+    settings = get_settings()
+    cal = get_calendar_service()
+    bot = get_telegram()
+    return {
+        # "off" | "needs_chat_id" | "on"
+        "telegram": "off" if bot is None else ("on" if bot.chat_id else "needs_chat_id"),
+        "telegram_mode": None if bot is None else ("polling" if settings.telegram_polling else "webhook"),
+        "telegram_error": bot.last_error if bot else None,
+        "checkin_morning": settings.checkin_morning or None,
+        "checkin_evening": settings.checkin_evening or None,
+        "calendar_source": cal.provider.source,
+        "calendar_last_sync": cal.last_sync,
+        "calendar_error": cal.last_error,
+        "llm_provider": settings.llm_provider if settings.llm_api_key else None,
+        "llm_model": settings.llm_model if settings.llm_api_key else None,
+        "timezone": settings.app_timezone,
+        "login": bool(settings.app_password),
+    }

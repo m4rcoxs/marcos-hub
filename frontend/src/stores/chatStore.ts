@@ -1,0 +1,79 @@
+import { create } from "zustand";
+import { api } from "../lib/api";
+import { queryClient } from "../lib/queryClient";
+
+export interface ToolStep {
+  label: string;
+  ok: boolean;
+}
+
+export interface ChatTurn {
+  id: number;
+  role: "user" | "assistant";
+  content: string;
+  steps: ToolStep[];
+  error?: boolean;
+}
+
+interface ChatState {
+  turns: ChatTurn[];
+  pending: boolean;
+  expanded: boolean;
+  setExpanded: (v: boolean) => void;
+  send: (text: string) => Promise<void>;
+  reset: () => void;
+}
+
+let nextId = 1;
+let controller: AbortController | null = null;
+
+export const useChat = create<ChatState>((set, get) => ({
+  turns: [],
+  pending: false,
+  expanded: false,
+  setExpanded: (expanded) => set({ expanded }),
+
+  reset: () => {
+    controller?.abort();
+    set({ turns: [], pending: false, expanded: false });
+  },
+
+  send: async (text) => {
+    const content = text.trim();
+    if (!content || get().pending) return;
+
+    const user: ChatTurn = { id: nextId++, role: "user", content, steps: [] };
+    const reply: ChatTurn = { id: nextId++, role: "assistant", content: "", steps: [] };
+    const history = [...get().turns, user]
+      .filter((t) => !t.error && t.content)
+      .map(({ role, content }) => ({ role, content }));
+
+    set((s) => ({ turns: [...s.turns, user, reply], pending: true, expanded: true }));
+
+    const patchReply = (fn: (t: ChatTurn) => ChatTurn) =>
+      set((s) => ({ turns: s.turns.map((t) => (t.id === reply.id ? fn(t) : t)) }));
+
+    controller = new AbortController();
+    try {
+      await api.chat(
+        history,
+        (ev) => {
+          if (ev.type === "tool") patchReply((t) => ({ ...t, steps: [...t.steps, { label: ev.label, ok: ev.ok }] }));
+          if (ev.type === "message") patchReply((t) => ({ ...t, content: ev.content }));
+          if (ev.type === "error") patchReply((t) => ({ ...t, content: ev.message, error: true }));
+        },
+        controller.signal,
+      );
+    } catch (err) {
+      if ((err as Error).name !== "AbortError") {
+        patchReply((t) => ({ ...t, content: (err as Error).message, error: true }));
+      }
+    } finally {
+      set({ pending: false });
+      controller = null;
+      // Red de seguridad por si el canal SSE estaba caído.
+      queryClient.invalidateQueries({ queryKey: ["tasks"] });
+      queryClient.invalidateQueries({ queryKey: ["events"] });
+    }
+  },
+}));

@@ -1,0 +1,77 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* Paleta del sistema de Apple (iOS/iPadOS): fondo agrupado, superficie,
+   separador, etiquetas y azul de sistema como único acento. */
+@theme {
+  /* En iPhone/iPad/Mac se usa San Francisco; en Windows, Inter. */
+  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", "Segoe UI", system-ui, sans-serif;
+  --font-mono: ui-monospace, "SF Mono", "Cascadia Mono", Consolas, monospace;
+
+  --color-bg: #f2f2f7;
+  --color-surface: #ffffff;
+  --color-fill: #e9e9ee;
+  --color-line: #e2e2e7;
+  --color-ink: #1c1c1e;
+  --color-muted: #8e8e93;
+  --color-faint: #c7c7cc;
+  --color-accent: #007aff;
+  --color-accent-soft: #e3f0ff;
+  --color-danger: #ff3b30;
+}
+
+.dark {
+  --color-bg: #000000;
+  --color-surface: #1c1c1e;
+  --color-fill: #2c2c2e;
+  --color-line: #2f2f32;
+  --color-ink: #f5f5f7;
+  --color-muted: #98989f;
+  --color-faint: #48484a;
+  --color-accent: #0a84ff;
+  --color-accent-soft: #0f2a47;
+  --color-danger: #ff453a;
+}
+
+html,
+body {
+  background: var(--color-bg);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+  /* Sin rebote ni zoom accidental: que se sienta como una app nativa. */
+  overscroll-behavior-y: none;
+  -webkit-text-size-adjust: 100%;
+}
+
+/* iOS amplía la página al enfocar campos con letra < 16 px. */
+@media (pointer: coarse) {
+  input,
+  textarea,
+  select {
+    font-size: 16px !important;
+  }
+}
+
+::selection {
+  background: var(--color-accent-soft);
+}
+
+/* Scrollbars discretas */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-faint) transparent;
+}
+
+@layer components {
+  /* Tarjeta tipo widget de iOS */
+  .card {
+    @apply rounded-3xl bg-surface p-5 shadow-[0_1px_2px_rgb(0_0_0/0.04)] sm:p-6;
+  }
+  /* Material translúcido (barras y paneles) */
+  .material {
+    @apply bg-surface/75 backdrop-blur-2xl backdrop-saturate-150;
+  }
+}

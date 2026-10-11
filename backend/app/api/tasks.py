@@ -1,0 +1,55 @@
+from fastapi import APIRouter, Depends, HTTPException, Response
+from sqlmodel import Session
+
+from app.db import get_session
+from app.schemas import TaskCreate, TaskMove, TaskOut, TaskUpdate
+from app.services import task_service
+from app.services.task_service import TaskNotFound, TaskRuleError
+
+router = APIRouter(prefix="/api/tasks", tags=["tasks"])
+
+
+def _404(exc: TaskNotFound) -> HTTPException:
+    return HTTPException(status_code=404, detail=str(exc))
+
+
+@router.get("", response_model=list[TaskOut])
+def list_tasks(archived: bool = False, session: Session = Depends(get_session)):
+    return task_service.list_tasks(session, archived=archived)
+
+
+@router.post("", response_model=TaskOut, status_code=201)
+def create_task(body: TaskCreate, session: Session = Depends(get_session)):
+    try:
+        return task_service.create_task(
+            session, body.title, body.notes, body.due_date, body.planned_date
+        )
+    except TaskRuleError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@router.patch("/{task_id}", response_model=TaskOut)
+def update_task(task_id: int, body: TaskUpdate, session: Session = Depends(get_session)):
+    try:
+        return task_service.update_task(session, task_id, **body.model_dump(exclude_unset=True))
+    except TaskNotFound as exc:
+        raise _404(exc) from exc
+    except TaskRuleError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@router.post("/{task_id}/move", response_model=TaskOut)
+def move_task(task_id: int, body: TaskMove, session: Session = Depends(get_session)):
+    try:
+        return task_service.move_task(session, task_id, body.prev_id, body.next_id)
+    except TaskNotFound as exc:
+        raise _404(exc) from exc
+
+
+@router.delete("/{task_id}", status_code=204)
+def delete_task(task_id: int, session: Session = Depends(get_session)):
+    try:
+        task_service.delete_task(session, task_id)
+    except TaskNotFound as exc:
+        raise _404(exc) from exc
+    return Response(status_code=204)
