@@ -38,7 +38,7 @@ export function TodoList() {
         {tasks.length > 0 && <span className="text-[15px] font-semibold tabular-nums text-accent">{tasks.length}</span>}
       </header>
 
-      <AddTask onAdd={(title) => actions.add.mutate(title)} />
+      <AddTask onAdd={(task) => actions.add.mutate(task)} />
 
       <div className="-mx-2 mt-2 min-h-0 overflow-y-auto px-2 lg:max-h-[calc(100dvh-30rem)] lg:min-h-40">
         <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd} modifiers={[restrictToVerticalAxis]}>
@@ -51,6 +51,7 @@ export function TodoList() {
                     task={task}
                     onComplete={() => actions.complete.mutate(task.id)}
                     onRename={(title) => actions.rename.mutate({ id: task.id, title })}
+                    onDates={(dates) => actions.setDates.mutate({ id: task.id, ...dates })}
                     onDelete={() => actions.remove.mutate(task.id)}
                   />
                 ))}

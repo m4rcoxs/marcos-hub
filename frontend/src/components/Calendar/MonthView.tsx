@@ -2,6 +2,8 @@ import { useMemo } from "react";
 import type { ParsedEvent } from "../../hooks/useEvents";
 import { cn } from "../../lib/cn";
 import { addDays, fmtLongDate, fmtTime, sameDay } from "../../lib/dates";
+import { taskLabel, tasksOn, type DayTask } from "../../lib/taskDays";
+import type { Task } from "../../lib/types";
 
 const WEEKDAYS = ["L", "M", "X", "J", "V", "S", "D"];
 const MAX_PILLS = 3;
@@ -12,19 +14,26 @@ interface Props {
   /** Día seleccionado; su mes es el que se muestra. */
   selected: Date;
   events: ParsedEvent[];
+  tasks: Task[];
   onSelect: (d: Date) => void;
   onOpenDay: (d: Date) => void;
+}
+
+interface Cell {
+  day: Date;
+  events: ParsedEvent[];
+  tasks: DayTask[];
 }
 
 const byStart = (a: ParsedEvent, b: ParsedEvent) =>
   Number(b.all_day) - Number(a.all_day) || +a.startDate - +b.startDate;
 
-export function MonthView({ gridStart, selected, events, onSelect, onOpenDay }: Props) {
+export function MonthView({ gridStart, selected, events, tasks, onSelect, onOpenDay }: Props) {
   const today = new Date();
 
   const weeks = useMemo(() => {
     const month = selected.getMonth();
-    const rows: { day: Date; events: ParsedEvent[] }[][] = [];
+    const rows: Cell[][] = [];
     for (let w = 0; w < 6; w++) {
       const first = addDays(gridStart, w * 7);
       // La sexta fila solo se pinta si todavía cae dentro del mes.
@@ -33,14 +42,20 @@ export function MonthView({ gridStart, selected, events, onSelect, onOpenDay }: 
         Array.from({ length: 7 }, (_, i) => {
           const day = addDays(first, i);
           const next = addDays(day, 1);
-          return { day, events: events.filter((e) => e.startDate < next && e.endDate > day).sort(byStart) };
+          return {
+            day,
+            events: events.filter((e) => e.startDate < next && e.endDate > day).sort(byStart),
+            tasks: tasksOn(tasks, day),
+          };
         }),
       );
     }
     return rows;
-  }, [gridStart, selected, events]);
+  }, [gridStart, selected, events, tasks]);
 
-  const selectedEvents = weeks.flat().find((c) => sameDay(c.day, selected))?.events ?? [];
+  const current = weeks.flat().find((c) => sameDay(c.day, selected));
+  const selectedEvents = current?.events ?? [];
+  const selectedTasks = current?.tasks ?? [];
 
   return (
     <div>
@@ -54,16 +69,26 @@ export function MonthView({ gridStart, selected, events, onSelect, onOpenDay }: 
 
       {weeks.map((week) => (
         <div key={week[0].day.toISOString()} className="grid grid-cols-7 border-t border-line">
-          {week.map(({ day, events: list }) => {
+          {week.map(({ day, events: list, tasks: dayTasks }) => {
             const isToday = sameDay(day, today);
             const isSelected = sameDay(day, selected);
             const outside = day.getMonth() !== selected.getMonth();
+            const total = list.length + dayTasks.length;
+            const shown = total > MAX_PILLS ? MAX_PILLS - 1 : MAX_PILLS;
+            const pills = [
+              ...list.map((e) => ({ key: e.id, text: e.title, kind: e.all_day ? "allday" : "event" })),
+              ...dayTasks.map((t) => ({ key: `t${t.task.id}`, text: taskLabel(t), kind: "task" })),
+            ];
             return (
               <button
                 key={day.toISOString()}
                 onClick={() => onSelect(day)}
                 onDoubleClick={() => onOpenDay(day)}
-                aria-label={fmtLongDate(day) + (list.length ? `, ${list.length} eventos` : "")}
+                aria-label={
+                  fmtLongDate(day) +
+                  (list.length ? `, ${list.length} eventos` : "") +
+                  (dayTasks.length ? `, ${dayTasks.length} tareas` : "")
+                }
                 aria-pressed={isSelected}
                 className="flex min-h-14 min-w-0 flex-col items-center gap-1 rounded-lg px-0.5 pb-1.5 pt-1.5 transition-colors active:bg-fill sm:min-h-24 sm:items-stretch pointer-fine:hover:bg-fill/60"
               >
@@ -79,25 +104,32 @@ export function MonthView({ gridStart, selected, events, onSelect, onOpenDay }: 
                   {day.getDate()}
                 </span>
 
-                {/* Móvil: un punto si hay algo, como en el Calendario de iOS */}
-                <span className={cn("size-1.5 rounded-full sm:hidden", list.length ? "bg-muted" : "bg-transparent")} />
+                {/* Móvil: un punto por tipo, como en el Calendario de iOS */}
+                <span className="flex h-1.5 gap-1 sm:hidden">
+                  {list.length > 0 && <span className="size-1.5 rounded-full bg-muted" />}
+                  {dayTasks.length > 0 && <span className="size-1.5 rounded-full bg-task" />}
+                </span>
 
-                {/* Pantallas anchas: los eventos, hasta tres */}
+                {/* Pantallas anchas: eventos y tareas, hasta tres */}
                 <span className={cn("hidden min-w-0 flex-col gap-0.5 sm:flex", outside && "opacity-50")}>
-                  {list.slice(0, list.length > MAX_PILLS ? MAX_PILLS - 1 : MAX_PILLS).map((e) => (
+                  {pills.slice(0, shown).map((p) => (
                     <span
-                      key={e.id}
+                      key={p.key}
                       className={cn(
                         "truncate rounded px-1 text-left text-[11px] leading-[1.45]",
-                        e.all_day ? "bg-accent-soft font-medium text-accent" : "text-ink",
+                        p.kind === "allday" && "bg-accent-soft font-medium text-accent",
+                        p.kind === "task" && "bg-task-soft font-medium text-task",
+                        p.kind === "event" && "text-ink",
                       )}
                     >
-                      {!e.all_day && <span className="mr-1 inline-block size-1.5 rounded-full bg-accent align-middle" />}
-                      {e.title}
+                      {p.kind === "event" && (
+                        <span className="mr-1 inline-block size-1.5 rounded-full bg-accent align-middle" />
+                      )}
+                      {p.text}
                     </span>
                   ))}
-                  {list.length > MAX_PILLS && (
-                    <span className="px-1 text-left text-[11px] text-muted">+{list.length - (MAX_PILLS - 1)} más</span>
+                  {total > MAX_PILLS && (
+                    <span className="px-1 text-left text-[11px] text-muted">+{total - shown} más</span>
                   )}
                 </span>
               </button>
@@ -114,8 +146,8 @@ export function MonthView({ gridStart, selected, events, onSelect, onOpenDay }: 
             Ver día
           </button>
         </div>
-        {selectedEvents.length === 0 ? (
-          <p className="py-2 text-[15px] text-muted">Sin eventos</p>
+        {selectedEvents.length + selectedTasks.length === 0 ? (
+          <p className="py-2 text-[15px] text-muted">Nada este día</p>
         ) : (
           <ul className="divide-y divide-line">
             {selectedEvents.map((e) => (
@@ -134,6 +166,15 @@ export function MonthView({ gridStart, selected, events, onSelect, onOpenDay }: 
                       <div>{fmtTime(e.endDate)}</div>
                     </>
                   )}
+                </div>
+              </li>
+            ))}
+            {selectedTasks.map((t) => (
+              <li key={`t${t.task.id}`} className="flex items-center gap-3 py-2">
+                <span className="h-8 w-1 shrink-0 rounded-full bg-task" />
+                <div className="min-w-0 flex-1 truncate text-[15px] font-medium text-ink">{t.task.title}</div>
+                <div className="shrink-0 text-[13px] font-medium text-task">
+                  {t.kind === "due" ? "Entrega" : "Tarea"}
                 </div>
               </li>
             ))}

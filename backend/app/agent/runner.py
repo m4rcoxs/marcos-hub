@@ -11,7 +11,7 @@ import logging
 from collections.abc import AsyncIterator
 
 from app.agent.llm import LLMClient, LLMError
-from app.agent.tools import TOOL_DONE, TOOL_LABELS, TOOL_SCHEMAS, ToolExecutor
+from app.agent.tools import TOOL_DONE, TOOL_LABELS, ToolExecutor, available_tools
 
 log = logging.getLogger(__name__)
 
@@ -40,7 +40,7 @@ async def run_agent(
 
     for _ in range(MAX_STEPS):
         try:
-            reply = await llm.complete(messages, TOOL_SCHEMAS)
+            reply = await llm.complete(messages, available_tools())
         except LLMError as exc:
             yield {"type": "error", "message": str(exc)}
             return

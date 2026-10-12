@@ -1,14 +1,17 @@
 import type { ParsedEvent } from "../../hooks/useEvents";
 import { cn } from "../../lib/cn";
 import { addDays, fmtTime, fmtWeekday, sameDay } from "../../lib/dates";
+import { taskLabel, tasksOn } from "../../lib/taskDays";
+import type { Task } from "../../lib/types";
 
 interface Props {
   weekStart: Date;
   events: ParsedEvent[];
+  tasks: Task[];
   onPickDay: (d: Date) => void;
 }
 
-export function WeekView({ weekStart, events, onPickDay }: Props) {
+export function WeekView({ weekStart, events, tasks, onPickDay }: Props) {
   const today = new Date();
   const days = Array.from({ length: 7 }, (_, i) => addDays(weekStart, i));
 
@@ -47,6 +50,15 @@ export function WeekView({ weekStart, events, onPickDay }: Props) {
                 <div className={cn("truncate", e.all_day ? "rounded bg-accent-soft px-1.5 py-0.5 font-medium text-accent" : "text-ink")}>
                   {e.title}
                 </div>
+              </div>
+            ))}
+            {tasksOn(tasks, day).map((t) => (
+              <div
+                key={`t${t.task.id}`}
+                title={taskLabel(t)}
+                className="max-w-full truncate rounded bg-task-soft px-1.5 py-0.5 text-xs font-medium leading-tight text-task"
+              >
+                {taskLabel(t)}
               </div>
             ))}
           </button>

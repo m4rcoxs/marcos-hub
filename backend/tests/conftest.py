@@ -10,6 +10,9 @@ os.environ["LLM_API_KEY"] = ""
 for _name in ("TELEGRAM_BOT_TOKEN", "TELEGRAM_WEBHOOK_SECRET", "CRON_SECRET", "APP_PASSWORD", "VERCEL"):
     os.environ[_name] = ""
 
+# Los tests antiguos crean eventos; el modo solo lectura tiene los suyos.
+os.environ["CALENDAR_READ_ONLY"] = "false"
+
 import pytest  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
 

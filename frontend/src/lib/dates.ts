@@ -59,3 +59,16 @@ export const fmtRange = (start: Date, end: Date) => {
 };
 
 export const minutesOfDay = (d: Date) => d.getHours() * 60 + d.getMinutes();
+
+/** Fecha local como YYYY-MM-DD (el formato de las fechas de las tareas). */
+export const isoDate = (d: Date) =>
+  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+
+/** "Hoy", "Mañana" o "12 oct" para una fecha YYYY-MM-DD. */
+export const fmtDay = (iso: string) => {
+  const d = new Date(`${iso}T00:00:00`);
+  const today = new Date();
+  if (sameDay(d, today)) return "Hoy";
+  if (sameDay(d, addDays(today, 1))) return "Mañana";
+  return fmtShortDate(d);
+};

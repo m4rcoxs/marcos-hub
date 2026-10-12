@@ -19,6 +19,9 @@
   --color-accent: #007aff;
   --color-accent-soft: #e3f0ff;
   --color-danger: #ff3b30;
+  /* Las tareas en el calendario: naranja, para distinguirlas de los eventos. */
+  --color-task: #f08a00;
+  --color-task-soft: #fff0d9;
 }
 
 .dark {
@@ -32,6 +35,8 @@
   --color-accent: #0a84ff;
   --color-accent-soft: #0f2a47;
   --color-danger: #ff453a;
+  --color-task: #ff9f0a;
+  --color-task-soft: #3a2a0e;
 }
 
 html,

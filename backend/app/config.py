@@ -38,6 +38,9 @@ class Settings(BaseSettings):
     icloud_calendars: str = ""
     icloud_default_calendar: str = ""
     icloud_poll_seconds: int = 60
+    # El calendario solo se muestra: ni la app ni la IA crean, cambian o
+    # borran eventos (lo propio del HUB son las tareas).
+    calendar_read_only: bool = True
 
     telegram_bot_token: str = ""
     # Único chat al que el bot obedece y escribe (el tuyo).

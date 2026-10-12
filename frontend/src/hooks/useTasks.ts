@@ -29,7 +29,8 @@ export function useTaskActions() {
   // Sin optimismo: el id real lo da el servidor y la respuesta local es
   // inmediata; así la tarea no "parpadea" al cambiar de id provisional.
   const add = useMutation({
-    mutationFn: (title: string) => api.createTask(title),
+    mutationFn: (task: { title: string; planned_date?: string | null; due_date?: string | null }) =>
+      api.createTask(task),
     onSuccess: (task) => qc.setQueryData<Task[]>(ACTIVE, (old = []) => [task, ...old.filter((t) => t.id !== task.id)]),
     onSettled: () => qc.invalidateQueries({ queryKey: ["tasks"] }),
   });
@@ -39,6 +40,12 @@ export function useTaskActions() {
     ...optimistic<{ id: number; title: string }>((tasks, { id, title }) =>
       tasks.map((t) => (t.id === id ? { ...t, title } : t)),
     ),
+  });
+
+  type DateVars = { id: number; planned_date?: string | null; due_date?: string | null };
+  const setDates = useMutation({
+    mutationFn: ({ id, ...dates }: DateVars) => api.updateTask(id, dates),
+    ...optimistic<DateVars>((tasks, { id, ...dates }) => tasks.map((t) => (t.id === id ? { ...t, ...dates } : t))),
   });
 
   const complete = useMutation({
@@ -70,5 +77,5 @@ export function useTaskActions() {
     onSettled: () => qc.invalidateQueries({ queryKey: ["tasks"] }),
   });
 
-  return { add, rename, complete, remove, move, restore, removeArchived };
+  return { add, rename, setDates, complete, remove, move, restore, removeArchived };
 }

@@ -3,28 +3,21 @@ import { CSS } from "@dnd-kit/utilities";
 import { motion } from "motion/react";
 import { useState } from "react";
 import { cn } from "../../lib/cn";
-import { addDays, fmtShortDate, sameDay } from "../../lib/dates";
 import type { Task } from "../../lib/types";
-import { CheckIcon, XIcon } from "../icons";
+import { CalendarIcon, CheckIcon, FlagIcon, XIcon } from "../icons";
+import { DateChip } from "./DateChip";
 
 interface Props {
   task: Task;
   onComplete: () => void;
   onRename: (title: string) => void;
+  onDates: (dates: { planned_date?: string | null; due_date?: string | null }) => void;
   onDelete: () => void;
 }
 
 const COMPLETE_DELAY_MS = 380;
 
-const fmtDay = (iso: string) => {
-  const d = new Date(`${iso}T00:00:00`);
-  const today = new Date();
-  if (sameDay(d, today)) return "Hoy";
-  if (sameDay(d, addDays(today, 1))) return "Mañana";
-  return fmtShortDate(d);
-};
-
-export function TodoItem({ task, onComplete, onRename, onDelete }: Props) {
+export function TodoItem({ task, onComplete, onRename, onDates, onDelete }: Props) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: task.id });
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(task.title);
@@ -44,6 +37,30 @@ export function TodoItem({ task, onComplete, onRename, onDelete }: Props) {
     setChecking(true); // primero se tacha, luego desaparece
     setTimeout(onComplete, COMPLETE_DELAY_MS);
   };
+
+  const plannedChip = (
+    <DateChip
+      compact
+      label="Día en que la harás"
+      icon={<CalendarIcon width={15} height={15} />}
+      value={task.planned_date}
+      max={task.due_date}
+      onChange={(planned_date) => onDates({ planned_date })}
+      className={task.planned_date ? "text-task" : "text-faint"}
+    />
+  );
+  const dueChip = (
+    <DateChip
+      compact
+      label="Fecha de entrega"
+      prefix="Entrega"
+      icon={<FlagIcon width={15} height={15} />}
+      value={task.due_date}
+      min={task.planned_date}
+      onChange={(due_date) => onDates({ due_date })}
+      className={task.due_date ? (isOverdue ? "text-danger" : "text-muted") : "text-faint"}
+    />
+  );
 
   return (
     // Capa exterior: animación de entrada/salida. Capa interior: arrastre.
@@ -94,27 +111,31 @@ export function TodoItem({ task, onComplete, onRename, onDelete }: Props) {
             className="flex-1 bg-transparent text-[15px] text-ink outline-none"
           />
         ) : (
-          <span
-            onDoubleClick={() => setEditing(true)}
-            className={cn(
-              "flex-1 select-none text-[15px] transition-colors",
-              checking ? "text-muted line-through" : "text-ink",
+          <div className="min-w-0 flex-1">
+            <span
+              onDoubleClick={() => setEditing(true)}
+              className={cn(
+                "block select-none text-[15px] transition-colors",
+                checking ? "text-muted line-through" : "text-ink",
+              )}
+            >
+              {task.title}
+            </span>
+            {/* Las fechas ya puestas van bajo el título, para no estrecharlo */}
+            {(task.planned_date || task.due_date) && (
+              <div className="mt-0.5 flex flex-wrap gap-x-3 gap-y-0.5">
+                {task.planned_date && plannedChip}
+                {task.due_date && dueChip}
+              </div>
             )}
-          >
-            {task.title}
-          </span>
+          </div>
         )}
 
-        {!editing && (task.planned_date || task.due_date) && (
-          <span className="shrink-0 text-right text-[13px] leading-tight tabular-nums">
-            {task.planned_date && task.planned_date !== task.due_date && (
-              <span className="block text-muted">{fmtDay(task.planned_date)}</span>
-            )}
-            {task.due_date && (
-              <span className={cn("block", isOverdue ? "text-danger" : "text-muted")}>
-                Entrega {fmtDay(task.due_date).toLowerCase()}
-              </span>
-            )}
+        {/* Las que faltan, como iconos discretos a la derecha */}
+        {!editing && (!task.planned_date || !task.due_date) && (
+          <span className="flex shrink-0 items-center gap-2.5">
+            {!task.planned_date && plannedChip}
+            {!task.due_date && dueChip}
           </span>
         )}
 

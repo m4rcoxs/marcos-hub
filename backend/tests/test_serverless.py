@@ -77,6 +77,39 @@ def test_serverless_has_no_live_channel(client, settings):
     assert client.get("/api/events").status_code == 204
 
 
+# ── Calendario de solo lectura ──────────────────────────────────────
+def test_read_only_calendar_cannot_be_modified(client, settings):
+    import asyncio
+
+    from app.agent.prompts import build_system_prompt
+    from app.agent.tools import ToolExecutor, available_tools
+    from app.db import engine
+    from app.services.calendar_service import get_calendar_service
+    from sqlmodel import Session
+
+    event = client.post("/api/calendar/events", json={"title": "Antes", "start": "2026-10-20T10:00:00"}).json()
+    settings(calendar_read_only=True)
+
+    # Por la API…
+    assert client.post("/api/calendar/events", json={"title": "x", "start": "2026-10-20T10:00:00"}).status_code == 403
+    assert client.delete("/api/calendar/events/" + event["id"]).status_code == 403
+    # …pero se sigue pudiendo leer.
+    listed = client.get(
+        "/api/calendar/events", params={"start": "2026-10-20T00:00:00", "end": "2026-10-21T00:00:00"}
+    ).json()
+    assert "Antes" in [e["title"] for e in listed]
+
+    # Y por la IA: ni se le ofrecen las herramientas ni funcionan si las inventa.
+    names = {t["function"]["name"] for t in available_tools()}
+    assert "list_events" in names and not names & {"create_event", "update_event", "delete_event"}
+    result = asyncio.run(
+        ToolExecutor(get_calendar_service()).execute("delete_event", {"event_id": event["id"]})
+    )
+    assert result["ok"] is False and "solo lectura" in result["error"]
+    with Session(engine) as session:
+        assert "SOLO LECTURA" in build_system_prompt(session, get_calendar_service())
+
+
 # ── Webhook de Telegram ─────────────────────────────────────────────
 def update(update_id: int, text: str, chat_id: int = 42) -> dict:
     return {"update_id": update_id, "message": {"text": text, "chat": {"id": chat_id}}}

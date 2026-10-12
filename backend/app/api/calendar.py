@@ -3,6 +3,8 @@ from datetime import datetime
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from sqlmodel import Session
 
+from app.agent.tools import READ_ONLY_ERROR
+from app.config import get_settings
 from app.db import get_session
 from app.integrations.calendar.base import CalendarError, EventData
 from app.schemas import EventCreate, EventOut, EventUpdate
@@ -45,7 +47,13 @@ def list_events(
     return [_out(i, e, cal.provider.source) for i, e in events]
 
 
-@router.post("/events", response_model=EventOut, status_code=201)
+def writable() -> None:
+    """Dependencia de las rutas que modifican eventos."""
+    if get_settings().calendar_read_only:
+        raise HTTPException(status_code=403, detail=READ_ONLY_ERROR)
+
+
+@router.post("/events", response_model=EventOut, status_code=201, dependencies=[Depends(writable)])
 def create_event(
     body: EventCreate,
     session: Session = Depends(get_session),
@@ -67,7 +75,7 @@ def create_event(
     return _out(event_id, ev, cal.provider.source)
 
 
-@router.patch("/events/{event_id:path}", response_model=EventOut)
+@router.patch("/events/{event_id:path}", response_model=EventOut, dependencies=[Depends(writable)])
 def update_event(
     event_id: str,
     body: EventUpdate,
@@ -85,7 +93,7 @@ def update_event(
     return _out(new_id, ev, cal.provider.source)
 
 
-@router.delete("/events/{event_id:path}", status_code=204)
+@router.delete("/events/{event_id:path}", status_code=204, dependencies=[Depends(writable)])
 def delete_event(
     event_id: str,
     session: Session = Depends(get_session),

@@ -1,5 +1,7 @@
-import { useMemo } from "react";
+import { AnimatePresence, motion, useReducedMotion, type PanInfo } from "motion/react";
+import { useMemo, useRef } from "react";
 import { useEvents } from "../../hooks/useEvents";
+import { useTasks } from "../../hooks/useTasks";
 import { cn } from "../../lib/cn";
 import {
   addDays,
@@ -24,8 +26,19 @@ const MODES: { value: CalendarMode; label: string }[] = [
   { value: "month", label: "Mes" },
 ];
 
+// Deslizar para cambiar de día/semana/mes: cuenta dónde ACABARÍA el gesto
+// con su inercia, no solo dónde se suelta el dedo (un toque rápido basta).
+const SWIPE_DISTANCE = 70;
+const project = (velocity: number, deceleration = 0.99) => ((velocity / 1000) * deceleration) / (1 - deceleration);
+const isTouch = typeof matchMedia !== "undefined" && matchMedia("(pointer: coarse)").matches;
+
+/** El calendario solo MUESTRA: los eventos vienen de iCloud y se gestionan
+ *  en la app Calendario. Lo propio del HUB son las tareas, en naranja. */
 export function Calendar() {
   const { calendarMode: mode, setCalendarMode, cursorDate, setCursorDate } = useUI();
+  const reduceMotion = useReducedMotion();
+  // Hacia dónde se navegó por última vez: de ahí entra el contenido nuevo.
+  const direction = useRef(0);
 
   const [rangeStart, rangeEnd] = useMemo(() => {
     if (mode === "day") {
@@ -42,11 +55,22 @@ export function Calendar() {
   }, [mode, cursorDate]);
 
   const { data: events = [], isLoading, error } = useEvents(rangeStart, rangeEnd);
+  const { data: tasks = [] } = useTasks();
 
-  const move = (direction: 1 | -1) =>
-    setCursorDate(
-      mode === "month" ? addMonths(cursorDate, direction) : addDays(cursorDate, direction * (mode === "day" ? 1 : 7)),
-    );
+  const move = (step: 1 | -1) => {
+    direction.current = step;
+    setCursorDate(mode === "month" ? addMonths(cursorDate, step) : addDays(cursorDate, step * (mode === "day" ? 1 : 7)));
+  };
+  const goToday = () => {
+    direction.current = Math.sign(+startOfDay(new Date()) - +startOfDay(cursorDate));
+    setCursorDate(new Date());
+  };
+  const onDragEnd = (_e: unknown, info: PanInfo) => {
+    const landing = info.offset.x + project(info.velocity.x);
+    if (landing < -SWIPE_DISTANCE) move(1);
+    else if (landing > SWIPE_DISTANCE) move(-1);
+  };
+
   const isToday =
     mode === "week" ? sameDay(startOfWeek(new Date()), rangeStart) : sameDay(cursorDate, new Date());
   const title =
@@ -56,12 +80,16 @@ export function Calendar() {
         ? fmtRange(rangeStart, addDays(rangeEnd, -1))
         : fmtMonth(cursorDate);
   const openDay = (d: Date) => {
+    direction.current = 0;
     setCursorDate(d);
     setCalendarMode("day");
   };
+  // Cambia al pasar de página (otro día, semana o mes), no al elegir un día del mes.
+  const pageKey = `${mode}-${rangeStart.getTime()}`;
+  const enterFrom = (dir: number) => (reduceMotion ? { opacity: 0 } : { opacity: 0, x: dir * 48 });
 
   return (
-    <section className="card flex min-h-0 flex-col">
+    <section className="card relative flex min-h-0 flex-col overflow-hidden">
       <header className="mb-4 flex flex-wrap items-center gap-x-2 gap-y-3">
         <h2 className="mr-auto basis-full text-[17px] font-semibold text-ink sm:basis-auto">{title}</h2>
 
@@ -69,7 +97,10 @@ export function Calendar() {
           {MODES.map((m) => (
             <button
               key={m.value}
-              onClick={() => setCalendarMode(m.value)}
+              onClick={() => {
+                direction.current = 0;
+                setCalendarMode(m.value);
+              }}
               aria-pressed={mode === m.value}
               className={cn(
                 "rounded-[7px] px-3 py-1 transition",
@@ -86,7 +117,7 @@ export function Calendar() {
             <ChevronLeft />
           </button>
           <button
-            onClick={() => setCursorDate(new Date())}
+            onClick={goToday}
             disabled={isToday}
             className="rounded-full px-2 py-1 text-[15px] active:opacity-60 disabled:text-faint"
           >
@@ -100,12 +131,45 @@ export function Calendar() {
 
       {error ? (
         <p className="text-sm text-muted">No se pudo cargar el calendario: {(error as Error).message}</p>
-      ) : mode === "day" ? (
-        <DayView day={rangeStart} events={events} loading={isLoading} />
-      ) : mode === "week" ? (
-        <WeekView weekStart={rangeStart} events={events} onPickDay={openDay} />
       ) : (
-        <MonthView gridStart={rangeStart} selected={cursorDate} events={events} onSelect={setCursorDate} onOpenDay={openDay} />
+        <AnimatePresence mode="popLayout" initial={false} custom={direction.current}>
+          <motion.div
+            key={pageKey}
+            custom={direction.current}
+            variants={{
+              enter: enterFrom,
+              center: { opacity: 1, x: 0 },
+              exit: (dir: number) => enterFrom(-dir),
+            }}
+            initial="enter"
+            animate="center"
+            exit="exit"
+            transition={{ type: "spring", bounce: 0, duration: 0.35 }}
+            // En pantallas táctiles el contenido sigue al dedo en horizontal;
+            // el desplazamiento vertical (las horas, la página) sigue siendo nativo.
+            drag={isTouch ? "x" : false}
+            dragDirectionLock
+            dragConstraints={{ left: 0, right: 0 }}
+            dragElastic={0.3}
+            onDragEnd={onDragEnd}
+            style={{ touchAction: "pan-y" }}
+          >
+            {mode === "day" ? (
+              <DayView day={rangeStart} events={events} tasks={tasks} loading={isLoading} />
+            ) : mode === "week" ? (
+              <WeekView weekStart={rangeStart} events={events} tasks={tasks} onPickDay={openDay} />
+            ) : (
+              <MonthView
+                gridStart={rangeStart}
+                selected={cursorDate}
+                events={events}
+                tasks={tasks}
+                onSelect={setCursorDate}
+                onOpenDay={openDay}
+              />
+            )}
+          </motion.div>
+        </AnimatePresence>
       )}
     </section>
   );

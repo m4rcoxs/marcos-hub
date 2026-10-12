@@ -11,6 +11,7 @@ from typing import Any
 
 from sqlmodel import Session
 
+from app.config import get_settings
 from app.db import engine
 from app.integrations.calendar.base import CalendarError, EventData
 from app.models import Task
@@ -135,6 +136,17 @@ TOOL_SCHEMAS: list[dict] = [
 ]
 
 
+EVENT_WRITE_TOOLS = {"create_event", "update_event", "delete_event"}
+READ_ONLY_ERROR = "El calendario es de solo lectura: los eventos se gestionan en la app Calendario."
+
+
+def available_tools() -> list[dict]:
+    """Las herramientas que se le ofrecen al modelo según la configuración."""
+    if not get_settings().calendar_read_only:
+        return TOOL_SCHEMAS
+    return [t for t in TOOL_SCHEMAS if t["function"]["name"] not in EVENT_WRITE_TOOLS]
+
+
 def task_to_dict(task: Task) -> dict:
     return {
         "id": task.id,
@@ -180,6 +192,8 @@ class ToolExecutor:
         handler = getattr(self, f"_t_{name}", None)
         if handler is None:
             return {"ok": False, "error": f"Herramienta desconocida: {name}"}
+        if name in EVENT_WRITE_TOOLS and get_settings().calendar_read_only:
+            return {"ok": False, "error": READ_ONLY_ERROR}
         try:
             result = await asyncio.to_thread(self._run, handler, args)
         except (TaskNotFound, TaskRuleError, CalendarError) as exc:

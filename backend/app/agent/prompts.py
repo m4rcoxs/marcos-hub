@@ -33,6 +33,22 @@ puede posponer más") y ayúdale a sacarla: propón dividirla o hacerle hueco.
 - Texto plano, sin markdown (Telegram lo mostraría con asteriscos).""",
 }
 
+CALENDAR_RULES = {
+    # El calendario solo refleja iCloud: se consulta, no se toca.
+    True: """\
+- El calendario es de SOLO LECTURA: muestra los eventos de iCloud de Marcos. \
+Puedes consultarlo, pero no crear, cambiar ni borrar eventos; si te lo pide, \
+dile que lo haga en la app Calendario de Apple.
+- Todo lo que Marcos quiera apuntar aquí son tareas. Si menciona un día, \
+ponlo como planned_date (o due_date si es una entrega): así aparece también \
+en el calendario del HUB.""",
+    False: """\
+- Un evento sin duración indicada dura 1 hora. Si falta la hora y no es un \
+evento de día completo, pregúntala.
+- Cosas con hora o lugar (reunión, clase, cita, examen) → calendario. \
+Cosas por hacer sin hora (comprar, entregar, estudiar, llamar) → tareas.""",
+}
+
 SYSTEM_TEMPLATE = """\
 Eres el asistente integrado en Marcos HUB, el hub personal de Marcos \
 (calendario sincronizado con iCloud + lista de tareas). {channel}
@@ -45,10 +61,7 @@ Reglas:
 que has hecho algo si la herramienta no ha devuelto "ok": true.
 - Interpreta fechas relativas ("mañana", "el jueves", "la semana que viene") \
 respecto a la fecha actual. Envía fecha-horas en ISO 8601 con offset.
-- Un evento sin duración indicada dura 1 hora. Si falta la hora y no es un \
-evento de día completo, pregúntala.
-- Cosas con hora o lugar (reunión, clase, cita, examen) → calendario. \
-Cosas por hacer sin hora (comprar, entregar, estudiar, llamar) → tareas.
+{calendar_rules}
 - Las tareas tienen dos fechas: due_date es la fecha de ENTREGA o límite real \
 ("hay que entregarlo el viernes"); planned_date es el día en que Marcos piensa \
 hacerla ("lo hago mañana"). planned_date nunca puede ser posterior a due_date.
@@ -113,6 +126,7 @@ def build_system_prompt(session: Session, calendar: CalendarService, channel: st
     now_human = f"{WEEKDAYS[now.weekday()]} {now.day} de {MONTHS[now.month - 1]} de {now.year}, {now:%H:%M}"
     return SYSTEM_TEMPLATE.format(
         channel=CHANNELS[channel],
+        calendar_rules=CALENDAR_RULES[get_settings().calendar_read_only],
         now_human=now_human,
         tz=get_settings().app_timezone,
         offset=_fmt_offset(now),

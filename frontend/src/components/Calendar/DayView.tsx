@@ -1,11 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { ParsedEvent } from "../../hooks/useEvents";
 import { fmtTime, minutesOfDay, sameDay } from "../../lib/dates";
+import { taskLabel, tasksOn } from "../../lib/taskDays";
+import type { Task } from "../../lib/types";
 import { RepeatIcon } from "../icons";
 
 const HOUR_PX = 52;
-const DEFAULT_FIRST = 7;
-const DEFAULT_LAST = 23;
+/** Hora a la que se abre un día sin eventos. */
+const MORNING_HOUR = 7;
 
 interface Positioned {
   ev: ParsedEvent;
@@ -56,7 +58,14 @@ function layout(events: ParsedEvent[], day: Date, firstHour: number): Positioned
   return out;
 }
 
-export function DayView({ day, events, loading }: { day: Date; events: ParsedEvent[]; loading: boolean }) {
+interface Props {
+  day: Date;
+  events: ParsedEvent[];
+  tasks: Task[];
+  loading: boolean;
+}
+
+export function DayView({ day, events, tasks, loading }: Props) {
   const scrollRef = useRef<HTMLDivElement>(null);
   const [now, setNow] = useState(() => new Date());
   useEffect(() => {
@@ -66,43 +75,47 @@ export function DayView({ day, events, loading }: { day: Date; events: ParsedEve
 
   const allDay = events.filter((e) => e.all_day);
   const timed = events.filter((e) => !e.all_day);
+  const dayTasks = tasksOn(tasks, day);
 
-  const [firstHour, lastHour] = useMemo(() => {
-    let first = DEFAULT_FIRST;
-    let last = DEFAULT_LAST;
-    for (const e of timed) {
-      if (sameDay(e.startDate, day)) first = Math.min(first, e.startDate.getHours());
-      if (sameDay(e.endDate, day)) last = Math.max(last, Math.ceil(minutesOfDay(e.endDate) / 60));
-      else if (e.endDate > day) last = 24;
-    }
-    return [first, Math.min(last, 24)];
-  }, [timed, day]);
+  // Siempre el día entero: la zona de horas tiene altura fija y se desplaza.
+  const firstHour = 0;
+  const hours = Array.from({ length: 24 }, (_, i) => i);
 
-  const positioned = useMemo(() => layout(timed, day, firstHour), [timed, day, firstHour]);
+  const positioned = useMemo(() => layout(timed, day, firstHour), [timed, day]);
   const isToday = sameDay(day, now);
-  const nowTop = ((minutesOfDay(now) - firstHour * 60) / 60) * HOUR_PX;
+  const nowTop = (minutesOfDay(now) / 60) * HOUR_PX;
 
-  // Al abrir "hoy", centra la vista cerca de la hora actual.
+  // Al abrir un día, la vista empieza cerca de lo interesante: la hora actual
+  // si es hoy; si no, el primer evento o, a falta de eventos, la mañana.
   useEffect(() => {
-    if (isToday && scrollRef.current) scrollRef.current.scrollTop = Math.max(nowTop - HOUR_PX * 1.5, 0);
+    if (!scrollRef.current) return;
+    const firstEvent = positioned.length ? Math.min(...positioned.map((p) => p.top)) : MORNING_HOUR * HOUR_PX;
+    const anchor = isToday ? nowTop - HOUR_PX * 1.5 : firstEvent - HOUR_PX * 0.5;
+    scrollRef.current.scrollTop = Math.max(anchor, 0);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isToday, day]);
-
-  const hours = Array.from({ length: lastHour - firstHour }, (_, i) => firstHour + i);
+  }, [isToday, day.getTime(), positioned.length > 0]);
 
   return (
     <div className="flex min-h-0 flex-col">
-      {allDay.length > 0 && (
+      {allDay.length + dayTasks.length > 0 && (
         <div className="mb-3 flex flex-wrap gap-1.5 pl-12">
           {allDay.map((e) => (
             <span key={e.id} className="rounded-md bg-accent-soft px-2 py-0.5 text-xs font-medium text-accent">
               {e.title}
             </span>
           ))}
+          {dayTasks.map((t) => (
+            <span key={`t${t.task.id}`} className="rounded-md bg-task-soft px-2 py-0.5 text-xs font-medium text-task">
+              {taskLabel(t)}
+            </span>
+          ))}
         </div>
       )}
 
-      <div ref={scrollRef} className="relative min-h-0 overflow-y-auto pr-1 lg:max-h-[calc(100dvh-19rem)]">
+      <div
+        ref={scrollRef}
+        className="relative h-[26rem] overflow-y-auto overscroll-contain pr-1 pt-2 lg:h-[calc(100dvh-19rem)] lg:min-h-80"
+      >
         <div className="relative" style={{ height: hours.length * HOUR_PX }}>
           {hours.map((h, i) => (
             <div key={h} className="absolute inset-x-0 flex" style={{ top: i * HOUR_PX }}>
@@ -149,8 +162,11 @@ export function DayView({ day, events, loading }: { day: Date; events: ParsedEve
         </div>
 
         {!loading && events.length === 0 && (
-          <p className="pointer-events-none absolute inset-x-0 top-24 text-center text-[15px] text-muted">
-            Día despejado
+          <p
+            className="pointer-events-none absolute inset-x-0 text-center text-[15px] text-muted"
+            style={{ top: (MORNING_HOUR + 2.5) * HOUR_PX }}
+          >
+            Sin eventos
           </p>
         )}
       </div>

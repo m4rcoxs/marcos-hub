@@ -5,7 +5,7 @@ import { useChat } from "../../stores/chatStore";
 import { useUI } from "../../stores/uiStore";
 import { ArrowUp, CheckIcon, SparkleIcon, XIcon } from "../icons";
 
-const SUGGESTIONS = ["¿Qué tengo hoy?", "Añade a tareas comprar cartón pluma", "Reunión mañana a las 10 con el equipo"];
+const SUGGESTIONS = ["¿Qué tengo hoy?", "Añade a tareas comprar cartón pluma", "Añade estudiar física para mañana"];
 const isMac = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform);
 
 export function ChatBar() {
