@@ -71,6 +71,37 @@ def test_checkin_without_llm_uses_fallback(client):
     assert sent[0][0] == "42" and "dormido" in sent[0][1]
 
 
+def test_unanswered_messages_do_not_break_the_history(client):
+    """Mensajes que se quedaron sin respuesta (IA caída o sin configurar) no
+    deben dejar dos turnos seguidos del usuario: algunos proveedores lo rechazan."""
+    from app.integrations.telegram import _log_add, _log_recent
+
+    for text in ("primero sin respuesta", "segundo sin respuesta"):
+        _log_add("user", text)
+    _log_add("assistant", "respuesta")
+    _log_add("user", "y otra pregunta")
+
+    roles = [m["role"] for m in _log_recent()]
+    assert roles[0] == "user"
+    assert all(a != b for a, b in zip(roles, roles[1:]))
+
+
+def test_agent_failure_is_explained_not_logged(client):
+    from app.integrations.telegram import _log_recent
+
+    class BrokenLLM:
+        async def complete(self, messages, tools):
+            from app.agent.llm import LLMError
+
+            raise LLMError("El proveedor de IA está saturado ahora mismo.")
+
+    bot, sent = make_bot(BrokenLLM())
+    asyncio.run(bot.handle_update(update("hola")))
+    assert "saturado" in sent[-1][1]
+    last = _log_recent()[-1]
+    assert last["role"] == "user" and last["content"].endswith("hola")
+
+
 def test_conversation_runs_tools_and_remembers(client):
     task = client.post("/api/tasks", json={"title": "Estudiar física"}).json()
     llm = FakeLLM(task["id"])
@@ -83,4 +114,5 @@ def test_conversation_runs_tools_and_remembers(client):
     # El agente recibió el mensaje dentro del prompt de Telegram.
     first = llm.seen[0]
     assert "Telegram" in first[0]["content"]
-    assert first[-1] == {"role": "user", "content": "ya he estudiado física"}
+    # (los tests comparten BD: puede venir fundido con mensajes previos sin respuesta)
+    assert first[-1]["role"] == "user" and first[-1]["content"].endswith("ya he estudiado física")

@@ -5,6 +5,7 @@ function calling, así que un único cliente sirve para los tres: cambiar de
 proveedor es cambiar LLM_PROVIDER y LLM_MODEL en .env.
 """
 
+import asyncio
 from typing import Any, Protocol
 
 import httpx
@@ -16,6 +17,10 @@ BASE_URLS = {
     "groq": "https://api.groq.com/openai/v1",
     "openai": "https://api.openai.com/v1",
 }
+
+
+RETRY_STATUS = {500, 502, 503, 504}
+RETRY_DELAYS = (1.5, 4.0)  # segundos antes del 2.º y 3.er intento
 
 
 class LLMError(Exception):
@@ -40,7 +45,8 @@ class OpenAICompatibleLLM:
         return httpx.AsyncClient(
             base_url=self._base_url,
             headers=self._headers,
-            timeout=httpx.Timeout(60.0, connect=10.0),
+            # Por debajo del máximo de la función serverless (60 s).
+            timeout=httpx.Timeout(30.0, connect=10.0),
         )
 
     async def complete(self, messages: list[dict], tools: list[dict]) -> dict[str, Any]:
@@ -54,8 +60,24 @@ class OpenAICompatibleLLM:
         try:
             async with self._client() as client:
                 response = await client.post("/chat/completions", json=payload)
+                # Los picos de demanda del proveedor suelen durar segundos:
+                # se reintenta antes de molestar al usuario con el error.
+                for delay in RETRY_DELAYS:
+                    if response.status_code not in RETRY_STATUS:
+                        break
+                    await asyncio.sleep(delay)
+                    response = await client.post("/chat/completions", json=payload)
         except httpx.HTTPError as exc:
             raise LLMError(f"No se pudo contactar con el proveedor de IA: {exc}") from exc
+        if response.status_code in RETRY_STATUS:
+            raise LLMError(
+                "El proveedor de IA está saturado ahora mismo. Prueba otra vez en un minuto."
+            )
+        if response.status_code == 429:
+            raise LLMError(
+                "Se ha alcanzado el límite de uso de la IA (cuota del proveedor). "
+                "Prueba más tarde o cambia de modelo."
+            )
         if response.status_code >= 400:
             raise LLMError(f"El proveedor de IA respondió {response.status_code}: {response.text[:300]}")
         try:

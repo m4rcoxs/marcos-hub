@@ -203,17 +203,23 @@ class TelegramBot:
             await self._call("sendChatAction", chat_id=self.chat_id, action="typing")
         except TelegramError:
             pass
-        text = await self._ask(history) or "No he podido responder ahora mismo. Prueba otra vez."
+        text = await self._ask(history)
+        if text is None:
+            # El fallo no se guarda en el historial: no es parte de la conversación.
+            await self.send(f"⚠️ {self.last_error or 'No he podido responder ahora mismo.'}")
+            return
         await asyncio.to_thread(_log_add, "assistant", text)
         await self.send(text)
 
     async def _ask(self, history: list[dict]) -> str | None:
-        """Ejecuta el agente y devuelve su respuesta final (None si falla)."""
+        """Ejecuta el agente y devuelve su respuesta final (None si falla;
+        el motivo queda en ``last_error``)."""
         system_prompt = await asyncio.to_thread(self._system_prompt)
         async for event in run_agent(self._llm, ToolExecutor(self._calendar), system_prompt, history):
             if event["type"] == "message":
                 return event["content"] or None
             if event["type"] == "error":
+                self.last_error = event["message"]
                 log.error("Telegram: el agente falló: %s", event["message"])
                 return None
         return None
@@ -242,8 +248,15 @@ def _log_recent() -> list[dict]:
             .order_by(col(ChatLog.id).desc())
             .limit(MAX_HISTORY)
         ).all()
-    history = [{"role": row.role, "content": row.content} for row in reversed(rows)]
-    # Los proveedores esperan que la conversación empiece por el usuario.
-    while history and history[0]["role"] != "user":
-        history.pop(0)
+    # Los proveedores esperan que la conversación empiece por el usuario y que
+    # los turnos se alternen. Si quedaron mensajes seguidos del mismo lado
+    # (p. ej. varios sin respuesta porque la IA falló), se funden en uno.
+    history: list[dict] = []
+    for row in reversed(rows):
+        if not history and row.role != "user":
+            continue
+        if history and history[-1]["role"] == row.role:
+            history[-1]["content"] += "\n" + row.content
+        else:
+            history.append({"role": row.role, "content": row.content})
     return history
