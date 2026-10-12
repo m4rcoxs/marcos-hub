@@ -19,9 +19,62 @@
   --color-accent: #007aff;
   --color-accent-soft: #e3f0ff;
   --color-danger: #ff3b30;
-  /* Las tareas en el calendario: naranja, para distinguirlas de los eventos. */
-  --color-task: #f08a00;
-  --color-task-soft: #fff0d9;
+}
+
+/* Colores de las entregas en el calendario. Cada elemento con
+   data-task-color recibe tres variables: --tc (texto), --tc-solid (punto o
+   barra) y --tc-soft (fondo). El azul no está: es el de los eventos de Apple. */
+[data-task-color],
+[data-task-color="orange"] {
+  --tc: #c26a00;
+  --tc-solid: #ff9500;
+  --tc-soft: #fff0d9;
+}
+[data-task-color="green"] {
+  --tc: #1d8a3c;
+  --tc-solid: #34c759;
+  --tc-soft: #e2f6e7;
+}
+[data-task-color="purple"] {
+  --tc: #8a3dbd;
+  --tc-solid: #af52de;
+  --tc-soft: #f3e7fb;
+}
+[data-task-color="pink"] {
+  --tc: #d41c4a;
+  --tc-solid: #ff2d55;
+  --tc-soft: #ffe4ea;
+}
+[data-task-color="yellow"] {
+  --tc: #8f6c00;
+  --tc-solid: #e6b400;
+  --tc-soft: #fff5c9;
+}
+.dark [data-task-color],
+.dark [data-task-color="orange"] {
+  --tc: #ff9f0a;
+  --tc-solid: #ff9f0a;
+  --tc-soft: #3a2a0e;
+}
+.dark [data-task-color="green"] {
+  --tc: #30d158;
+  --tc-solid: #30d158;
+  --tc-soft: #12301c;
+}
+.dark [data-task-color="purple"] {
+  --tc: #bf5af2;
+  --tc-solid: #bf5af2;
+  --tc-soft: #2f1b3c;
+}
+.dark [data-task-color="pink"] {
+  --tc: #ff5c7c;
+  --tc-solid: #ff375f;
+  --tc-soft: #3d1420;
+}
+.dark [data-task-color="yellow"] {
+  --tc: #ffd60a;
+  --tc-solid: #ffd60a;
+  --tc-soft: #383008;
 }
 
 .dark {
@@ -35,8 +88,6 @@
   --color-accent: #0a84ff;
   --color-accent-soft: #0f2a47;
   --color-danger: #ff453a;
-  --color-task: #ff9f0a;
-  --color-task-soft: #3a2a0e;
 }
 
 html,

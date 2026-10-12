@@ -1,7 +1,7 @@
 import type { ParsedEvent } from "../../hooks/useEvents";
 import { cn } from "../../lib/cn";
 import { addDays, fmtTime, fmtWeekday, sameDay } from "../../lib/dates";
-import { taskLabel, tasksOn } from "../../lib/taskDays";
+import { entregasOn } from "../../lib/taskDays";
 import type { Task } from "../../lib/types";
 
 interface Props {
@@ -52,13 +52,14 @@ export function WeekView({ weekStart, events, tasks, onPickDay }: Props) {
                 </div>
               </div>
             ))}
-            {tasksOn(tasks, day).map((t) => (
+            {entregasOn(tasks, day).map((t) => (
               <div
-                key={`t${t.task.id}`}
-                title={taskLabel(t)}
-                className="max-w-full truncate rounded bg-task-soft px-1.5 py-0.5 text-xs font-medium leading-tight text-task"
+                key={`t${t.id}`}
+                title={`Entrega: ${t.title}`}
+                data-task-color={t.color}
+                className="max-w-full truncate rounded bg-[var(--tc-soft)] px-1.5 py-0.5 text-xs font-medium leading-tight text-[var(--tc)]"
               >
-                {taskLabel(t)}
+                {t.title}
               </div>
             ))}
           </button>

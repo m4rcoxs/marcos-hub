@@ -2,7 +2,7 @@ import { useMemo } from "react";
 import type { ParsedEvent } from "../../hooks/useEvents";
 import { cn } from "../../lib/cn";
 import { addDays, fmtLongDate, fmtTime, sameDay } from "../../lib/dates";
-import { taskLabel, tasksOn, type DayTask } from "../../lib/taskDays";
+import { entregasOn } from "../../lib/taskDays";
 import type { Task } from "../../lib/types";
 
 const WEEKDAYS = ["L", "M", "X", "J", "V", "S", "D"];
@@ -22,7 +22,7 @@ interface Props {
 interface Cell {
   day: Date;
   events: ParsedEvent[];
-  tasks: DayTask[];
+  tasks: Task[];
 }
 
 const byStart = (a: ParsedEvent, b: ParsedEvent) =>
@@ -45,7 +45,7 @@ export function MonthView({ gridStart, selected, events, tasks, onSelect, onOpen
           return {
             day,
             events: events.filter((e) => e.startDate < next && e.endDate > day).sort(byStart),
-            tasks: tasksOn(tasks, day),
+            tasks: entregasOn(tasks, day),
           };
         }),
       );
@@ -76,8 +76,8 @@ export function MonthView({ gridStart, selected, events, tasks, onSelect, onOpen
             const total = list.length + dayTasks.length;
             const shown = total > MAX_PILLS ? MAX_PILLS - 1 : MAX_PILLS;
             const pills = [
-              ...list.map((e) => ({ key: e.id, text: e.title, kind: e.all_day ? "allday" : "event" })),
-              ...dayTasks.map((t) => ({ key: `t${t.task.id}`, text: taskLabel(t), kind: "task" })),
+              ...list.map((e) => ({ key: e.id, text: e.title, kind: e.all_day ? "allday" : "event", color: undefined })),
+              ...dayTasks.map((t) => ({ key: `t${t.id}`, text: t.title, kind: "task", color: t.color })),
             ];
             return (
               <button
@@ -87,7 +87,7 @@ export function MonthView({ gridStart, selected, events, tasks, onSelect, onOpen
                 aria-label={
                   fmtLongDate(day) +
                   (list.length ? `, ${list.length} eventos` : "") +
-                  (dayTasks.length ? `, ${dayTasks.length} tareas` : "")
+                  (dayTasks.length ? `, ${dayTasks.length} entregas` : "")
                 }
                 aria-pressed={isSelected}
                 className="flex min-h-14 min-w-0 flex-col items-center gap-1 rounded-lg px-0.5 pb-1.5 pt-1.5 transition-colors active:bg-fill sm:min-h-24 sm:items-stretch pointer-fine:hover:bg-fill/60"
@@ -104,21 +104,24 @@ export function MonthView({ gridStart, selected, events, tasks, onSelect, onOpen
                   {day.getDate()}
                 </span>
 
-                {/* Móvil: un punto por tipo, como en el Calendario de iOS */}
+                {/* Móvil: un punto gris si hay eventos y uno por entrega, con su color */}
                 <span className="flex h-1.5 gap-1 sm:hidden">
                   {list.length > 0 && <span className="size-1.5 rounded-full bg-muted" />}
-                  {dayTasks.length > 0 && <span className="size-1.5 rounded-full bg-task" />}
+                  {dayTasks.slice(0, 3).map((t) => (
+                    <span key={t.id} data-task-color={t.color} className="size-1.5 rounded-full bg-[var(--tc-solid)]" />
+                  ))}
                 </span>
 
-                {/* Pantallas anchas: eventos y tareas, hasta tres */}
+                {/* Pantallas anchas: eventos y entregas, hasta tres */}
                 <span className={cn("hidden min-w-0 flex-col gap-0.5 sm:flex", outside && "opacity-50")}>
                   {pills.slice(0, shown).map((p) => (
                     <span
                       key={p.key}
+                      data-task-color={p.color}
                       className={cn(
                         "truncate rounded px-1 text-left text-[11px] leading-[1.45]",
                         p.kind === "allday" && "bg-accent-soft font-medium text-accent",
-                        p.kind === "task" && "bg-task-soft font-medium text-task",
+                        p.kind === "task" && "bg-[var(--tc-soft)] font-medium text-[var(--tc)]",
                         p.kind === "event" && "text-ink",
                       )}
                     >
@@ -170,12 +173,10 @@ export function MonthView({ gridStart, selected, events, tasks, onSelect, onOpen
               </li>
             ))}
             {selectedTasks.map((t) => (
-              <li key={`t${t.task.id}`} className="flex items-center gap-3 py-2">
-                <span className="h-8 w-1 shrink-0 rounded-full bg-task" />
-                <div className="min-w-0 flex-1 truncate text-[15px] font-medium text-ink">{t.task.title}</div>
-                <div className="shrink-0 text-[13px] font-medium text-task">
-                  {t.kind === "due" ? "Entrega" : "Tarea"}
-                </div>
+              <li key={`t${t.id}`} data-task-color={t.color} className="flex items-center gap-3 py-2">
+                <span className="h-8 w-1 shrink-0 rounded-full bg-[var(--tc-solid)]" />
+                <div className="min-w-0 flex-1 truncate text-[15px] font-medium text-ink">{t.title}</div>
+                <div className="shrink-0 text-[13px] font-medium text-[var(--tc)]">Entrega</div>
               </li>
             ))}
           </ul>

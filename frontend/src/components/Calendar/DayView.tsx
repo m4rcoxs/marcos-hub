@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { ParsedEvent } from "../../hooks/useEvents";
 import { fmtTime, minutesOfDay, sameDay } from "../../lib/dates";
-import { taskLabel, tasksOn } from "../../lib/taskDays";
+import { entregasOn } from "../../lib/taskDays";
 import type { Task } from "../../lib/types";
 import { RepeatIcon } from "../icons";
 
@@ -75,7 +75,7 @@ export function DayView({ day, events, tasks, loading }: Props) {
 
   const allDay = events.filter((e) => e.all_day);
   const timed = events.filter((e) => !e.all_day);
-  const dayTasks = tasksOn(tasks, day);
+  const dayTasks = entregasOn(tasks, day);
 
   // Siempre el día entero: la zona de horas tiene altura fija y se desplaza.
   const firstHour = 0;
@@ -105,8 +105,12 @@ export function DayView({ day, events, tasks, loading }: Props) {
             </span>
           ))}
           {dayTasks.map((t) => (
-            <span key={`t${t.task.id}`} className="rounded-md bg-task-soft px-2 py-0.5 text-xs font-medium text-task">
-              {taskLabel(t)}
+            <span
+              key={`t${t.id}`}
+              data-task-color={t.color}
+              className="rounded-md bg-[var(--tc-soft)] px-2 py-0.5 text-xs font-medium text-[var(--tc)]"
+            >
+              Entrega: {t.title}
             </span>
           ))}
         </div>

@@ -6,6 +6,12 @@ from sqlmodel import Field, SQLModel
 from app.timeutil import now_utc
 
 
+# Colores entre los que se puede elegir para una tarea. El azul no está: es
+# el de los eventos del calendario de Apple.
+TASK_COLORS = ("orange", "green", "purple", "pink", "yellow")
+DEFAULT_COLOR = "orange"
+
+
 class Task(SQLModel, table=True):
     id: int | None = Field(default=None, primary_key=True)
     title: str
@@ -14,6 +20,8 @@ class Task(SQLModel, table=True):
     # que Marcos piensa hacerla; el asistente la mueve, nunca más allá de la entrega.
     due_date: date | None = None
     planned_date: date | None = None
+    # Color con el que su entrega se pinta en el calendario (ver TASK_COLORS).
+    color: str = Field(default=DEFAULT_COLOR)
     # Fractional indexing: mover una tarea solo reescribe SU posición.
     position: float = Field(default=0.0, index=True)
     completed_at: NaiveDatetime | None = None

@@ -6,7 +6,7 @@ from datetime import date
 from sqlmodel import Session, col, func, select
 
 from app.event_bus import bus
-from app.models import Task
+from app.models import DEFAULT_COLOR, Task
 from app.timeutil import now_utc
 
 
@@ -57,6 +57,7 @@ def create_task(
     notes: str | None = None,
     due_date: date | None = None,
     planned_date: date | None = None,
+    color: str | None = None,
 ) -> Task:
     _check_plan(planned_date, due_date)
     # Las tareas nuevas entran arriba del todo.
@@ -69,6 +70,7 @@ def create_task(
         notes=notes,
         due_date=due_date,
         planned_date=planned_date,
+        color=color or DEFAULT_COLOR,
         position=position,
     )
     session.add(task)

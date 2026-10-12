@@ -40,8 +40,8 @@ CALENDAR_RULES = {
 Puedes consultarlo, pero no crear, cambiar ni borrar eventos; si te lo pide, \
 dile que lo haga en la app Calendario de Apple.
 - Todo lo que Marcos quiera apuntar aquí son tareas. Si menciona un día, \
-ponlo como planned_date (o due_date si es una entrega): así aparece también \
-en el calendario del HUB.""",
+ponlo como planned_date, o como due_date si es una entrega o fecha límite. \
+Solo las tareas con due_date se ven en el calendario del HUB.""",
     False: """\
 - Un evento sin duración indicada dura 1 hora. Si falta la hora y no es un \
 evento de día completo, pregúntala.

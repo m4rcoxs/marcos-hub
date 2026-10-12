@@ -1,4 +1,4 @@
-import type { AppStatus, AuthState, CalEvent, ChatStreamEvent, Task } from "./types";
+import type { AppStatus, AuthState, CalEvent, ChatStreamEvent, Task, TaskColor } from "./types";
 
 /** Lo registra App: qué hacer cuando el servidor dice que la sesión ya no vale. */
 let onUnauthorized = () => {};
@@ -29,12 +29,18 @@ const json = (body: unknown) => JSON.stringify(body);
 export const api = {
   // ── Tareas ──
   listTasks: (archived = false) => request<Task[]>(`/api/tasks?archived=${archived}`),
-  createTask: (task: { title: string; planned_date?: string | null; due_date?: string | null }) =>
+  createTask: (task: { title: string; planned_date?: string | null; due_date?: string | null; color?: TaskColor }) =>
     request<Task>("/api/tasks", { method: "POST", body: json(task) }),
   // En las fechas, null significa "quitar la fecha".
   updateTask: (
     id: number,
-    changes: Partial<{ title: string; completed: boolean; due_date: string | null; planned_date: string | null }>,
+    changes: Partial<{
+      title: string;
+      completed: boolean;
+      due_date: string | null;
+      planned_date: string | null;
+      color: TaskColor;
+    }>,
   ) =>
     request<Task>(`/api/tasks/${id}`, { method: "PATCH", body: json(changes) }),
   moveTask: (id: number, prev_id: number | null, next_id: number | null) =>

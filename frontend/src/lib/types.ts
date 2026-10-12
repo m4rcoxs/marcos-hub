@@ -1,3 +1,5 @@
+export type TaskColor = "orange" | "green" | "purple" | "pink" | "yellow";
+
 export interface Task {
   id: number;
   title: string;
@@ -6,6 +8,8 @@ export interface Task {
   due_date: string | null;
   /** Día en que piensas hacerla; nunca posterior a la entrega. */
   planned_date: string | null;
+  /** Color de su entrega en el calendario. */
+  color: TaskColor;
   position: number;
   completed_at: string | null;
   archived: boolean;

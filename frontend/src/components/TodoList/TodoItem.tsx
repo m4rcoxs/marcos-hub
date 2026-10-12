@@ -3,15 +3,17 @@ import { CSS } from "@dnd-kit/utilities";
 import { motion } from "motion/react";
 import { useState } from "react";
 import { cn } from "../../lib/cn";
-import type { Task } from "../../lib/types";
+import type { Task, TaskColor } from "../../lib/types";
 import { CalendarIcon, CheckIcon, FlagIcon, XIcon } from "../icons";
+import { ColorDots } from "./ColorDots";
 import { DateChip } from "./DateChip";
 
 interface Props {
   task: Task;
   onComplete: () => void;
   onRename: (title: string) => void;
-  onDates: (dates: { planned_date?: string | null; due_date?: string | null }) => void;
+  /** Cambia fechas (null = quitarla) o el color. */
+  onDates: (changes: { planned_date?: string | null; due_date?: string | null; color?: TaskColor }) => void;
   onDelete: () => void;
 }
 
@@ -22,6 +24,7 @@ export function TodoItem({ task, onComplete, onRename, onDates, onDelete }: Prop
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(task.title);
   const [checking, setChecking] = useState(false);
+  const [pickingColor, setPickingColor] = useState(false);
 
   const isOverdue = task.due_date && new Date(`${task.due_date}T23:59:59`) < new Date();
 
@@ -46,7 +49,7 @@ export function TodoItem({ task, onComplete, onRename, onDates, onDelete }: Prop
       value={task.planned_date}
       max={task.due_date}
       onChange={(planned_date) => onDates({ planned_date })}
-      className={task.planned_date ? "text-task" : "text-faint"}
+      className={task.planned_date ? "text-muted" : "text-faint"}
     />
   );
   const dueChip = (
@@ -58,7 +61,7 @@ export function TodoItem({ task, onComplete, onRename, onDates, onDelete }: Prop
       value={task.due_date}
       min={task.planned_date}
       onChange={(due_date) => onDates({ due_date })}
-      className={task.due_date ? (isOverdue ? "text-danger" : "text-muted") : "text-faint"}
+      className={task.due_date ? (isOverdue ? "text-danger" : "font-medium text-[var(--tc)]") : "text-faint"}
     />
   );
 
@@ -123,9 +126,29 @@ export function TodoItem({ task, onComplete, onRename, onDates, onDelete }: Prop
             </span>
             {/* Las fechas ya puestas van bajo el título, para no estrecharlo */}
             {(task.planned_date || task.due_date) && (
-              <div className="mt-0.5 flex flex-wrap gap-x-3 gap-y-0.5">
+              <div data-task-color={task.color} className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-0.5">
                 {task.planned_date && plannedChip}
                 {task.due_date && dueChip}
+                {task.due_date && (
+                  <button
+                    onClick={() => setPickingColor((p) => !p)}
+                    onPointerDown={(e) => e.stopPropagation()}
+                    aria-label="Cambiar color en el calendario"
+                    aria-expanded={pickingColor}
+                    className="size-3.5 rounded-full bg-[var(--tc-solid)] transition active:scale-90"
+                  />
+                )}
+              </div>
+            )}
+            {pickingColor && task.due_date && (
+              <div className="mt-2 pb-0.5">
+                <ColorDots
+                  value={task.color}
+                  onChange={(color) => {
+                    onDates({ color });
+                    setPickingColor(false);
+                  }}
+                />
               </div>
             )}
           </div>

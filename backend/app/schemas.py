@@ -1,7 +1,11 @@
 from datetime import date, datetime
 
+from typing import Literal
+
 from pydantic import BaseModel, Field
 
+# Debe coincidir con models.TASK_COLORS.
+TaskColor = Literal["orange", "green", "purple", "pink", "yellow"]
 
 # ── Tareas ──────────────────────────────────────────────────────────
 class TaskCreate(BaseModel):
@@ -9,6 +13,7 @@ class TaskCreate(BaseModel):
     notes: str | None = None
     due_date: date | None = None
     planned_date: date | None = None
+    color: TaskColor | None = None
 
 
 class TaskUpdate(BaseModel):
@@ -16,6 +21,7 @@ class TaskUpdate(BaseModel):
     notes: str | None = None
     due_date: date | None = None
     planned_date: date | None = None
+    color: TaskColor | None = None
     completed: bool | None = None
 
 
@@ -32,6 +38,7 @@ class TaskOut(BaseModel):
     notes: str | None
     due_date: date | None
     planned_date: date | None
+    color: str
     position: float
     completed_at: datetime | None
     archived: bool

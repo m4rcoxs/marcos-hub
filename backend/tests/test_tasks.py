@@ -1,3 +1,18 @@
+def test_task_color(client):
+    task = client.post("/api/tasks", json={"title": "Con color por defecto"}).json()
+    assert task["color"] == "orange"
+
+    task = client.post("/api/tasks", json={"title": "Verde", "color": "green"}).json()
+    assert task["color"] == "green"
+
+    changed = client.patch(f"/api/tasks/{task['id']}", json={"color": "purple"}).json()
+    assert changed["color"] == "purple"
+
+    # El azul es de los eventos de Apple: no se puede elegir.
+    assert client.post("/api/tasks", json={"title": "x", "color": "blue"}).status_code == 422
+    assert client.patch(f"/api/tasks/{task['id']}", json={"color": "blue"}).status_code == 422
+
+
 def test_task_lifecycle(client):
     a = client.post("/api/tasks", json={"title": "A"}).json()
     b = client.post("/api/tasks", json={"title": "B"}).json()

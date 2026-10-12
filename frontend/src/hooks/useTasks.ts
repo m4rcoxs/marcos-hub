@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "../lib/api";
-import type { Task } from "../lib/types";
+import type { Task, TaskColor } from "../lib/types";
 
 const ACTIVE = ["tasks", "active"] as const;
 const ARCHIVED = ["tasks", "archived"] as const;
@@ -29,7 +29,7 @@ export function useTaskActions() {
   // Sin optimismo: el id real lo da el servidor y la respuesta local es
   // inmediata; así la tarea no "parpadea" al cambiar de id provisional.
   const add = useMutation({
-    mutationFn: (task: { title: string; planned_date?: string | null; due_date?: string | null }) =>
+    mutationFn: (task: { title: string; planned_date?: string | null; due_date?: string | null; color?: TaskColor }) =>
       api.createTask(task),
     onSuccess: (task) => qc.setQueryData<Task[]>(ACTIVE, (old = []) => [task, ...old.filter((t) => t.id !== task.id)]),
     onSettled: () => qc.invalidateQueries({ queryKey: ["tasks"] }),
@@ -42,7 +42,7 @@ export function useTaskActions() {
     ),
   });
 
-  type DateVars = { id: number; planned_date?: string | null; due_date?: string | null };
+  type DateVars = { id: number; planned_date?: string | null; due_date?: string | null; color?: TaskColor };
   const setDates = useMutation({
     mutationFn: ({ id, ...dates }: DateVars) => api.updateTask(id, dates),
     ...optimistic<DateVars>((tasks, { id, ...dates }) => tasks.map((t) => (t.id === id ? { ...t, ...dates } : t))),

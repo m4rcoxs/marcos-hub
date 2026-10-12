@@ -22,7 +22,7 @@ def list_tasks(archived: bool = False, session: Session = Depends(get_session)):
 def create_task(body: TaskCreate, session: Session = Depends(get_session)):
     try:
         return task_service.create_task(
-            session, body.title, body.notes, body.due_date, body.planned_date
+            session, body.title, body.notes, body.due_date, body.planned_date, body.color
         )
     except TaskRuleError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc

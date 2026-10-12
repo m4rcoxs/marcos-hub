@@ -2,6 +2,7 @@ from collections.abc import Iterator
 from pathlib import Path
 
 from sqlalchemy import inspect
+from sqlalchemy.exc import DBAPIError
 from sqlmodel import Session, SQLModel, create_engine
 
 from app.config import get_settings
@@ -54,10 +55,21 @@ def _lock_down_tables() -> None:
 def _add_missing_columns() -> None:
     """create_all no altera tablas que ya existen: añade aquí las columnas
     nuevas para no perder los datos de una BD anterior."""
-    columns = {column["name"] for column in inspect(engine).get_columns("task")}
-    if "planned_date" not in columns:
-        with engine.begin() as conn:
-            conn.exec_driver_sql("ALTER TABLE task ADD COLUMN planned_date DATE")
+    wanted = {
+        "planned_date": "DATE",
+        "color": "VARCHAR NOT NULL DEFAULT 'orange'",
+    }
+    existing = {column["name"] for column in inspect(engine).get_columns("task")}
+    for name, definition in wanted.items():
+        if name in existing:
+            continue
+        try:
+            with engine.begin() as conn:
+                conn.exec_driver_sql(f"ALTER TABLE task ADD COLUMN {name} {definition}")
+        except DBAPIError:
+            # Dos instancias arrancando a la vez: la otra ya la ha añadido.
+            if name not in {c["name"] for c in inspect(engine).get_columns("task")}:
+                raise
 
 
 def get_session() -> Iterator[Session]:

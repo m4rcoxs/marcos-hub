@@ -1,23 +1,19 @@
 import { isoDate } from "./dates";
-import type { Task } from "./types";
+import type { Task, TaskColor } from "./types";
 
-/** Una tarea colocada en un día del calendario: el día en que se piensa
- *  hacer ("plan") o el de su entrega ("due"). */
-export interface DayTask {
-  task: Task;
-  kind: "plan" | "due";
-}
+/** Colores elegibles para una tarea (los valores están en index.css). El
+ *  azul no está: es el de los eventos del calendario de Apple. */
+export const TASK_COLORS: { value: TaskColor; label: string }[] = [
+  { value: "orange", label: "Naranja" },
+  { value: "green", label: "Verde" },
+  { value: "purple", label: "Morado" },
+  { value: "pink", label: "Rosa" },
+  { value: "yellow", label: "Amarillo" },
+];
 
-/** Las tareas pendientes que caen en `day`. Solo viven en el HUB: no se
- *  envían al calendario de iCloud. */
-export function tasksOn(tasks: Task[], day: Date): DayTask[] {
+/** Las entregas que caen en `day`. Solo las tareas con fecha de entrega se
+ *  pintan en el calendario, y solo en el HUB: no se envían a iCloud. */
+export function entregasOn(tasks: Task[], day: Date): Task[] {
   const iso = isoDate(day);
-  const out: DayTask[] = [];
-  for (const task of tasks) {
-    if (task.due_date === iso) out.push({ task, kind: "due" });
-    else if (task.planned_date === iso) out.push({ task, kind: "plan" });
-  }
-  return out;
+  return tasks.filter((task) => task.due_date === iso);
 }
-
-export const taskLabel = ({ task, kind }: DayTask) => (kind === "due" ? `Entrega: ${task.title}` : task.title);
