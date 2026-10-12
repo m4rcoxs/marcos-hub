@@ -71,7 +71,8 @@ _DATETIME = {
 TOOL_SCHEMAS: list[dict] = [
     _fn(
         "list_tasks",
-        "Lista las tareas pendientes (o también las completadas).",
+        "Lista las tareas pendientes. Con include_completed añade aparte las ya "
+        "completadas, que solo sirven de historial: no son tareas por hacer.",
         {"include_completed": {"type": "boolean"}},
         [],
     ),
@@ -83,8 +84,9 @@ TOOL_SCHEMAS: list[dict] = [
     ),
     _fn(
         "update_task",
-        "Edita una tarea. Para reorganizarla a otro día cambia planned_date; "
-        "due_date solo si Marcos dice que la entrega ha cambiado.",
+        "Edita una tarea pendiente. Para reorganizarla a otro día cambia planned_date; "
+        "due_date solo si Marcos dice que la entrega ha cambiado. Para QUITAR una "
+        'fecha envía ese campo como cadena vacía "". Los campos que no envíes no cambian.',
         {
             "task_id": _INT,
             "title": _STR,
@@ -157,8 +159,13 @@ def event_to_dict(event_id: str, ev: EventData) -> dict:
     }
 
 
+_NO_DATE = {"", "none", "null", "ninguna", "sin fecha"}
+
+
 def _opt_date(value: str | None) -> date | None:
-    return date.fromisoformat(value) if value else None
+    if value is None or value.strip().lower() in _NO_DATE:
+        return None
+    return date.fromisoformat(value.strip())
 
 
 def _opt_dt(value: str | None):
@@ -188,10 +195,13 @@ class ToolExecutor:
 
     # ── Tareas ─────────────────────────────────────────────────────
     def _t_list_tasks(self, s: Session, include_completed: bool = False) -> dict:
-        tasks = task_service.list_tasks(s)
+        # Pendientes y completadas van por separado para que el modelo no
+        # cuente como pendiente una tarea que ya está hecha.
+        result = {"pending_tasks": [task_to_dict(t) for t in task_service.list_tasks(s)]}
         if include_completed:
-            tasks += task_service.list_tasks(s, archived=True)[:20]
-        return {"tasks": [task_to_dict(t) for t in tasks]}
+            done = task_service.list_tasks(s, archived=True)[:20]
+            result["completed_tasks"] = [task_to_dict(t) for t in done]
+        return result
 
     def _t_add_task(
         self, s: Session, title: str, notes=None, due_date=None, planned_date=None
@@ -201,18 +211,14 @@ class ToolExecutor:
         )
         return {"task": task_to_dict(task)}
 
-    def _t_update_task(
-        self, s: Session, task_id: int, title=None, notes=None, due_date=None, planned_date=None
-    ):
-        task = task_service.update_task(
-            s,
-            int(task_id),
-            title=title,
-            notes=notes,
-            due_date=_opt_date(due_date),
-            planned_date=_opt_date(planned_date),
-        )
-        return {"task": task_to_dict(task)}
+    def _t_update_task(self, s: Session, task_id: int, title=None, notes=None, **dates) -> dict:
+        changes: dict[str, Any] = {"title": title, "notes": notes}
+        for key in task_service.DATE_FIELDS:
+            if key in dates:  # solo las fechas que el modelo ha mencionado
+                changes[key] = _opt_date(dates.pop(key))
+        if dates:
+            raise TypeError(f"argumentos desconocidos: {', '.join(dates)}")
+        return {"task": task_to_dict(task_service.update_task(s, int(task_id), **changes))}
 
     def _t_complete_task(self, s: Session, task_id: int) -> dict:
         return {"task": task_to_dict(task_service.complete_task(s, int(task_id)))}

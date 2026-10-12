@@ -1,0 +1,145 @@
+import { useMemo } from "react";
+import type { ParsedEvent } from "../../hooks/useEvents";
+import { cn } from "../../lib/cn";
+import { addDays, fmtLongDate, fmtTime, sameDay } from "../../lib/dates";
+
+const WEEKDAYS = ["L", "M", "X", "J", "V", "S", "D"];
+const MAX_PILLS = 3;
+
+interface Props {
+  /** Lunes de la primera semana que se pinta (puede ser del mes anterior). */
+  gridStart: Date;
+  /** Día seleccionado; su mes es el que se muestra. */
+  selected: Date;
+  events: ParsedEvent[];
+  onSelect: (d: Date) => void;
+  onOpenDay: (d: Date) => void;
+}
+
+const byStart = (a: ParsedEvent, b: ParsedEvent) =>
+  Number(b.all_day) - Number(a.all_day) || +a.startDate - +b.startDate;
+
+export function MonthView({ gridStart, selected, events, onSelect, onOpenDay }: Props) {
+  const today = new Date();
+
+  const weeks = useMemo(() => {
+    const month = selected.getMonth();
+    const rows: { day: Date; events: ParsedEvent[] }[][] = [];
+    for (let w = 0; w < 6; w++) {
+      const first = addDays(gridStart, w * 7);
+      // La sexta fila solo se pinta si todavía cae dentro del mes.
+      if (w > 3 && first.getMonth() !== month && addDays(first, -1).getMonth() !== month) break;
+      rows.push(
+        Array.from({ length: 7 }, (_, i) => {
+          const day = addDays(first, i);
+          const next = addDays(day, 1);
+          return { day, events: events.filter((e) => e.startDate < next && e.endDate > day).sort(byStart) };
+        }),
+      );
+    }
+    return rows;
+  }, [gridStart, selected, events]);
+
+  const selectedEvents = weeks.flat().find((c) => sameDay(c.day, selected))?.events ?? [];
+
+  return (
+    <div>
+      <div className="grid grid-cols-7 pb-1.5 text-center text-[11px] font-semibold text-muted">
+        {WEEKDAYS.map((d, i) => (
+          <span key={d} className={i > 4 ? "text-faint" : undefined}>
+            {d}
+          </span>
+        ))}
+      </div>
+
+      {weeks.map((week) => (
+        <div key={week[0].day.toISOString()} className="grid grid-cols-7 border-t border-line">
+          {week.map(({ day, events: list }) => {
+            const isToday = sameDay(day, today);
+            const isSelected = sameDay(day, selected);
+            const outside = day.getMonth() !== selected.getMonth();
+            return (
+              <button
+                key={day.toISOString()}
+                onClick={() => onSelect(day)}
+                onDoubleClick={() => onOpenDay(day)}
+                aria-label={fmtLongDate(day) + (list.length ? `, ${list.length} eventos` : "")}
+                aria-pressed={isSelected}
+                className="flex min-h-14 min-w-0 flex-col items-center gap-1 rounded-lg px-0.5 pb-1.5 pt-1.5 transition-colors active:bg-fill sm:min-h-24 sm:items-stretch pointer-fine:hover:bg-fill/60"
+              >
+                <span
+                  className={cn(
+                    "grid size-7 shrink-0 place-items-center self-center rounded-full text-[15px] tabular-nums transition-colors",
+                    isToday && isSelected && "bg-danger font-semibold text-white",
+                    isToday && !isSelected && "font-semibold text-danger",
+                    !isToday && isSelected && "bg-ink font-semibold text-bg",
+                    !isToday && !isSelected && (outside ? "text-faint" : "text-ink"),
+                  )}
+                >
+                  {day.getDate()}
+                </span>
+
+                {/* Móvil: un punto si hay algo, como en el Calendario de iOS */}
+                <span className={cn("size-1.5 rounded-full sm:hidden", list.length ? "bg-muted" : "bg-transparent")} />
+
+                {/* Pantallas anchas: los eventos, hasta tres */}
+                <span className={cn("hidden min-w-0 flex-col gap-0.5 sm:flex", outside && "opacity-50")}>
+                  {list.slice(0, list.length > MAX_PILLS ? MAX_PILLS - 1 : MAX_PILLS).map((e) => (
+                    <span
+                      key={e.id}
+                      className={cn(
+                        "truncate rounded px-1 text-left text-[11px] leading-[1.45]",
+                        e.all_day ? "bg-accent-soft font-medium text-accent" : "text-ink",
+                      )}
+                    >
+                      {!e.all_day && <span className="mr-1 inline-block size-1.5 rounded-full bg-accent align-middle" />}
+                      {e.title}
+                    </span>
+                  ))}
+                  {list.length > MAX_PILLS && (
+                    <span className="px-1 text-left text-[11px] text-muted">+{list.length - (MAX_PILLS - 1)} más</span>
+                  )}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      ))}
+
+      {/* Agenda del día seleccionado */}
+      <div className="mt-2 border-t border-line pt-3">
+        <div className="mb-1 flex items-baseline justify-between">
+          <h3 className="text-[13px] font-semibold uppercase tracking-wide text-muted">{fmtLongDate(selected)}</h3>
+          <button onClick={() => onOpenDay(selected)} className="text-[15px] text-accent active:opacity-60">
+            Ver día
+          </button>
+        </div>
+        {selectedEvents.length === 0 ? (
+          <p className="py-2 text-[15px] text-muted">Sin eventos</p>
+        ) : (
+          <ul className="divide-y divide-line">
+            {selectedEvents.map((e) => (
+              <li key={e.id} className="flex items-center gap-3 py-2">
+                <span className="h-8 w-1 shrink-0 rounded-full bg-accent" />
+                <div className="min-w-0 flex-1">
+                  <div className="truncate text-[15px] font-medium text-ink">{e.title}</div>
+                  {e.location && <div className="truncate text-[13px] text-muted">{e.location}</div>}
+                </div>
+                <div className="shrink-0 text-right text-[13px] tabular-nums text-muted">
+                  {e.all_day ? (
+                    "Todo el día"
+                  ) : (
+                    <>
+                      <div className="text-ink">{fmtTime(e.startDate)}</div>
+                      <div>{fmtTime(e.endDate)}</div>
+                    </>
+                  )}
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+    </div>
+  );
+}

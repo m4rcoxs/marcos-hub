@@ -18,7 +18,21 @@ export const startOfWeek = (d: Date) => {
   return addDays(x, -((x.getDay() + 6) % 7));
 };
 
-export const sameDay = (a: Date, b: Date) => a.toDateString() === b.toDateString();
+export const startOfMonth = (d: Date) => {
+  const x = startOfDay(d);
+  x.setDate(1);
+  return x;
+};
+
+/** Mismo día en otro mes; si no existe (31 → febrero), el último de ese mes. */
+export const addMonths = (d: Date, n: number) => {
+  const x = new Date(d.getFullYear(), d.getMonth() + n, 1, d.getHours(), d.getMinutes());
+  const lastDay = new Date(x.getFullYear(), x.getMonth() + 1, 0).getDate();
+  x.setDate(Math.min(d.getDate(), lastDay));
+  return x;
+};
+
+export const sameDay =(a: Date, b: Date) => a.toDateString() === b.toDateString();
 
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
@@ -28,7 +42,10 @@ export const fmtTime = (d: Date) =>
 export const fmtLongDate = (d: Date) =>
   cap(d.toLocaleDateString(LOCALE, { weekday: "long", day: "numeric", month: "long" }));
 
-export const fmtWeekday = (d: Date) =>
+export const fmtMonth = (d: Date) =>
+  cap(d.toLocaleDateString(LOCALE, { month: "long", year: "numeric" }));
+
+export const fmtWeekday =(d: Date) =>
   cap(d.toLocaleDateString(LOCALE, { weekday: "short" }).replace(".", ""));
 
 export const fmtShortDate = (d: Date) =>

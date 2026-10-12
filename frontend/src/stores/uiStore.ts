@@ -5,7 +5,7 @@ import { create } from "zustand";
 
 export type View = "dashboard" | "school" | "projects" | "habits" | "archive" | "settings";
 export type Theme = "system" | "light" | "dark";
-export type CalendarMode = "day" | "week";
+export type CalendarMode = "day" | "week" | "month";
 
 interface UIState {
   view: View;
@@ -29,6 +29,16 @@ const readTheme = (): Theme => {
   } catch {
     return "system";
   }
+};
+
+const readCalendarMode = (): CalendarMode => {
+  try {
+    const saved = localStorage.getItem("hub-calendar-mode");
+    if (saved === "day" || saved === "week" || saved === "month") return saved;
+  } catch {
+    /* almacenamiento no disponible */
+  }
+  return "month";
 };
 
 /** En pantallas anchas el menú lateral empuja el contenido; en el resto lo cubre. */
@@ -58,8 +68,16 @@ export const useUI = create<UIState>((set) => ({
     set({ theme });
   },
 
-  calendarMode: "day",
-  setCalendarMode: (calendarMode) => set({ calendarMode }),
+  // Se recuerda la última vista elegida en este dispositivo.
+  calendarMode: readCalendarMode(),
+  setCalendarMode: (calendarMode) => {
+    try {
+      localStorage.setItem("hub-calendar-mode", calendarMode);
+    } catch {
+      /* almacenamiento no disponible */
+    }
+    set({ calendarMode });
+  },
   cursorDate: new Date(),
   setCursorDate: (cursorDate) => set({ cursorDate }),
 }));

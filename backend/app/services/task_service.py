@@ -10,6 +10,11 @@ from app.models import Task
 from app.timeutil import now_utc
 
 
+# En estos campos, pasar None a update_task significa "quitar la fecha".
+# Quien no quiera tocarlos no debe incluirlos en los cambios.
+DATE_FIELDS = ("due_date", "planned_date")
+
+
 class TaskNotFound(Exception):
     pass
 
@@ -79,7 +84,9 @@ def update_task(session: Session, task_id: int, **changes) -> Task:
     if changes.get("planned_date") is not None:
         _check_plan(changes["planned_date"], changes.get("due_date") or task.due_date)
     for key, value in changes.items():
-        if value is not None:
+        if key in DATE_FIELDS:
+            setattr(task, key, value)  # None = quitar la fecha
+        elif value is not None:
             setattr(task, key, value.strip() if isinstance(value, str) else value)
     # Si la entrega se adelanta, el plan no puede quedarse por detrás.
     if task.planned_date and task.due_date and task.planned_date > task.due_date:

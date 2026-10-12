@@ -30,6 +30,32 @@ def test_cannot_plan_past_delivery(client):
     assert r.json()["planned_date"] == today.isoformat()
 
 
+def test_agent_can_clear_a_date_without_touching_the_rest(client):
+    import asyncio
+
+    from app.agent.tools import ToolExecutor
+
+    run = lambda name, **args: asyncio.run(ToolExecutor(get_calendar_service()).execute(name, args))  # noqa: E731
+    tomorrow = (now_local().date() + timedelta(days=1)).isoformat()
+
+    task = run("add_task", title="Matemáticas", planned_date=tomorrow, due_date=tomorrow)["task"]
+
+    # Renombrar no toca las fechas.
+    renamed = run("update_task", task_id=task["id"], title="Mates")["task"]
+    assert (renamed["planned_date"], renamed["due_date"]) == (tomorrow, tomorrow)
+
+    # "Ponla sin fecha": cadena vacía = quitar solo esa fecha.
+    cleared = run("update_task", task_id=task["id"], planned_date="")
+    assert cleared["ok"] and cleared["task"]["planned_date"] is None
+    assert cleared["task"]["due_date"] == tomorrow
+
+    # Las completadas van aparte y no se mezclan con las pendientes.
+    run("complete_task", task_id=task["id"])
+    listed = run("list_tasks", include_completed=True)
+    assert task["id"] not in [t["id"] for t in listed["pending_tasks"]]
+    assert task["id"] in [t["id"] for t in listed["completed_tasks"]]
+
+
 def test_checkin_flags_deliveries(client):
     today = now_local().date()
     client.post("/api/tasks", json={"title": "Entrega mañana", "due_date": (today + timedelta(days=1)).isoformat()})

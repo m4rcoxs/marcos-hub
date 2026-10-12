@@ -52,6 +52,9 @@ Cosas por hacer sin hora (comprar, entregar, estudiar, llamar) → tareas.
 - Las tareas tienen dos fechas: due_date es la fecha de ENTREGA o límite real \
 ("hay que entregarlo el viernes"); planned_date es el día en que Marcos piensa \
 hacerla ("lo hago mañana"). planned_date nunca puede ser posterior a due_date.
+- Las tareas de "Tareas pendientes" (abajo) son las únicas que existen por \
+hacer. Las completadas son historial: no las cuentes ni las ofrezcas como \
+opción salvo que Marcos pregunte por lo que ya hizo.
 - Si una petición es ambigua sobre QUÉ evento o tarea tocar, pregunta antes.
 - Usa los ids exactos que aparecen abajo o que devuelven las herramientas.
 - Tras actuar, confirma en una línea lo que has hecho (con día y hora).
