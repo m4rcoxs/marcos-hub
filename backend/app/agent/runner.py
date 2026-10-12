@@ -11,12 +11,15 @@ import logging
 from collections.abc import AsyncIterator
 
 from app.agent.llm import LLMClient, LLMError
-from app.agent.tools import TOOL_LABELS, TOOL_SCHEMAS, ToolExecutor
+from app.agent.tools import TOOL_DONE, TOOL_LABELS, TOOL_SCHEMAS, ToolExecutor
 
 log = logging.getLogger(__name__)
 
 MAX_STEPS = 6
 MAX_HISTORY = 20
+
+EMPTY_NUDGE = "Confirma en una frase lo que acabas de hacer."
+EMPTY_ERROR = "La IA no ha devuelto ninguna respuesta. Prueba a decirlo de otra forma."
 
 
 async def run_agent(
@@ -32,6 +35,9 @@ async def run_agent(
         if m["role"] in ("user", "assistant") and m["content"]
     ]
 
+    done: list[str] = []  # herramientas ejecutadas con éxito en este turno
+    retried_empty = False
+
     for _ in range(MAX_STEPS):
         try:
             reply = await llm.complete(messages, TOOL_SCHEMAS)
@@ -41,7 +47,23 @@ async def run_agent(
 
         tool_calls = reply.get("tool_calls") or []
         if not tool_calls:
-            yield {"type": "message", "content": (reply.get("content") or "").strip()}
+            content = (reply.get("content") or "").strip()
+            if content:
+                yield {"type": "message", "content": content}
+                return
+            # Algunos modelos devuelven a veces un mensaje vacío, sobre todo
+            # justo después de usar una herramienta. Se pide una vez más.
+            if not retried_empty:
+                retried_empty = True
+                log.warning("El modelo devolvió una respuesta vacía; se reintenta")
+                if messages[-1]["role"] == "tool":
+                    messages.append({"role": "user", "content": EMPTY_NUDGE})
+                continue
+            if done:
+                # Lo pedido SÍ se hizo: que no parezca un fallo y se repita.
+                yield {"type": "message", "content": "Hecho: " + ", ".join(done) + "."}
+            else:
+                yield {"type": "error", "message": EMPTY_ERROR}
             return
 
         # Normaliza ids (algunos proveedores no los envían siempre).
@@ -63,6 +85,8 @@ async def run_agent(
             else:
                 result = await executor.execute(name, args)
             log.info("tool %s(%s) -> ok=%s", name, args, result.get("ok"))
+            if result.get("ok") and name in TOOL_DONE:
+                done.append(TOOL_DONE[name])
             yield {
                 "type": "tool",
                 "name": name,

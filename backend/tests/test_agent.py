@@ -73,6 +73,56 @@ def test_agent_executes_tools(client):
     assert meeting["end"].startswith("2026-10-12T11:00:00")  # 1 h por defecto
 
 
+class ScriptedLLM:
+    """Devuelve, por orden, las respuestas indicadas."""
+
+    def __init__(self, replies):
+        self.replies = list(replies)
+        self.calls = 0
+
+    async def complete(self, messages, tools):
+        self.calls += 1
+        return self.replies.pop(0)
+
+
+def _run(llm):
+    async def collect():
+        return [
+            ev
+            async for ev in run_agent(
+                llm, ToolExecutor(get_calendar_service()), "sys", [{"role": "user", "content": "x"}]
+            )
+        ]
+
+    return asyncio.run(collect())
+
+
+ADD_MATES = {
+    "content": None,
+    "tool_calls": [{"id": "1", "function": {"name": "add_task", "arguments": json.dumps({"title": "Mates vacío"})}}],
+}
+
+
+def test_empty_reply_after_tool_is_asked_again(client):
+    llm = ScriptedLLM([ADD_MATES, {"content": ""}, {"content": "He creado la tarea."}])
+    events = _run(llm)
+    assert events[-1] == {"type": "message", "content": "He creado la tarea."}
+    assert llm.calls == 3
+
+
+def test_empty_reply_twice_still_reports_what_was_done(client):
+    """La tarea se creó: no debe parecer un fallo (el usuario la repetiría)."""
+    events = _run(ScriptedLLM([ADD_MATES, {"content": None}, {"content": ""}]))
+    assert events[-1] == {"type": "message", "content": "Hecho: tarea añadida."}
+    titles = [t["title"] for t in client.get("/api/tasks").json()]
+    assert titles.count("Mates vacío") == 2  # una por cada test, ninguna duplicada
+
+
+def test_empty_reply_without_tools_is_an_error(client):
+    events = _run(ScriptedLLM([{"content": ""}, {"content": None}]))
+    assert events[-1]["type"] == "error" and "ninguna respuesta" in events[-1]["message"]
+
+
 def test_chat_without_key_explains(client):
     r = client.post("/api/chat", json={"messages": [{"role": "user", "content": "hola"}]})
     line = json.loads(r.text.splitlines()[0])

@@ -32,6 +32,18 @@ TOOL_LABELS = {
 }
 
 
+# Cómo contar lo hecho si el modelo no llega a redactar su respuesta.
+TOOL_DONE = {
+    "add_task": "tarea añadida",
+    "update_task": "tarea actualizada",
+    "complete_task": "tarea completada",
+    "delete_task": "tarea borrada",
+    "create_event": "evento creado",
+    "update_event": "evento modificado",
+    "delete_event": "evento borrado",
+}
+
+
 def _fn(name: str, description: str, properties: dict, required: list[str]) -> dict:
     return {
         "type": "function",
