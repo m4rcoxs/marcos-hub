@@ -1,12 +1,13 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { useEvents } from "../../hooks/useEvents";
-import { useTasks } from "../../hooks/useTasks";
+import { useTaskActions, useTasks } from "../../hooks/useTasks";
 import { cn } from "../../lib/cn";
 import { addDays, fmtShortDate, fmtTime, fmtWeekday, isoDate, sameDay, startOfDay } from "../../lib/dates";
 import type { TaskColor } from "../../lib/types";
-import { useUI } from "../../stores/uiStore";
+import { CheckIcon } from "../icons";
 import { SkeletonRows } from "../Splash";
 
+const COMPLETE_DELAY_MS = 380;
 const DAYS_AHEAD = 14;
 const MAX_ITEMS = 6;
 
@@ -33,9 +34,18 @@ interface Item {
 /** Lo que viene en las próximas dos semanas, de un vistazo: los eventos del
  *  calendario de Apple y las entregas. Las entregas vencidas se quedan
  *  arriba, en rojo, hasta que se marcan como hechas: son las que no hay que
- *  perder de vista. Tocar una entrega abre su hoja para gestionarla. */
+ *  perder de vista. Una entrega se completa aquí con su círculo; lo demás
+ *  (fecha, color, borrar) se hace tocándola en el calendario. */
 export function Upcoming() {
-  const openEntrega = useUI((s) => s.openEntrega);
+  const { complete } = useTaskActions();
+  // Como en la lista de tareas: primero se marca y se tacha, luego desaparece.
+  const [checking, setChecking] = useState<number[]>([]);
+  const check = (id: number) => {
+    if (checking.includes(id)) return;
+    setChecking((ids) => [...ids, id]);
+    setTimeout(() => complete.mutate(id), COMPLETE_DELAY_MS);
+  };
+
   const [start, end] = useMemo(() => {
     const s = startOfDay(new Date());
     return [s, addDays(s, DAYS_AHEAD)];
@@ -97,11 +107,36 @@ export function Upcoming() {
 
       <ul className="divide-y divide-line">
         {items.map((item) => {
-          const row = (
-            <>
-              <span className={cn("h-9 w-1 shrink-0 rounded-full", item.color ? "bg-[var(--tc-solid)]" : "bg-accent")} />
+          const checked = item.taskId !== undefined && checking.includes(item.taskId);
+          return (
+            <li key={item.key} data-task-color={item.color} className="flex items-center gap-3 py-2.5">
+              {/* Las entregas se completan aquí con un toque, igual que las
+                  tareas; los eventos llevan su barra azul en el mismo hueco. */}
+              <span className="grid w-[22px] shrink-0 place-items-center">
+                {item.taskId !== undefined ? (
+                  <button
+                    onClick={() => check(item.taskId!)}
+                    aria-label={`Marcar "${item.title}" como completada`}
+                    className={cn(
+                      "grid size-[22px] place-items-center rounded-full border-[1.5px] border-[var(--tc-solid)] transition active:scale-90",
+                      checked ? "bg-[var(--tc-solid)] text-white" : "pointer-fine:hover:bg-[var(--tc-soft)]",
+                    )}
+                  >
+                    {checked && <CheckIcon width={13} height={13} strokeWidth={3} />}
+                  </button>
+                ) : (
+                  <span className="h-9 w-1 rounded-full bg-accent" />
+                )}
+              </span>
               <div className="min-w-0 flex-1">
-                <div className="truncate text-[15px] font-medium text-ink">{item.title}</div>
+                <div
+                  className={cn(
+                    "truncate text-[15px] font-medium transition-colors",
+                    checked ? "text-muted line-through" : "text-ink",
+                  )}
+                >
+                  {item.title}
+                </div>
                 {item.subtitle && <div className="truncate text-[13px] text-muted">{item.subtitle}</div>}
               </div>
               <div className="shrink-0 text-right">
@@ -117,20 +152,6 @@ export function Upcoming() {
                   {item.when}
                 </div>
               </div>
-            </>
-          );
-          return (
-            <li key={item.key} data-task-color={item.color}>
-              {item.taskId !== undefined ? (
-                <button
-                  onClick={() => openEntrega({ id: item.taskId! })}
-                  className="-mx-2 flex w-[calc(100%+1rem)] items-center gap-3 rounded-xl px-2 py-2.5 text-left transition-colors active:bg-fill pointer-fine:hover:bg-fill/60"
-                >
-                  {row}
-                </button>
-              ) : (
-                <div className="flex items-center gap-3 py-2.5">{row}</div>
-              )}
             </li>
           );
         })}

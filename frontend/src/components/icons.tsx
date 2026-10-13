@@ -46,6 +46,12 @@ export const FlagIcon = (p: SVGProps<SVGSVGElement>) => (
 export const GradeIcon = (p: SVGProps<SVGSVGElement>) => (
   <svg {...base(p)}><rect x="4" y="3.5" width="16" height="17" rx="3" /><path d="m8.500 12.500 2.200 2.200 4.800-5.200" /></svg>
 );
+export const TrashIcon = (p: SVGProps<SVGSVGElement>) => (
+  <svg {...base(p)}><path d="M4.500 7h15M9.500 7V4.500h5V7M6.500 7l.8 11.500a2 2 0 0 0 2 1.900h5.400a2 2 0 0 0 2-1.900L17.500 7M10 11v5.500M14 11v5.500" /></svg>
+);
+export const CheckCircleIcon = (p: SVGProps<SVGSVGElement>) => (
+  <svg {...base(p)}><circle cx="12" cy="12" r="8.500" /><path d="m8.500 12.300 2.400 2.400 4.600-5" /></svg>
+);
 export const PlusIcon = (p: SVGProps<SVGSVGElement>) => (
   <svg {...base(p)}><path d="M12 5v14M5 12h14" /></svg>
 );

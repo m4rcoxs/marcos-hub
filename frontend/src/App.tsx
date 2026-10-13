@@ -2,7 +2,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
 import { ArchiveView } from "./components/Archive/ArchiveView";
 import { Calendar } from "./components/Calendar/Calendar";
-import { EntregaSheet } from "./components/Calendar/EntregaSheet";
+import { EntregaMenu } from "./components/Calendar/EntregaMenu";
 import { Upcoming } from "./components/Calendar/Upcoming";
 import { ChatBar } from "./components/ChatBar/ChatBar";
 import { ComingSoon } from "./components/ComingSoon";
@@ -167,7 +167,7 @@ function Shell() {
         <ChatBar />
       </div>
 
-      <EntregaSheet />
+      <EntregaMenu />
     </div>
   );
 }

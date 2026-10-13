@@ -5,8 +5,20 @@ import { create } from "zustand";
 
 export type View = "dashboard" | "school" | "grades" | "projects" | "habits" | "archive" | "settings";
 export type Theme = "system" | "light" | "dark";
-/** Editor de entregas: una existente (por id), una nueva para un día, o cerrado. */
-export type EntregaEditor = { id: number } | { date: string } | null;
+/** Dónde está en pantalla lo que se ha pulsado: el menú sale de ahí. */
+export interface Anchor {
+  left: number;
+  top: number;
+  width: number;
+  height: number;
+}
+export const anchorOf = (el: Element): Anchor => {
+  const { left, top, width, height } = el.getBoundingClientRect();
+  return { left, top, width, height };
+};
+
+/** Menú de entregas: una existente (por id), una nueva para un día, o cerrado. */
+export type EntregaEditor = (({ id: number } | { date: string }) & { anchor: Anchor }) | null;
 export type CalendarMode ="day" | "week" | "month";
 
 interface UIState {

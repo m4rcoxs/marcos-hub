@@ -15,7 +15,7 @@ import {
   startOfMonth,
   startOfWeek,
 } from "../../lib/dates";
-import { useUI, type CalendarMode } from "../../stores/uiStore";
+import { anchorOf, useUI, type CalendarMode } from "../../stores/uiStore";
 import { ChevronLeft, ChevronRight, PlusIcon } from "../icons";
 import { DayView } from "./DayView";
 import { MonthView } from "./MonthView";
@@ -37,7 +37,8 @@ const isTouch = typeof matchMedia !== "undefined" && matchMedia("(pointer: coars
  *  en la app Calendario. Lo propio del HUB son las tareas, en naranja. */
 export function Calendar() {
   const { calendarMode: mode, setCalendarMode, cursorDate, setCursorDate, openEntrega } = useUI();
-  const openEntregaById = (id: number) => openEntrega({ id });
+  // El menú de una entrega sale del elemento que se ha pulsado.
+  const openEntregaById = (id: number, from: Element) => openEntrega({ id, anchor: anchorOf(from) });
   const reduceMotion = useReducedMotion();
   // Hacia dónde se navegó por última vez: de ahí entra el contenido nuevo.
   const direction = useRef(0);
@@ -132,7 +133,12 @@ export function Calendar() {
           <button
             aria-label="Nueva entrega"
             title="Nueva entrega"
-            onClick={() => openEntrega({ date: isoDate(mode === "week" ? new Date() : cursorDate) })}
+            onClick={(e) =>
+              openEntrega({
+                date: isoDate(mode === "week" ? new Date() : cursorDate),
+                anchor: anchorOf(e.currentTarget),
+              })
+            }
             className="ml-1 grid size-8 place-items-center rounded-full bg-fill active:opacity-60"
           >
             <PlusIcon width={18} height={18} />

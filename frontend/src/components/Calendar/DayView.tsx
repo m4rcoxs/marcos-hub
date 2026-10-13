@@ -63,7 +63,7 @@ interface Props {
   events: ParsedEvent[];
   tasks: Task[];
   loading: boolean;
-  onOpenEntrega: (id: number) => void;
+  onOpenEntrega: (id: number, from: Element) => void;
 }
 
 export function DayView({ day, events, tasks, loading, onOpenEntrega }: Props) {
@@ -109,7 +109,7 @@ export function DayView({ day, events, tasks, loading, onOpenEntrega }: Props) {
             <button
               key={`t${t.id}`}
               data-task-color={t.color}
-              onClick={() => onOpenEntrega(t.id)}
+              onClick={(e) => onOpenEntrega(t.id, e.currentTarget)}
               className="rounded-md bg-[var(--tc-soft)] px-2 py-0.5 text-xs font-medium text-[var(--tc)] active:opacity-60"
             >
               Entrega: {t.title}

@@ -18,7 +18,7 @@ interface Props {
   onSelect: (d: Date) => void;
   onOpenDay: (d: Date) => void;
   /** Abre la hoja para gestionar una entrega. */
-  onOpenEntrega: (id: number) => void;
+  onOpenEntrega: (id: number, from: Element) => void;
 }
 
 interface Cell {
@@ -78,8 +78,14 @@ export function MonthView({ gridStart, selected, events, tasks, onSelect, onOpen
             const total = list.length + dayTasks.length;
             const shown = total > MAX_PILLS ? MAX_PILLS - 1 : MAX_PILLS;
             const pills = [
-              ...list.map((e) => ({ key: e.id, text: e.title, kind: e.all_day ? "allday" : "event", color: undefined })),
-              ...dayTasks.map((t) => ({ key: `t${t.id}`, text: t.title, kind: "task", color: t.color })),
+              ...list.map((e) => ({
+                key: e.id,
+                text: e.title,
+                kind: e.all_day ? "allday" : "event",
+                color: undefined,
+                taskId: undefined,
+              })),
+              ...dayTasks.map((t) => ({ key: `t${t.id}`, text: t.title, kind: "task", color: t.color, taskId: t.id })),
             ];
             return (
               <button
@@ -120,6 +126,16 @@ export function MonthView({ gridStart, selected, events, tasks, onSelect, onOpen
                     <span
                       key={p.key}
                       data-task-color={p.color}
+                      // Una entrega abre su menú; está dentro del botón del día,
+                      // así que el toque no debe llegar a él.
+                      onClick={
+                        p.taskId === undefined
+                          ? undefined
+                          : (e) => {
+                              e.stopPropagation();
+                              onOpenEntrega(p.taskId, e.currentTarget);
+                            }
+                      }
                       className={cn(
                         "truncate rounded px-1 text-left text-[11px] leading-[1.45]",
                         p.kind === "allday" && "bg-accent-soft font-medium text-accent",
@@ -177,7 +193,7 @@ export function MonthView({ gridStart, selected, events, tasks, onSelect, onOpen
             {selectedTasks.map((t) => (
               <li key={`t${t.id}`} data-task-color={t.color}>
                 <button
-                  onClick={() => onOpenEntrega(t.id)}
+                  onClick={(e) => onOpenEntrega(t.id, e.currentTarget)}
                   className="-mx-2 flex w-[calc(100%+1rem)] items-center gap-3 rounded-xl px-2 py-2 text-left transition-colors active:bg-fill pointer-fine:hover:bg-fill/60"
                 >
                   <span className="h-8 w-1 shrink-0 rounded-full bg-[var(--tc-solid)]" />
