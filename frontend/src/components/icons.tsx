@@ -43,6 +43,9 @@ export const CalendarIcon = (p: SVGProps<SVGSVGElement>) => (
 export const FlagIcon = (p: SVGProps<SVGSVGElement>) => (
   <svg {...base(p)}><path d="M5 21V4M5 4.5c5-2.500 8 2.500 14 0v9c-6 2.500-9-2.500-14 0" /></svg>
 );
+export const GradeIcon = (p: SVGProps<SVGSVGElement>) => (
+  <svg {...base(p)}><rect x="4" y="3.5" width="16" height="17" rx="3" /><path d="m8.500 12.500 2.200 2.200 4.800-5.200" /></svg>
+);
 export const PlusIcon = (p: SVGProps<SVGSVGElement>) => (
   <svg {...base(p)}><path d="M12 5v14M5 12h14" /></svg>
 );

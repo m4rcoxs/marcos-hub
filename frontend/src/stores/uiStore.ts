@@ -3,7 +3,7 @@ import { create } from "zustand";
 /** Estado puro de interfaz. Los DATOS (tareas, eventos) viven en TanStack
  *  Query, que es quien sabe cuándo están desactualizados. */
 
-export type View = "dashboard" | "school" | "projects" | "habits" | "archive" | "settings";
+export type View = "dashboard" | "school" | "grades" | "projects" | "habits" | "archive" | "settings";
 export type Theme = "system" | "light" | "dark";
 export type CalendarMode = "day" | "week" | "month";
 

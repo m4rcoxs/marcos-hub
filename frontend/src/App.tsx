@@ -136,15 +136,18 @@ function Shell() {
           {view === "school" && (
             <>
               <h1 className="mb-6 text-[34px] font-bold leading-tight tracking-tight text-ink">Escolar</h1>
-              {/* Calendario primero, luego tareas y, debajo, las asignaturas */}
               <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
                 <Calendar />
                 <TodoList />
-                <div className="lg:col-span-2">
-                  <Subjects />
-                </div>
               </div>
             </>
+          )}
+          {view === "grades" && (
+            <div className="mx-auto max-w-3xl">
+              <p className="text-[13px] font-semibold uppercase tracking-wide text-muted">Escolar</p>
+              <h1 className="mb-6 text-[34px] font-bold leading-tight tracking-tight text-ink">Notas</h1>
+              <Subjects />
+            </div>
           )}
           {view === "projects" && (
             <ComingSoon title="Proyectos" icon={<FolderIcon width={26} height={26} />}>

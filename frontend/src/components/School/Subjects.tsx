@@ -1,9 +1,20 @@
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { useEffect, useState } from "react";
 import { useSchoolActions, useSubjects } from "../../hooks/useSchool";
 import { cn } from "../../lib/cn";
 import type { GradeMode, Subject } from "../../lib/types";
-import { PlusIcon, XIcon } from "../icons";
+import { ChevronRight, PlusIcon, XIcon } from "../icons";
 import { SkeletonRows } from "../Splash";
+
+const OPEN_KEY = "hub-subjects-open";
+const readOpen = (): number[] => {
+  try {
+    const saved = JSON.parse(localStorage.getItem(OPEN_KEY) ?? "[]");
+    return Array.isArray(saved) ? saved : [];
+  } catch {
+    return [];
+  }
+};
 
 const MODES: { value: GradeMode; label: string }[] = [
   { value: "average", label: "Media" },
@@ -25,12 +36,31 @@ export function Subjects() {
   const actions = useSchoolActions();
   const [name, setName] = useState("");
 
+  // Qué asignaturas están desplegadas (se recuerda en este dispositivo).
+  // Contraída, cada una enseña solo su nombre y su nota.
+  const [open, setOpen] = useState<number[]>(readOpen);
+  const saveOpen = (next: number[]) => {
+    setOpen(next);
+    try {
+      localStorage.setItem(OPEN_KEY, JSON.stringify(next));
+    } catch {
+      /* almacenamiento no disponible */
+    }
+  };
+  const toggle = (id: number) => saveOpen(open.includes(id) ? open.filter((x) => x !== id) : [...open, id]);
+  const allOpen = subjects.length > 0 && subjects.every((s) => open.includes(s.id));
+
   return (
     <section className="card">
       <header className="mb-1 flex items-baseline justify-between">
         <h2 className="text-[17px] font-semibold text-ink">Asignaturas</h2>
         {subjects.length > 0 && (
-          <span className="text-[15px] font-semibold tabular-nums text-accent">{subjects.length}</span>
+          <button
+            onClick={() => saveOpen(allOpen ? [] : subjects.map((s) => s.id))}
+            className="text-[15px] text-accent active:opacity-60"
+          >
+            {allOpen ? "Contraer todas" : "Desplegar todas"}
+          </button>
         )}
       </header>
 
@@ -43,7 +73,13 @@ export function Subjects() {
 
       <div className="divide-y divide-line">
         {subjects.map((subject) => (
-          <SubjectBlock key={subject.id} subject={subject} actions={actions} />
+          <SubjectBlock
+            key={subject.id}
+            subject={subject}
+            actions={actions}
+            open={open.includes(subject.id)}
+            onToggle={() => toggle(subject.id)}
+          />
         ))}
       </div>
 
@@ -51,7 +87,8 @@ export function Subjects() {
         onSubmit={(e) => {
           e.preventDefault();
           if (!name.trim()) return;
-          actions.addSubject.mutate(name.trim());
+          // Una asignatura recién creada se abre, lista para meterle exámenes.
+          actions.addSubject.mutate(name.trim(), { onSuccess: (created) => saveOpen([...open, created.id]) });
           setName("");
         }}
         className={cn("flex items-center gap-3 px-1 pt-3", subjects.length > 0 && "border-t border-line")}
@@ -74,23 +111,102 @@ export function Subjects() {
   );
 }
 
-function SubjectBlock({ subject, actions }: { subject: Subject; actions: ReturnType<typeof useSchoolActions> }) {
+interface BlockProps {
+  subject: Subject;
+  actions: ReturnType<typeof useSchoolActions>;
+  open: boolean;
+  onToggle: () => void;
+}
+
+function SubjectBlock({ subject, actions, open, onToggle }: BlockProps) {
+  const reduceMotion = useReducedMotion();
   const weighted = subject.mode === "weighted";
   const graded = subject.exams.filter((e) => e.grade !== null).length;
   const partial = graded > 0 && graded < subject.exams.length;
   const weightsOff = weighted && subject.exams.length > 0 && subject.weight_total !== 100;
 
+  const grade = (
+    <div className="shrink-0 text-right">
+      <div
+        className={cn(
+          "text-[26px] font-bold leading-none tabular-nums tracking-tight",
+          subject.final_grade === null ? "text-faint" : subject.final_grade < 5 ? "text-danger" : "text-ink",
+        )}
+      >
+        {subject.final_grade === null ? "–" : fmt(subject.final_grade)}
+      </div>
+      <div className="mt-1 text-[11px] font-semibold uppercase tracking-wide text-muted">
+        {partial ? "Hasta ahora" : "Nota final"}
+      </div>
+    </div>
+  );
+  const chevron = (
+    <ChevronRight
+      width={18}
+      height={18}
+      className={cn("shrink-0 text-muted transition-transform duration-200", open && "rotate-90")}
+    />
+  );
+
   return (
-    <div className="py-4 first:pt-2">
-      <div className="flex items-start gap-3">
-        <div className="min-w-0 flex-1">
+    <div className="py-3">
+      {/* Encabezado: nombre y nota. Contraída, toda la fila sirve para abrirla;
+          desplegada, el nombre pasa a ser editable y abre/cierra la flecha. */}
+      {open ? (
+        <div className="flex items-center gap-2">
+          <button onClick={onToggle} aria-label={`Contraer ${subject.name}`} aria-expanded className="-ml-1 grid size-8 place-items-center rounded-lg active:opacity-60">
+            {chevron}
+          </button>
           <TextField
             value={subject.name}
             label="Nombre de la asignatura"
             onCommit={(name) => name && actions.editSubject.mutate({ id: subject.id, name })}
-            className="w-full text-[17px] font-semibold text-ink"
+            className="min-w-0 flex-1 text-[17px] font-semibold text-ink"
           />
-          <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-2">
+          <button onClick={onToggle} tabIndex={-1} aria-hidden className="active:opacity-60">
+            {grade}
+          </button>
+        </div>
+      ) : (
+        <button
+          onClick={onToggle}
+          aria-expanded={false}
+          className="-mx-2 flex w-[calc(100%+1rem)] items-center gap-2 rounded-xl px-2 py-1 text-left transition-colors active:bg-fill pointer-fine:hover:bg-fill/60"
+        >
+          <span className="-ml-1 grid size-8 place-items-center">{chevron}</span>
+          <span className="min-w-0 flex-1 truncate text-[17px] font-semibold text-ink">{subject.name}</span>
+          {grade}
+        </button>
+      )}
+
+      <AnimatePresence initial={false}>
+        {open && (
+          <motion.div
+            initial={{ height: 0, opacity: 0 }}
+            animate={{ height: "auto", opacity: 1 }}
+            exit={{ height: 0, opacity: 0 }}
+            transition={reduceMotion ? { duration: 0 } : { type: "spring", bounce: 0, duration: 0.3 }}
+            className="overflow-hidden"
+          >
+            <SubjectBody subject={subject} actions={actions} weighted={weighted} weightsOff={weightsOff} />
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </div>
+  );
+}
+
+function SubjectBody({
+  subject,
+  actions,
+  weighted,
+  weightsOff,
+}: Pick<BlockProps, "subject" | "actions"> & { weighted: boolean; weightsOff: boolean }) {
+  return (
+    <div className="pl-9 pt-2">
+      <div className="flex items-start gap-3">
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
             {/* Cómo se calcula la nota final */}
             <div className="flex rounded-[9px] bg-fill p-0.5 text-[13px] font-medium" role="group" aria-label="Cálculo de la nota final">
               {MODES.map((m) => (
@@ -115,21 +231,6 @@ function SubjectBlock({ subject, actions }: { subject: Subject; actions: ReturnT
             >
               Borrar asignatura
             </button>
-          </div>
-        </div>
-
-        {/* Nota final */}
-        <div className="shrink-0 text-right">
-          <div
-            className={cn(
-              "text-[28px] font-bold leading-none tabular-nums tracking-tight",
-              subject.final_grade === null ? "text-faint" : subject.final_grade < 5 ? "text-danger" : "text-ink",
-            )}
-          >
-            {subject.final_grade === null ? "–" : fmt(subject.final_grade)}
-          </div>
-          <div className="mt-1 text-[11px] font-semibold uppercase tracking-wide text-muted">
-            {partial ? "Hasta ahora" : "Nota final"}
           </div>
         </div>
       </div>
