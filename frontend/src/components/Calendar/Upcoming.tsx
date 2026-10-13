@@ -1,8 +1,10 @@
 import { useMemo } from "react";
 import { useEvents } from "../../hooks/useEvents";
 import { useTasks } from "../../hooks/useTasks";
+import { cn } from "../../lib/cn";
 import { addDays, fmtShortDate, fmtTime, fmtWeekday, isoDate, sameDay, startOfDay } from "../../lib/dates";
 import type { TaskColor } from "../../lib/types";
+import { useUI } from "../../stores/uiStore";
 import { SkeletonRows } from "../Splash";
 
 const DAYS_AHEAD = 14;
@@ -22,13 +24,18 @@ interface Item {
   day: Date;
   sortAt: number;
   when: string;
-  /** Solo las entregas llevan color propio; los eventos van en azul. */
+  /** Solo las entregas: su id (para abrirla), su color y si ya ha vencido. */
+  taskId?: number;
   color?: TaskColor;
+  overdue?: boolean;
 }
 
 /** Lo que viene en las próximas dos semanas, de un vistazo: los eventos del
- *  calendario de Apple y las entregas de las tareas. */
+ *  calendario de Apple y las entregas. Las entregas vencidas se quedan
+ *  arriba, en rojo, hasta que se marcan como hechas: son las que no hay que
+ *  perder de vista. Tocar una entrega abre su hoja para gestionarla. */
 export function Upcoming() {
+  const openEntrega = useUI((s) => s.openEntrega);
   const [start, end] = useMemo(() => {
     const s = startOfDay(new Date());
     return [s, addDays(s, DAYS_AHEAD)];
@@ -37,7 +44,28 @@ export function Upcoming() {
   const { data: tasks = [] } = useTasks();
 
   const now = new Date();
-  const items: Item[] = [
+  const today = isoDate(start);
+  const entregas: Item[] = tasks
+    .filter((t) => t.due_date && t.due_date < isoDate(end))
+    .map((t) => {
+      const day = new Date(`${t.due_date}T00:00:00`);
+      const overdue = t.due_date! < today;
+      return {
+        key: `t${t.id}`,
+        title: t.title,
+        subtitle: null,
+        day,
+        // Una entrega no tiene hora: va la primera de su día.
+        sortAt: +day - 1,
+        when: overdue ? "Vencida" : "Entrega",
+        taskId: t.id,
+        color: t.color,
+        overdue,
+      };
+    });
+  const overdue = entregas.filter((e) => e.overdue).sort((a, b) => a.sortAt - b.sortAt);
+
+  const upcoming: Item[] = [
     ...events
       .filter((e) => e.endDate > now)
       .map((e) => {
@@ -52,16 +80,11 @@ export function Upcoming() {
           when: e.all_day ? "Todo el día" : fmtTime(e.startDate),
         };
       }),
-    ...tasks
-      .filter((t) => t.due_date && t.due_date >= isoDate(start) && t.due_date < isoDate(end))
-      .map((t) => {
-        const day = new Date(`${t.due_date}T00:00:00`);
-        // Una entrega no tiene hora: va la primera de su día.
-        return { key: `t${t.id}`, title: t.title, subtitle: null, day, sortAt: +day - 1, when: "Entrega", color: t.color };
-      }),
-  ]
-    .sort((a, b) => a.sortAt - b.sortAt)
-    .slice(0, MAX_ITEMS);
+    ...entregas.filter((e) => !e.overdue),
+  ].sort((a, b) => a.sortAt - b.sortAt);
+
+  // Las vencidas no cuentan para el límite: siempre se ven todas.
+  const items = [...overdue, ...upcoming.slice(0, MAX_ITEMS)];
 
   return (
     <section className="card">
@@ -73,21 +96,44 @@ export function Upcoming() {
       )}
 
       <ul className="divide-y divide-line">
-        {items.map((item) => (
-          <li key={item.key} data-task-color={item.color} className="flex items-center gap-3 py-2.5">
-            <span className={`h-9 w-1 shrink-0 rounded-full ${item.color ? "bg-[var(--tc-solid)]" : "bg-accent"}`} />
-            <div className="min-w-0 flex-1">
-              <div className="truncate text-[15px] font-medium text-ink">{item.title}</div>
-              {item.subtitle && <div className="truncate text-[13px] text-muted">{item.subtitle}</div>}
-            </div>
-            <div className="shrink-0 text-right">
-              <div className="text-[13px] font-medium text-ink">{dayLabel(item.day, now)}</div>
-              <div className={`text-[13px] tabular-nums ${item.color ? "font-medium text-[var(--tc)]" : "text-muted"}`}>
-                {item.when}
+        {items.map((item) => {
+          const row = (
+            <>
+              <span className={cn("h-9 w-1 shrink-0 rounded-full", item.color ? "bg-[var(--tc-solid)]" : "bg-accent")} />
+              <div className="min-w-0 flex-1">
+                <div className="truncate text-[15px] font-medium text-ink">{item.title}</div>
+                {item.subtitle && <div className="truncate text-[13px] text-muted">{item.subtitle}</div>}
               </div>
-            </div>
-          </li>
-        ))}
+              <div className="shrink-0 text-right">
+                <div className={cn("text-[13px] font-medium", item.overdue ? "text-danger" : "text-ink")}>
+                  {item.overdue ? fmtShortDate(item.day) : dayLabel(item.day, now)}
+                </div>
+                <div
+                  className={cn(
+                    "text-[13px] tabular-nums",
+                    item.overdue ? "font-medium text-danger" : item.color ? "font-medium text-[var(--tc)]" : "text-muted",
+                  )}
+                >
+                  {item.when}
+                </div>
+              </div>
+            </>
+          );
+          return (
+            <li key={item.key} data-task-color={item.color}>
+              {item.taskId !== undefined ? (
+                <button
+                  onClick={() => openEntrega({ id: item.taskId! })}
+                  className="-mx-2 flex w-[calc(100%+1rem)] items-center gap-3 rounded-xl px-2 py-2.5 text-left transition-colors active:bg-fill pointer-fine:hover:bg-fill/60"
+                >
+                  {row}
+                </button>
+              ) : (
+                <div className="flex items-center gap-3 py-2.5">{row}</div>
+              )}
+            </li>
+          );
+        })}
       </ul>
     </section>
   );

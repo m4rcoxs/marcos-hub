@@ -9,13 +9,14 @@ import {
   fmtLongDate,
   fmtMonth,
   fmtRange,
+  isoDate,
   sameDay,
   startOfDay,
   startOfMonth,
   startOfWeek,
 } from "../../lib/dates";
 import { useUI, type CalendarMode } from "../../stores/uiStore";
-import { ChevronLeft, ChevronRight } from "../icons";
+import { ChevronLeft, ChevronRight, PlusIcon } from "../icons";
 import { DayView } from "./DayView";
 import { MonthView } from "./MonthView";
 import { WeekView } from "./WeekView";
@@ -35,7 +36,8 @@ const isTouch = typeof matchMedia !== "undefined" && matchMedia("(pointer: coars
 /** El calendario solo MUESTRA: los eventos vienen de iCloud y se gestionan
  *  en la app Calendario. Lo propio del HUB son las tareas, en naranja. */
 export function Calendar() {
-  const { calendarMode: mode, setCalendarMode, cursorDate, setCursorDate } = useUI();
+  const { calendarMode: mode, setCalendarMode, cursorDate, setCursorDate, openEntrega } = useUI();
+  const openEntregaById = (id: number) => openEntrega({ id });
   const reduceMotion = useReducedMotion();
   // Hacia dónde se navegó por última vez: de ahí entra el contenido nuevo.
   const direction = useRef(0);
@@ -126,6 +128,15 @@ export function Calendar() {
           <button aria-label="Siguiente" onClick={() => move(1)} className="grid size-8 place-items-center rounded-full hover:bg-fill active:opacity-60">
             <ChevronRight />
           </button>
+          {/* Nueva entrega para el día que se está mirando */}
+          <button
+            aria-label="Nueva entrega"
+            title="Nueva entrega"
+            onClick={() => openEntrega({ date: isoDate(mode === "week" ? new Date() : cursorDate) })}
+            className="ml-1 grid size-8 place-items-center rounded-full bg-fill active:opacity-60"
+          >
+            <PlusIcon width={18} height={18} />
+          </button>
         </div>
       </header>
 
@@ -155,9 +166,9 @@ export function Calendar() {
             style={{ touchAction: "pan-y" }}
           >
             {mode === "day" ? (
-              <DayView day={rangeStart} events={events} tasks={tasks} loading={isLoading} />
+              <DayView day={rangeStart} events={events} tasks={tasks} loading={isLoading} onOpenEntrega={openEntregaById} />
             ) : mode === "week" ? (
-              <WeekView weekStart={rangeStart} events={events} tasks={tasks} onPickDay={openDay} />
+              <WeekView weekStart={rangeStart} events={events} tasks={tasks} onPickDay={openDay} onOpenEntrega={openEntregaById} />
             ) : (
               <MonthView
                 gridStart={rangeStart}
@@ -166,6 +177,7 @@ export function Calendar() {
                 tasks={tasks}
                 onSelect={setCursorDate}
                 onOpenDay={openDay}
+                onOpenEntrega={openEntregaById}
               />
             )}
           </motion.div>

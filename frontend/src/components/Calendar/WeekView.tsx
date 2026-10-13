@@ -9,9 +9,10 @@ interface Props {
   events: ParsedEvent[];
   tasks: Task[];
   onPickDay: (d: Date) => void;
+  onOpenEntrega: (id: number) => void;
 }
 
-export function WeekView({ weekStart, events, tasks, onPickDay }: Props) {
+export function WeekView({ weekStart, events, tasks, onPickDay, onOpenEntrega }: Props) {
   const today = new Date();
   const days = Array.from({ length: 7 }, (_, i) => addDays(weekStart, i));
 
@@ -57,6 +58,11 @@ export function WeekView({ weekStart, events, tasks, onPickDay }: Props) {
                 key={`t${t.id}`}
                 title={`Entrega: ${t.title}`}
                 data-task-color={t.color}
+                // Está dentro del botón del día: el toque abre la entrega, no el día.
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onOpenEntrega(t.id);
+                }}
                 className="max-w-full truncate rounded bg-[var(--tc-soft)] px-1.5 py-0.5 text-xs font-medium leading-tight text-[var(--tc)]"
               >
                 {t.title}

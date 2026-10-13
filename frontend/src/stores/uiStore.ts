@@ -5,7 +5,8 @@ import { create } from "zustand";
 
 export type View = "dashboard" | "school" | "grades" | "projects" | "habits" | "archive" | "settings";
 export type Theme = "system" | "light" | "dark";
-export type TaskTab = "tasks" | "entregas";
+/** Editor de entregas: una existente (por id), una nueva para un día, o cerrado. */
+export type EntregaEditor = { id: number } | { date: string } | null;
 export type CalendarMode ="day" | "week" | "month";
 
 interface UIState {
@@ -23,9 +24,10 @@ interface UIState {
   cursorDate: Date;
   setCursorDate: (d: Date) => void;
 
-  /** Pestaña de la tarjeta de tareas; compartida entre Inicio y Escolar. */
-  taskTab: TaskTab;
-  setTaskTab: (t: TaskTab) => void;
+  /** Las entregas se crean y gestionan desde el calendario, en una hoja aparte. */
+  entrega: EntregaEditor;
+  openEntrega: (e: NonNullable<EntregaEditor>) => void;
+  closeEntrega: () => void;
 }
 
 const readTheme = (): Theme => {
@@ -86,7 +88,7 @@ export const useUI = create<UIState>((set) => ({
   cursorDate: new Date(),
   setCursorDate: (cursorDate) => set({ cursorDate }),
 
-  // Siempre se abre en "Tareas", que es lo de uso diario.
-  taskTab: "tasks",
-  setTaskTab: (taskTab) => set({ taskTab }),
+  entrega: null,
+  openEntrega: (entrega) => set({ entrega }),
+  closeEntrega: () => set({ entrega: null }),
 }));

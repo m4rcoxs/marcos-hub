@@ -17,6 +17,8 @@ interface Props {
   tasks: Task[];
   onSelect: (d: Date) => void;
   onOpenDay: (d: Date) => void;
+  /** Abre la hoja para gestionar una entrega. */
+  onOpenEntrega: (id: number) => void;
 }
 
 interface Cell {
@@ -28,7 +30,7 @@ interface Cell {
 const byStart = (a: ParsedEvent, b: ParsedEvent) =>
   Number(b.all_day) - Number(a.all_day) || +a.startDate - +b.startDate;
 
-export function MonthView({ gridStart, selected, events, tasks, onSelect, onOpenDay }: Props) {
+export function MonthView({ gridStart, selected, events, tasks, onSelect, onOpenDay, onOpenEntrega }: Props) {
   const today = new Date();
 
   const weeks = useMemo(() => {
@@ -173,10 +175,15 @@ export function MonthView({ gridStart, selected, events, tasks, onSelect, onOpen
               </li>
             ))}
             {selectedTasks.map((t) => (
-              <li key={`t${t.id}`} data-task-color={t.color} className="flex items-center gap-3 py-2">
-                <span className="h-8 w-1 shrink-0 rounded-full bg-[var(--tc-solid)]" />
-                <div className="min-w-0 flex-1 truncate text-[15px] font-medium text-ink">{t.title}</div>
-                <div className="shrink-0 text-[13px] font-medium text-[var(--tc)]">Entrega</div>
+              <li key={`t${t.id}`} data-task-color={t.color}>
+                <button
+                  onClick={() => onOpenEntrega(t.id)}
+                  className="-mx-2 flex w-[calc(100%+1rem)] items-center gap-3 rounded-xl px-2 py-2 text-left transition-colors active:bg-fill pointer-fine:hover:bg-fill/60"
+                >
+                  <span className="h-8 w-1 shrink-0 rounded-full bg-[var(--tc-solid)]" />
+                  <span className="min-w-0 flex-1 truncate text-[15px] font-medium text-ink">{t.title}</span>
+                  <span className="shrink-0 text-[13px] font-medium text-[var(--tc)]">Entrega</span>
+                </button>
               </li>
             ))}
           </ul>

@@ -63,9 +63,10 @@ interface Props {
   events: ParsedEvent[];
   tasks: Task[];
   loading: boolean;
+  onOpenEntrega: (id: number) => void;
 }
 
-export function DayView({ day, events, tasks, loading }: Props) {
+export function DayView({ day, events, tasks, loading, onOpenEntrega }: Props) {
   const scrollRef = useRef<HTMLDivElement>(null);
   const [now, setNow] = useState(() => new Date());
   useEffect(() => {
@@ -105,13 +106,14 @@ export function DayView({ day, events, tasks, loading }: Props) {
             </span>
           ))}
           {dayTasks.map((t) => (
-            <span
+            <button
               key={`t${t.id}`}
               data-task-color={t.color}
-              className="rounded-md bg-[var(--tc-soft)] px-2 py-0.5 text-xs font-medium text-[var(--tc)]"
+              onClick={() => onOpenEntrega(t.id)}
+              className="rounded-md bg-[var(--tc-soft)] px-2 py-0.5 text-xs font-medium text-[var(--tc)] active:opacity-60"
             >
               Entrega: {t.title}
-            </span>
+            </button>
           ))}
         </div>
       )}
