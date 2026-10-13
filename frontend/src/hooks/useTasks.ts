@@ -64,7 +64,12 @@ export function useTaskActions() {
       const i = ordered.findIndex((t) => t.id === id);
       return api.moveTask(id, ordered[i - 1]?.id ?? null, ordered[i + 1]?.id ?? null);
     },
-    ...optimistic<MoveVars>((_tasks, { ordered }) => ordered),
+    // `ordered` es solo la lista que se ve (p. ej. las tareas sin entrega):
+    // el resto se conserva detrás, sin tocar.
+    ...optimistic<MoveVars>((tasks, { ordered }) => [
+      ...ordered,
+      ...tasks.filter((t) => !ordered.some((o) => o.id === t.id)),
+    ]),
   });
 
   const restore = useMutation({

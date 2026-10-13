@@ -10,6 +10,8 @@ import { DateChip } from "./DateChip";
 
 interface Props {
   task: Task;
+  /** false = la lista va ordenada por fecha y no se reordena a mano. */
+  sortable?: boolean;
   onComplete: () => void;
   onRename: (title: string) => void;
   /** Cambia fechas (null = quitarla) o el color. */
@@ -19,8 +21,11 @@ interface Props {
 
 const COMPLETE_DELAY_MS = 380;
 
-export function TodoItem({ task, onComplete, onRename, onDates, onDelete }: Props) {
-  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: task.id });
+export function TodoItem({ task, sortable = true, onComplete, onRename, onDates, onDelete }: Props) {
+  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
+    id: task.id,
+    disabled: !sortable,
+  });
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(task.title);
   const [checking, setChecking] = useState(false);
@@ -55,7 +60,7 @@ export function TodoItem({ task, onComplete, onRename, onDates, onDelete }: Prop
   const dueChip = (
     <DateChip
       compact
-      label="Fecha de entrega"
+      label={task.due_date ? "Fecha de entrega" : "Convertir en entrega: elegir fecha"}
       prefix="Entrega"
       icon={<FlagIcon width={15} height={15} />}
       value={task.due_date}
@@ -80,7 +85,8 @@ export function TodoItem({ task, onComplete, onRename, onDates, onDelete }: Prop
         {...attributes}
         {...listeners}
         className={cn(
-          "group flex cursor-grab touch-manipulation items-center gap-3 rounded-xl px-1 py-2.5 active:cursor-grabbing",
+          "group flex touch-manipulation items-center gap-3 rounded-xl px-1 py-2.5",
+          sortable && "cursor-grab active:cursor-grabbing",
           isDragging && "relative z-10 bg-surface shadow-lg ring-1 ring-line",
         )}
       >

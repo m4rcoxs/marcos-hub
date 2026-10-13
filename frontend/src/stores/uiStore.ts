@@ -5,7 +5,8 @@ import { create } from "zustand";
 
 export type View = "dashboard" | "school" | "grades" | "projects" | "habits" | "archive" | "settings";
 export type Theme = "system" | "light" | "dark";
-export type CalendarMode = "day" | "week" | "month";
+export type TaskTab = "tasks" | "entregas";
+export type CalendarMode ="day" | "week" | "month";
 
 interface UIState {
   view: View;
@@ -21,6 +22,10 @@ interface UIState {
   setCalendarMode: (m: CalendarMode) => void;
   cursorDate: Date;
   setCursorDate: (d: Date) => void;
+
+  /** Pestaña de la tarjeta de tareas; compartida entre Inicio y Escolar. */
+  taskTab: TaskTab;
+  setTaskTab: (t: TaskTab) => void;
 }
 
 const readTheme = (): Theme => {
@@ -80,4 +85,8 @@ export const useUI = create<UIState>((set) => ({
   },
   cursorDate: new Date(),
   setCursorDate: (cursorDate) => set({ cursorDate }),
+
+  // Siempre se abre en "Tareas", que es lo de uso diario.
+  taskTab: "tasks",
+  setTaskTab: (taskTab) => set({ taskTab }),
 }));
