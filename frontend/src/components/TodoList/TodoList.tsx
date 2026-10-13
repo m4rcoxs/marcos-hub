@@ -11,6 +11,7 @@ import { restrictToVerticalAxis } from "./restrictToVerticalAxis";
 import { arrayMove, SortableContext, sortableKeyboardCoordinates, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { AnimatePresence } from "motion/react";
 import { useTaskActions, useTasks } from "../../hooks/useTasks";
+import { SkeletonRows } from "../Splash";
 import { AddTask } from "./AddTask";
 import { TodoItem } from "./TodoItem";
 
@@ -60,6 +61,7 @@ export function TodoList() {
           </SortableContext>
         </DndContext>
 
+        {isLoading && <SkeletonRows />}
         {!isLoading && tasks.length === 0 && (
           <p className="py-8 text-center text-[15px] text-muted">Nada pendiente</p>
         )}

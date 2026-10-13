@@ -11,6 +11,7 @@ from app.auth import bearer_ok
 from app.config import get_settings
 from app.kv import kv_get, kv_set
 from app.runtime import get_telegram
+from app.services.calendar_service import get_calendar_service
 
 log = logging.getLogger(__name__)
 router = APIRouter(tags=["hooks"])
@@ -55,6 +56,9 @@ async def cron_tick(request: Request):
     check-ins que toquen (la hora se decide aquí, en hora local)."""
     if not bearer_ok(request, get_settings().cron_secret):
         raise HTTPException(403)
+    # De paso se refresca el calendario: así los check-ins y el asistente
+    # trabajan con datos recientes aunque nadie haya abierto la web.
+    await asyncio.to_thread(get_calendar_service().refresh)
     bot = get_telegram()
     sent = await bot.run_due_checkins() if bot else []
     return {"ok": True, "sent": sent}

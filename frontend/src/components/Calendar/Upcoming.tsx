@@ -3,6 +3,7 @@ import { useEvents } from "../../hooks/useEvents";
 import { useTasks } from "../../hooks/useTasks";
 import { addDays, fmtShortDate, fmtTime, fmtWeekday, isoDate, sameDay, startOfDay } from "../../lib/dates";
 import type { TaskColor } from "../../lib/types";
+import { SkeletonRows } from "../Splash";
 
 const DAYS_AHEAD = 14;
 const MAX_ITEMS = 6;
@@ -66,6 +67,7 @@ export function Upcoming() {
     <section className="card">
       <h2 className="mb-3 text-[13px] font-semibold uppercase tracking-wide text-muted">Próximos eventos y entregas</h2>
 
+      {isLoading && items.length === 0 && <SkeletonRows />}
       {!isLoading && items.length === 0 && (
         <p className="py-4 text-[15px] text-muted">Nada en las próximas dos semanas.</p>
       )}

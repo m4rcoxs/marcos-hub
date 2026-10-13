@@ -70,9 +70,13 @@ export function Sidebar() {
         className={cn(
           "material fixed inset-y-0 left-0 z-50 flex w-72 shrink-0 flex-col border-r border-line",
           "pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] pt-[env(safe-area-inset-top)]",
-          "transition-[translate,margin] duration-300 ease-[cubic-bezier(0.32,0.72,0,1)]",
-          "lg:sticky lg:top-0 lg:z-auto lg:h-dvh lg:translate-x-0 lg:bg-transparent lg:backdrop-blur-none",
-          sidebarOpen ? "translate-x-0 lg:ml-0" : "-translate-x-full lg:-ml-72",
+          "transition-[translate,margin,opacity,visibility] duration-300 ease-[cubic-bezier(0.32,0.72,0,1)]",
+          // lg:left-auto: con `left-0`, un elemento sticky se queda pegado al
+          // borde izquierdo aunque el margen negativo intente sacarlo.
+          "lg:sticky lg:left-auto lg:top-0 lg:z-auto lg:h-dvh lg:translate-x-0 lg:bg-transparent lg:backdrop-blur-none",
+          // Cerrado no basta con sacarlo de la pantalla: se oculta de verdad
+          // (al acabar la animación) para que no quede texto pintado encima.
+          sidebarOpen ? "visible translate-x-0 opacity-100 lg:ml-0" : "invisible -translate-x-full opacity-0 lg:-ml-72",
         )}
       >
         <div className="flex h-14 items-center justify-between px-3">

@@ -78,8 +78,8 @@ class CalendarService:
     def list_events(
         self, session: Session, start: datetime, end: datetime
     ) -> list[tuple[str, EventData]]:
-        """Devuelve [(id, evento)] que solapan [start, end)."""
-        self._refresh_if_stale()
+        """Devuelve [(id, evento)] que solapan [start, end). Lee de la caché,
+        sin esperar a iCloud: ponerla al día es cosa de ``refresh``."""
         win_start, win_end = self._sync_window()
         if self.provider.remote and (start < win_start or end > win_end):
             # Fuera de la ventana sincronizada: se consulta en directo.
@@ -210,26 +210,35 @@ class CalendarService:
         log.info("Calendario sincronizado: %d eventos", len(events))
         return True
 
-    def _refresh_if_stale(self) -> None:
-        """En serverless no hay bucle de sincronización: la caché se renueva
-        al leerla si lleva más de ICLOUD_POLL_SECONDS sin actualizarse."""
+    def refresh(self, force: bool = False) -> bool:
+        """Pone la caché al día con iCloud y dice si algo cambió.
+
+        En serverless no hay bucle de sincronización: lo llaman la web al
+        abrirse (después de pintar lo que ya hay en caché, para no hacer
+        esperar) y el cron. Sin ``force`` no repite una sincronización hecha
+        hace menos de ICLOUD_POLL_SECONDS."""
         settings = get_settings()
-        if not (settings.serverless and self.provider.remote):
-            return
+        if not self.provider.remote:
+            return False
         now = now_local()
-        last = kv_get(LAST_SYNC_KEY)
-        if last:
-            self.last_sync = datetime.fromisoformat(last)
-            if now - self.last_sync < timedelta(seconds=settings.icloud_poll_seconds):
-                return
-        # Se anota antes de sincronizar para que las lecturas simultáneas no
-        # lancen cada una su propia descarga.
-        kv_set(LAST_SYNC_KEY, now.isoformat())
+        if settings.serverless:
+            last = kv_get(LAST_SYNC_KEY)
+            if last:
+                self.last_sync = datetime.fromisoformat(last)
+                recent = now - self.last_sync < timedelta(seconds=settings.icloud_poll_seconds)
+                if recent and not force:
+                    return False
+            # Se anota antes de sincronizar para que varias llamadas simultáneas
+            # no lancen cada una su propia descarga.
+            kv_set(LAST_SYNC_KEY, now.isoformat())
         try:
-            self.sync_now()
+            return self.sync_now()
         except Exception as exc:  # noqa: BLE001 - si iCloud falla se sirve la caché
             self.last_error = str(exc)
             log.exception("Fallo sincronizando el calendario")
+            if force:
+                raise
+            return False
 
     async def run_sync_loop(self) -> None:
         interval = max(15, get_settings().icloud_poll_seconds)

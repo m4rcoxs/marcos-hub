@@ -33,12 +33,39 @@ else:
     )
 
 
+# Súbelo cada vez que cambie el esquema (tabla o columna nueva): es lo que
+# hace que init_db vuelva a revisar la base de datos.
+SCHEMA_VERSION = "3"
+_SCHEMA_KEY = "schema_version"
+
+
 def init_db() -> None:
+    """Deja la base de datos al día. Se ejecuta en cada arranque, y en
+    serverless eso es cada vez que la función despierta: por eso lo normal
+    (esquema ya al día) se resuelve con una sola consulta."""
     from app import models  # noqa: F401  (registra las tablas)
 
+    if _schema_version() == SCHEMA_VERSION:
+        return
     SQLModel.metadata.create_all(engine)
     _add_missing_columns()
     _lock_down_tables()
+    try:
+        with Session(engine) as session:
+            session.merge(models.KeyValue(key=_SCHEMA_KEY, value=SCHEMA_VERSION))
+            session.commit()
+    except DBAPIError:
+        pass  # otra instancia lo ha anotado a la vez; el esquema ya está al día
+
+
+def _schema_version() -> str | None:
+    try:
+        with engine.connect() as conn:
+            return conn.exec_driver_sql(
+                f"SELECT value FROM keyvalue WHERE key = '{_SCHEMA_KEY}'"
+            ).scalar()
+    except DBAPIError:
+        return None  # base de datos nueva: aún no existe ni la tabla
 
 
 def _lock_down_tables() -> None:

@@ -15,8 +15,11 @@ export function SettingsView() {
   const qc = useQueryClient();
   const { data: status } = useQuery({ queryKey: ["status"], queryFn: api.status, refetchInterval: 30_000 });
   const sync = useMutation({
-    mutationFn: api.syncCalendar,
-    onSettled: () => qc.invalidateQueries({ queryKey: ["status"] }),
+    mutationFn: () => api.syncCalendar(true),
+    onSettled: () => {
+      qc.invalidateQueries({ queryKey: ["status"] });
+      qc.invalidateQueries({ queryKey: ["events"] });
+    },
   });
 
   return (

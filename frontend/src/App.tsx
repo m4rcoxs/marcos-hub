@@ -9,11 +9,28 @@ import { BookIcon, FolderIcon, RingIcon } from "./components/icons";
 import { Login } from "./components/Login";
 import { MenuButton, Sidebar } from "./components/Menu/Menu";
 import { SettingsView } from "./components/Settings/SettingsView";
+import { Splash } from "./components/Splash";
 import { TodoList } from "./components/TodoList/TodoList";
 import { useServerEvents } from "./hooks/useServerEvents";
 import { api, setUnauthorizedHandler } from "./lib/api";
 import { fmtLongDate } from "./lib/dates";
 import { applyTheme, useUI } from "./stores/uiStore";
+
+const SESSION_FLAG = "hub-had-session";
+const hadSession = () => {
+  try {
+    return localStorage.getItem(SESSION_FLAG) === "1";
+  } catch {
+    return false;
+  }
+};
+const rememberSession = (value: boolean) => {
+  try {
+    localStorage.setItem(SESSION_FLAG, value ? "1" : "0");
+  } catch {
+    /* almacenamiento no disponible */
+  }
+};
 
 const greeting = () => {
   const h = new Date().getHours();
@@ -41,7 +58,14 @@ export default function App() {
     return () => mq.removeEventListener("change", onChange);
   }, [theme]);
 
-  if (auth.isPending) return null;
+  // Se recuerda si la última vez había sesión, para no esperar al servidor
+  // (que puede tardar unos segundos en despertar) antes de pintar la app.
+  const authenticated = auth.data?.authenticated;
+  useEffect(() => {
+    if (authenticated !== undefined) rememberSession(authenticated);
+  }, [authenticated]);
+
+  if (auth.isPending) return hadSession() ? <Shell /> : <Splash />;
   if (auth.isError) {
     return (
       <div className="grid min-h-dvh place-items-center px-6 text-center">
@@ -59,7 +83,27 @@ export default function App() {
 
 function Shell() {
   useServerEvents();
+  const qc = useQueryClient();
   const { view, sidebarOpen } = useUI();
+
+  // El calendario se pinta al instante con lo último que se guardó; al abrir
+  // la app (o volver a ella) se pide ponerlo al día con iCloud en segundo plano.
+  useEffect(() => {
+    const sync = () => {
+      if (document.visibilityState !== "visible") return;
+      api
+        .syncCalendar()
+        .then((r) => {
+          if (r.changed) qc.invalidateQueries({ queryKey: ["events"] });
+        })
+        .catch(() => {
+          /* sin conexión o sin sesión: se queda lo que hay */
+        });
+    };
+    sync();
+    document.addEventListener("visibilitychange", sync);
+    return () => document.removeEventListener("visibilitychange", sync);
+  }, [qc]);
 
   return (
     <div className="flex min-h-dvh">

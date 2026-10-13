@@ -107,11 +107,13 @@ def delete_event(
 
 
 @router.post("/sync")
-async def sync_now(cal: CalendarService = Depends(get_calendar_service)):
+async def sync_now(force: bool = False, cal: CalendarService = Depends(get_calendar_service)):
+    """Pone al día la caché de iCloud. La web lo llama al abrirse, después de
+    pintar lo que ya tenía; con ``force`` se salta el margen entre sincronizaciones."""
     import asyncio
 
     try:
-        changed = await asyncio.to_thread(cal.sync_now)
+        changed = await asyncio.to_thread(cal.refresh, force)
     except Exception as exc:  # noqa: BLE001
         raise HTTPException(status_code=502, detail=str(exc)) from exc
     return {"changed": changed}

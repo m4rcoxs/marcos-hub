@@ -52,7 +52,9 @@ export const api = {
     request<CalEvent[]>(
       `/api/calendar/events?start=${encodeURIComponent(start.toISOString())}&end=${encodeURIComponent(end.toISOString())}`,
     ),
-  syncCalendar: () => request<{ changed: boolean }>("/api/calendar/sync", { method: "POST" }),
+  /** Pone al día la caché de iCloud; `force` se salta el margen entre sincronizaciones. */
+  syncCalendar: (force = false) =>
+    request<{ changed: boolean }>(`/api/calendar/sync?force=${force}`, { method: "POST" }),
 
   status: () => request<AppStatus>("/api/status"),
 

@@ -49,7 +49,9 @@ export function ChatBar() {
       )}
     >
       {/* Degradado para que el contenido se funda bajo la barra */}
-      <div className="absolute inset-x-0 bottom-0 h-28 bg-linear-to-t from-bg via-bg/80 to-transparent" />
+      {/* Fondo opaco hasta el borde superior de la barra y fundido solo por
+          encima: así el contenido no se transparenta ni asoma por debajo. */}
+      <div className="absolute inset-x-0 bottom-0 h-[calc(max(1rem,env(safe-area-inset-bottom))+5.75rem)] bg-linear-to-t from-bg from-[72%] to-transparent" />
 
       <div className="pointer-events-auto relative mx-auto max-w-2xl">
         <AnimatePresence>
@@ -132,7 +134,7 @@ export function ChatBar() {
             e.preventDefault();
             submit();
           }}
-          className="material flex items-center gap-2.5 rounded-full border border-line py-2 pl-4 pr-2 shadow-lg shadow-black/[0.08] transition focus-within:border-accent/50"
+          className="flex items-center gap-2.5 rounded-full border border-line bg-surface py-2 pl-4 pr-2 shadow-lg shadow-black/[0.08] transition focus-within:border-accent/50"
         >
           <SparkleIcon className={cn("shrink-0 text-accent", pending && "animate-pulse")} />
           <input
