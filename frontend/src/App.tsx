@@ -5,9 +5,10 @@ import { Calendar } from "./components/Calendar/Calendar";
 import { Upcoming } from "./components/Calendar/Upcoming";
 import { ChatBar } from "./components/ChatBar/ChatBar";
 import { ComingSoon } from "./components/ComingSoon";
-import { BookIcon, FolderIcon, RingIcon } from "./components/icons";
+import { FolderIcon, RingIcon } from "./components/icons";
 import { Login } from "./components/Login";
 import { MenuButton, Sidebar } from "./components/Menu/Menu";
+import { Subjects } from "./components/School/Subjects";
 import { SettingsView } from "./components/Settings/SettingsView";
 import { Splash } from "./components/Splash";
 import { TodoList } from "./components/TodoList/TodoList";
@@ -133,9 +134,17 @@ function Shell() {
             </>
           )}
           {view === "school" && (
-            <ComingSoon title="Escolar" icon={<BookIcon width={26} height={26} />}>
-              Asignaturas, entregas, exámenes y apuntes.
-            </ComingSoon>
+            <>
+              <h1 className="mb-6 text-[34px] font-bold leading-tight tracking-tight text-ink">Escolar</h1>
+              {/* Calendario primero, luego tareas y, debajo, las asignaturas */}
+              <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
+                <Calendar />
+                <TodoList />
+                <div className="lg:col-span-2">
+                  <Subjects />
+                </div>
+              </div>
+            </>
           )}
           {view === "projects" && (
             <ComingSoon title="Proyectos" icon={<FolderIcon width={26} height={26} />}>

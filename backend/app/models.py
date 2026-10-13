@@ -65,3 +65,26 @@ class CalendarEvent(SQLModel, table=True):
     notes: str | None = None
     href: str | None = None  # URL CalDAV del recurso (.ics)
     recurring: bool = False
+
+
+class Subject(SQLModel, table=True):
+    """Asignatura de la sección Escolar."""
+
+    id: int | None = Field(default=None, primary_key=True)
+    name: str
+    # Cómo sale la nota final: "average" = media de los exámenes;
+    # "weighted" = cada examen pesa lo que diga su `weight`.
+    mode: str = "average"
+    position: float = Field(default=0.0, index=True)
+    created_at: NaiveDatetime = Field(default_factory=now_utc)
+
+
+class Exam(SQLModel, table=True):
+    """Examen (o cualquier prueba con nota) de una asignatura."""
+
+    id: int | None = Field(default=None, primary_key=True)
+    subject_id: int = Field(foreign_key="subject.id", index=True)
+    name: str = ""
+    grade: float | None = None  # sobre 10; None = aún sin nota
+    weight: float | None = None  # % de la nota final (solo en modo "weighted")
+    position: float = Field(default=0.0, index=True)

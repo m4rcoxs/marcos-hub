@@ -6,7 +6,7 @@ from fastapi import Depends, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app import auth
-from app.api import calendar, chat, events, hooks, tasks
+from app.api import calendar, chat, events, hooks, school, tasks
 from app.auth import require_login
 from app.config import get_settings
 from app.db import init_db
@@ -58,6 +58,7 @@ app.include_router(auth.router)
 app.include_router(hooks.router)  # cada entrada valida su propio secreto
 app.include_router(tasks.router, dependencies=private)
 app.include_router(calendar.router, dependencies=private)
+app.include_router(school.router, dependencies=private)
 app.include_router(chat.router, dependencies=private)
 app.include_router(events.router, dependencies=private)
 

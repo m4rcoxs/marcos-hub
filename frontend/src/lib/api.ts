@@ -1,4 +1,13 @@
-import type { AppStatus, AuthState, CalEvent, ChatStreamEvent, Task, TaskColor } from "./types";
+import type {
+  AppStatus,
+  AuthState,
+  CalEvent,
+  ChatStreamEvent,
+  GradeMode,
+  Subject,
+  Task,
+  TaskColor,
+} from "./types";
 
 /** Lo registra App: qué hacer cuando el servidor dice que la sesión ya no vale. */
 let onUnauthorized = () => {};
@@ -57,6 +66,20 @@ export const api = {
     request<{ changed: boolean }>(`/api/calendar/sync?force=${force}`, { method: "POST" }),
 
   status: () => request<AppStatus>("/api/status"),
+
+  // ── Escolar ── (las rutas de exámenes devuelven la asignatura ya recalculada)
+  listSubjects: () => request<Subject[]>("/api/school/subjects"),
+  createSubject: (name: string) =>
+    request<Subject>("/api/school/subjects", { method: "POST", body: json({ name }) }),
+  updateSubject: (id: number, changes: Partial<{ name: string; mode: GradeMode }>) =>
+    request<Subject>(`/api/school/subjects/${id}`, { method: "PATCH", body: json(changes) }),
+  deleteSubject: (id: number) => request<void>(`/api/school/subjects/${id}`, { method: "DELETE" }),
+  addExam: (subjectId: number, exam: Partial<{ name: string; grade: number | null; weight: number | null }>) =>
+    request<Subject>(`/api/school/subjects/${subjectId}/exams`, { method: "POST", body: json(exam) }),
+  // En nota y peso, null significa "borrar el valor".
+  updateExam: (id: number, changes: Partial<{ name: string; grade: number | null; weight: number | null }>) =>
+    request<Subject>(`/api/school/exams/${id}`, { method: "PATCH", body: json(changes) }),
+  deleteExam: (id: number) => request<Subject>(`/api/school/exams/${id}`, { method: "DELETE" }),
 
   // ── Sesión ──
   me: () => request<AuthState>("/api/auth/me"),

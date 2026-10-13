@@ -53,3 +53,25 @@ export type ChatStreamEvent =
   | { type: "tool"; name: string; label: string; ok: boolean }
   | { type: "message"; content: string }
   | { type: "error"; message: string };
+
+// ── Escolar ──
+export type GradeMode = "average" | "weighted";
+
+export interface Exam {
+  id: number;
+  name: string;
+  /** Sobre 10; null = aún sin nota. */
+  grade: number | null;
+  /** % de la nota final (solo cuenta en modo "weighted"). */
+  weight: number | null;
+}
+
+export interface Subject {
+  id: number;
+  name: string;
+  mode: GradeMode;
+  exams: Exam[];
+  /** La calcula el servidor con los exámenes que ya tienen nota. */
+  final_grade: number | null;
+  weight_total: number;
+}

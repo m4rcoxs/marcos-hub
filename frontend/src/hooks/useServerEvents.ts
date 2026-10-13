@@ -21,6 +21,7 @@ export function useServerEvents() {
         const { type } = JSON.parse(msg.data) as { type: string };
         if (type === "tasks.changed") qc.invalidateQueries({ queryKey: ["tasks"] });
         if (type === "calendar.changed") qc.invalidateQueries({ queryKey: ["events"] });
+        if (type === "school.changed") qc.invalidateQueries({ queryKey: ["school"] });
       } catch {
         /* mensaje no válido: se ignora */
       }

@@ -35,7 +35,7 @@ else:
 
 # Súbelo cada vez que cambie el esquema (tabla o columna nueva): es lo que
 # hace que init_db vuelva a revisar la base de datos.
-SCHEMA_VERSION = "3"
+SCHEMA_VERSION = "4"
 _SCHEMA_KEY = "schema_version"
 
 

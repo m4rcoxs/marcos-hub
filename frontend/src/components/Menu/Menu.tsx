@@ -54,6 +54,15 @@ export function Sidebar() {
     return () => document.removeEventListener("keydown", onKey);
   }, [sidebarOpen, setSidebarOpen]);
 
+  // Al cruzar entre ventana ancha y estrecha el menú pasa a su estado natural
+  // (abierto al lado del contenido / cerrado), para no quedarse tapándolo.
+  useEffect(() => {
+    const mq = matchMedia("(min-width: 1024px)");
+    const onChange = () => setSidebarOpen(mq.matches);
+    mq.addEventListener("change", onChange);
+    return () => mq.removeEventListener("change", onChange);
+  }, [setSidebarOpen]);
+
   return (
     <>
       {/* Velo: solo en pantallas estrechas, donde el menú cubre el contenido */}
