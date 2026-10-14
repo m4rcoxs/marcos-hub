@@ -75,3 +75,20 @@ export interface Subject {
   final_grade: number | null;
   weight_total: number;
 }
+
+export type BillingPeriod = "month" | "year";
+
+export interface Subscription {
+  id: number;
+  name: string;
+  /** En euros, por cada `period`. */
+  amount: number;
+  period: BillingPeriod;
+}
+
+/** Lo devuelven todas las rutas de suscripciones, con los totales ya hechos. */
+export interface SubscriptionSummary {
+  subscriptions: Subscription[];
+  monthly_total: number;
+  yearly_total: number;
+}

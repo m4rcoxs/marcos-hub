@@ -63,6 +63,9 @@ falso) sí hay bucles: polling de Telegram, sync de iCloud y SSE en vivo.
 - **Escolar → Notas** (`subject`, `exam`): asignaturas plegables con exámenes;
   nota final por media o ponderada (pesos en %), calculada en el servidor con
   lo ya calificado ("Hasta ahora").
+- **Suscripciones** (`subscription`): una sola lista siempre abierta; cada una
+  con precio en euros por mes o por año. Arriba, el gasto total al mes y al año
+  (lo calcula el servidor; cada ruta devuelve la lista entera con los totales).
 - Menú lateral: áreas con apartados (`SECTIONS` en `components/Menu/Menu.tsx`).
   Proyectos y Hábitos están aún como "Próximamente".
 

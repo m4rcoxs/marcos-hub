@@ -1,10 +1,12 @@
 import type {
   AppStatus,
   AuthState,
+  BillingPeriod,
   CalEvent,
   ChatStreamEvent,
   GradeMode,
   Subject,
+  SubscriptionSummary,
   Task,
   TaskColor,
 } from "./types";
@@ -80,6 +82,15 @@ export const api = {
   updateExam: (id: number, changes: Partial<{ name: string; grade: number | null; weight: number | null }>) =>
     request<Subject>(`/api/school/exams/${id}`, { method: "PATCH", body: json(changes) }),
   deleteExam: (id: number) => request<Subject>(`/api/school/exams/${id}`, { method: "DELETE" }),
+
+  // ── Suscripciones ── (cada ruta devuelve la lista entera con los totales)
+  listSubscriptions: () => request<SubscriptionSummary>("/api/subscriptions"),
+  createSubscription: (sub: { name: string; amount?: number; period?: BillingPeriod }) =>
+    request<SubscriptionSummary>("/api/subscriptions", { method: "POST", body: json(sub) }),
+  updateSubscription: (id: number, changes: Partial<{ name: string; amount: number; period: BillingPeriod }>) =>
+    request<SubscriptionSummary>(`/api/subscriptions/${id}`, { method: "PATCH", body: json(changes) }),
+  deleteSubscription: (id: number) =>
+    request<SubscriptionSummary>(`/api/subscriptions/${id}`, { method: "DELETE" }),
 
   // ── Sesión ──
   me: () => request<AuthState>("/api/auth/me"),

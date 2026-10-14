@@ -300,7 +300,7 @@ function SubjectBody({
 }
 
 /** Texto que se edita en el sitio y se guarda al salir del campo o con Intro. */
-function TextField({
+export function TextField({
   value,
   onCommit,
   label,

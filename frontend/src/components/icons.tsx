@@ -79,3 +79,6 @@ export const RotateIcon = (p: SVGProps<SVGSVGElement>) => (
 export const RepeatIcon = (p: SVGProps<SVGSVGElement>) => (
   <svg {...base(p)}><path d="m17 2 4 4-4 4" /><path d="M3 11v-1a4 4 0 0 1 4-4h14" /><path d="m7 22-4-4 4-4" /><path d="M21 13v1a4 4 0 0 1-4 4H3" /></svg>
 );
+export const CardIcon = (p: SVGProps<SVGSVGElement>) => (
+  <svg {...base(p)}><rect x="3" y="5.5" width="18" height="13" rx="2.5" /><path d="M3 10h18M7 15h3" /></svg>
+);

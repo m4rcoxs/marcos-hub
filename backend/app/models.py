@@ -88,3 +88,14 @@ class Exam(SQLModel, table=True):
     grade: float | None = None  # sobre 10; None = aún sin nota
     weight: float | None = None  # % de la nota final (solo en modo "weighted")
     position: float = Field(default=0.0, index=True)
+
+
+class Subscription(SQLModel, table=True):
+    """Suscripción de pago (Netflix, Spotify…): cuánto cuesta y cada cuánto."""
+
+    id: int | None = Field(default=None, primary_key=True)
+    name: str
+    amount: float = 0.0  # en euros, por cada `period`
+    period: str = "month"  # "month" | "year"
+    position: float = Field(default=0.0, index=True)
+    created_at: NaiveDatetime = Field(default_factory=now_utc)

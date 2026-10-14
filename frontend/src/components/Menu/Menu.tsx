@@ -4,6 +4,7 @@ import { isWide, useUI, type View } from "../../stores/uiStore";
 import {
   ArchiveIcon,
   BookIcon,
+  CardIcon,
   ChevronRight,
   FolderIcon,
   GearIcon,
@@ -45,6 +46,7 @@ export const SECTIONS: { title?: string; items: Item[] }[] = [
         icon: <BookIcon />,
         children: [{ view: "grades", label: "Notas", icon: <GradeIcon width={17} height={17} /> }],
       },
+      { view: "subscriptions", label: "Suscripciones", icon: <CardIcon /> },
       { view: "projects", label: "Proyectos", icon: <FolderIcon /> },
       { view: "habits", label: "Hábitos", icon: <RingIcon /> },
     ],
