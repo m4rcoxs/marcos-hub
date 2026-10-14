@@ -110,24 +110,23 @@ export function Upcoming() {
           const checked = item.taskId !== undefined && checking.includes(item.taskId);
           return (
             <li key={item.key} data-task-color={item.color} className="flex items-center gap-3 py-2.5">
-              {/* Las entregas se completan aquí con un toque, igual que las
-                  tareas; los eventos llevan su barra azul en el mismo hueco. */}
-              <span className="grid w-[22px] shrink-0 place-items-center">
-                {item.taskId !== undefined ? (
-                  <button
-                    onClick={() => check(item.taskId!)}
-                    aria-label={`Marcar "${item.title}" como completada`}
-                    className={cn(
-                      "grid size-[22px] place-items-center rounded-full border-[1.5px] border-[var(--tc-solid)] transition active:scale-90",
-                      checked ? "bg-[var(--tc-solid)] text-white" : "pointer-fine:hover:bg-[var(--tc-soft)]",
-                    )}
-                  >
-                    {checked && <CheckIcon width={13} height={13} strokeWidth={3} />}
-                  </button>
-                ) : (
-                  <span className="h-9 w-1 rounded-full bg-accent" />
-                )}
-              </span>
+              {/* Todas las filas llevan la barra de su color (azul los eventos);
+                  las entregas, además, su círculo para completarlas aquí. */}
+              <span
+                className={cn("h-9 w-1 shrink-0 rounded-full", item.color ? "bg-[var(--tc-solid)]" : "bg-accent")}
+              />
+              {item.taskId !== undefined && (
+                <button
+                  onClick={() => check(item.taskId!)}
+                  aria-label={`Marcar "${item.title}" como completada`}
+                  className={cn(
+                    "grid size-[22px] shrink-0 place-items-center rounded-full border-[1.5px] border-[var(--tc-solid)] transition active:scale-90",
+                    checked ? "bg-[var(--tc-solid)] text-white" : "pointer-fine:hover:bg-[var(--tc-soft)]",
+                  )}
+                >
+                  {checked && <CheckIcon width={13} height={13} strokeWidth={3} />}
+                </button>
+              )}
               <div className="min-w-0 flex-1">
                 <div
                   className={cn(
