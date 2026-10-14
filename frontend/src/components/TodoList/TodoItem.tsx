@@ -13,7 +13,8 @@ interface Props {
   onRename: (title: string) => void;
   /** Cambia el día en que se hará (null = quitarlo). */
   onDates: (changes: { planned_date?: string | null }) => void;
-  onDelete: () => void;
+  /** Pide borrarla; recibe el botón pulsado, del que sale el aviso. */
+  onDelete: (from: Element) => void;
 }
 
 const COMPLETE_DELAY_MS = 380;
@@ -118,7 +119,7 @@ export function TodoItem({ task, onComplete, onRename, onDates, onDelete }: Prop
           {!editing && !task.planned_date && plannedChip}
 
           <button
-            onClick={onDelete}
+            onClick={(e) => onDelete(e.currentTarget)}
             onPointerDown={(e) => e.stopPropagation()}
             aria-label="Eliminar tarea"
             className="text-faint transition hover:text-danger focus:opacity-100 pointer-fine:opacity-0 pointer-fine:group-hover:opacity-100"

@@ -8,10 +8,16 @@ import {
   type DragEndEvent,
 } from "@dnd-kit/core";
 import { restrictToVerticalAxis } from "./restrictToVerticalAxis";
-import { arrayMove, SortableContext, sortableKeyboardCoordinates, verticalListSortingStrategy } from "@dnd-kit/sortable";
+import {
+  arrayMove,
+  SortableContext,
+  sortableKeyboardCoordinates,
+  verticalListSortingStrategy,
+} from "@dnd-kit/sortable";
 import { AnimatePresence } from "motion/react";
 import { useMemo } from "react";
 import { useTaskActions, useTasks } from "../../hooks/useTasks";
+import { useConfirmDelete } from "../Popover";
 import { SkeletonRows } from "../Splash";
 import { AddTask } from "./AddTask";
 import { TodoItem } from "./TodoItem";
@@ -21,6 +27,7 @@ import { TodoItem } from "./TodoItem";
 export function TodoList() {
   const { data: all = [], isLoading } = useTasks();
   const actions = useTaskActions();
+  const confirmDelete = useConfirmDelete();
   const tasks = useMemo(() => all.filter((t) => !t.due_date), [all]);
 
   const sensors = useSensors(
@@ -46,7 +53,12 @@ export function TodoList() {
       <AddTask onAdd={(task) => actions.add.mutate(task)} />
 
       <div className="-mx-2 mt-2 min-h-0 overflow-y-auto px-2 lg:max-h-[calc(100dvh-30rem)] lg:min-h-40">
-        <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd} modifiers={[restrictToVerticalAxis]}>
+        <DndContext
+          sensors={sensors}
+          collisionDetection={closestCenter}
+          onDragEnd={onDragEnd}
+          modifiers={[restrictToVerticalAxis]}
+        >
           <SortableContext items={tasks.map((t) => t.id)} strategy={verticalListSortingStrategy}>
             <ul>
               <AnimatePresence initial={false}>
@@ -57,7 +69,12 @@ export function TodoList() {
                     onComplete={() => actions.complete.mutate(task.id)}
                     onRename={(title) => actions.rename.mutate({ id: task.id, title })}
                     onDates={(dates) => actions.setDates.mutate({ id: task.id, ...dates })}
-                    onDelete={() => actions.remove.mutate(task.id)}
+                    onDelete={(from) =>
+                      confirmDelete.ask(from, {
+                        title: `¿Eliminar «${task.title}»?`,
+                        onConfirm: () => actions.remove.mutate(task.id),
+                      })
+                    }
                   />
                 ))}
               </AnimatePresence>
@@ -66,10 +83,10 @@ export function TodoList() {
         </DndContext>
 
         {isLoading && <SkeletonRows />}
-        {!isLoading && tasks.length === 0 && (
-          <p className="py-8 text-center text-[15px] text-muted">Nada pendiente</p>
-        )}
+        {!isLoading && tasks.length === 0 && <p className="py-8 text-center text-[15px] text-muted">Nada pendiente</p>}
       </div>
+
+      {confirmDelete.dialog}
     </section>
   );
 }

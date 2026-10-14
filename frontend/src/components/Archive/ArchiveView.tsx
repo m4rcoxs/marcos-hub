@@ -1,10 +1,12 @@
 import { useArchivedTasks, useTaskActions } from "../../hooks/useTasks";
 import { fmtShortDate } from "../../lib/dates";
 import { RotateIcon, XIcon } from "../icons";
+import { useConfirmDelete } from "../Popover";
 
 export function ArchiveView() {
   const { data: tasks = [], isLoading } = useArchivedTasks();
   const { restore, removeArchived } = useTaskActions();
+  const confirmDelete = useConfirmDelete();
 
   return (
     <section className="mx-auto max-w-2xl">
@@ -26,7 +28,13 @@ export function ArchiveView() {
               <RotateIcon width={16} height={16} />
             </button>
             <button
-              onClick={() => removeArchived.mutate(t.id)}
+              onClick={(e) =>
+                confirmDelete.ask(e.currentTarget, {
+                  title: `¿Eliminar «${t.title}»?`,
+                  message: "Se borrará del historial.",
+                  onConfirm: () => removeArchived.mutate(t.id),
+                })
+              }
               aria-label="Eliminar"
               className="text-faint transition hover:text-danger pointer-fine:opacity-0 pointer-fine:group-hover:opacity-100"
             >
@@ -35,6 +43,7 @@ export function ArchiveView() {
           </li>
         ))}
       </ul>
+      {confirmDelete.dialog}
     </section>
   );
 }

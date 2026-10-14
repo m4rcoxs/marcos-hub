@@ -90,6 +90,11 @@ ventanas modales, springs sin rebote, respeta `prefers-reduced-motion`. Marcos
 rechazó una hoja modal genérica por "no ser estilo Apple": cuida estos detalles.
 Comprueba siempre tamaño escritorio y móvil (375 px).
 
+**Borrar siempre pide confirmación** con `useConfirmDelete()` de
+`components/Popover.tsx`: aviso anclado a lo pulsado, "Eliminar" en rojo y
+"Cancelar" por defecto. Es obligatorio en todo lo nuevo que se pueda borrar
+(lo pidió Marcos); nunca `confirm()` del navegador ni "toca dos veces".
+
 ## Cómo trabajar aquí
 
 - Tests del backend: `cd backend && .venv\Scripts\python -m pytest -q` (BD temporal, LLM falso).

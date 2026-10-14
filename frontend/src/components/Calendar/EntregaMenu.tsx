@@ -1,11 +1,11 @@
 import { AnimatePresence } from "motion/react";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useState, type MouseEvent, type ReactNode } from "react";
 import { useTaskActions, useTasks } from "../../hooks/useTasks";
 import { cn } from "../../lib/cn";
 import type { Task, TaskColor } from "../../lib/types";
 import { useUI } from "../../stores/uiStore";
 import { CheckCircleIcon, TrashIcon } from "../icons";
-import { Popover } from "../Popover";
+import { Popover, useConfirmDelete } from "../Popover";
 import { ColorDots } from "../TodoList/ColorDots";
 import { DateChip } from "../TodoList/DateChip";
 
@@ -16,6 +16,9 @@ import { DateChip } from "../TodoList/DateChip";
 export function EntregaMenu() {
   const { entrega, closeEntrega } = useUI();
   const { data: tasks = [] } = useTasks();
+  const { remove } = useTaskActions();
+  // El aviso de borrar vive aquí y no dentro del menú, que se cierra al pedirlo.
+  const confirmDelete = useConfirmDelete();
 
   const existing = entrega && "id" in entrega ? tasks.find((t) => t.id === entrega.id) : undefined;
   // Si la entrega deja de serlo (completada o borrada), el menú se cierra.
@@ -27,22 +30,36 @@ export function EntregaMenu() {
   const open = !!entrega && !gone;
 
   return (
-    <AnimatePresence>
-      {open && (
-        <Popover
-          key={"id" in entrega ? `e${entrega.id}` : "new"}
-          anchor={entrega.anchor}
-          onClose={closeEntrega}
-          label="Entrega"
-        >
-          {existing ? (
-            <Existing task={existing} onClose={closeEntrega} />
-          ) : (
-            <Create date={"date" in entrega ? entrega.date : ""} onClose={closeEntrega} />
-          )}
-        </Popover>
-      )}
-    </AnimatePresence>
+    <>
+      <AnimatePresence>
+        {open && (
+          <Popover
+            key={"id" in entrega ? `e${entrega.id}` : "new"}
+            anchor={entrega.anchor}
+            onClose={closeEntrega}
+            label="Entrega"
+          >
+            {existing ? (
+              <Existing
+                task={existing}
+                onClose={closeEntrega}
+                onDelete={(from) => {
+                  confirmDelete.ask(from, {
+                    title: `¿Eliminar «${existing.title}»?`,
+                    message: "Desaparecerá del calendario.",
+                    onConfirm: () => remove.mutate(existing.id),
+                  });
+                  closeEntrega();
+                }}
+              />
+            ) : (
+              <Create date={"date" in entrega ? entrega.date : ""} onClose={closeEntrega} />
+            )}
+          </Popover>
+        )}
+      </AnimatePresence>
+      {confirmDelete.dialog}
+    </>
   );
 }
 
@@ -56,7 +73,7 @@ function Action({
   label: string;
   icon: ReactNode;
   danger?: boolean;
-  onClick: () => void;
+  onClick: (e: MouseEvent<HTMLButtonElement>) => void;
 }) {
   return (
     <button
@@ -83,10 +100,9 @@ function Setting({ label, children }: { label: string; children: ReactNode }) {
 
 const dateChip = "bg-fill px-2.5 py-1 text-[15px] font-medium";
 
-function Existing({ task, onClose }: { task: Task; onClose: () => void }) {
-  const { rename, setDates, complete, remove } = useTaskActions();
+function Existing({ task, onClose, onDelete }: { task: Task; onClose: () => void; onDelete: (from: Element) => void }) {
+  const { rename, setDates, complete } = useTaskActions();
   const [title, setTitle] = useState(task.title);
-  const [confirming, setConfirming] = useState(false);
 
   const commitTitle = () => {
     const next = title.trim();
@@ -129,16 +145,11 @@ function Existing({ task, onClose }: { task: Task; onClose: () => void }) {
       <Setting label="Color">
         <ColorDots value={task.color} onChange={(color) => setDates.mutate({ id: task.id, color })} />
       </Setting>
-      {/* Borrar pide un segundo toque en la misma fila, sin ventanas del sistema */}
       <Action
         danger
-        label={confirming ? "Tocar otra vez para eliminar" : "Eliminar"}
+        label="Eliminar"
         icon={<TrashIcon width={19} height={19} />}
-        onClick={() => {
-          if (!confirming) return setConfirming(true);
-          remove.mutate(task.id);
-          onClose();
-        }}
+        onClick={(e) => onDelete(e.currentTarget)}
       />
     </div>
   );

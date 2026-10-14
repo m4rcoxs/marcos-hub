@@ -1,6 +1,6 @@
-import { motion, useReducedMotion } from "motion/react";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import type { Anchor } from "../stores/uiStore";
+import { anchorOf, type Anchor } from "../stores/uiStore";
 
 const MARGIN = 12;
 const GAP = 8;
@@ -120,4 +120,27 @@ export function ConfirmDelete({
       </div>
     </Popover>
   );
+}
+
+interface DeleteRequest {
+  title: string;
+  message?: string;
+  onConfirm: () => void;
+}
+
+/** La forma de pedir confirmación antes de borrar CUALQUIER cosa del HUB:
+ *
+ *    const confirmDelete = useConfirmDelete();
+ *    <button onClick={(e) => confirmDelete.ask(e.currentTarget, { title, onConfirm })}>
+ *    {confirmDelete.dialog}
+ *
+ *  El aviso sale de lo que se ha pulsado. Nada de confirm() del navegador. */
+export function useConfirmDelete() {
+  const [pending, setPending] = useState<(DeleteRequest & { anchor: Anchor }) | null>(null);
+  return {
+    ask: (from: Element, request: DeleteRequest) => setPending({ ...request, anchor: anchorOf(from) }),
+    dialog: (
+      <AnimatePresence>{pending && <ConfirmDelete {...pending} onClose={() => setPending(null)} />}</AnimatePresence>
+    ),
+  };
 }

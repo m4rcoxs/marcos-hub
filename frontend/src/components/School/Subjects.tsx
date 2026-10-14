@@ -3,9 +3,8 @@ import { useEffect, useState } from "react";
 import { useSchoolActions, useSubjects } from "../../hooks/useSchool";
 import { cn } from "../../lib/cn";
 import type { GradeMode, Subject } from "../../lib/types";
-import { anchorOf, type Anchor } from "../../stores/uiStore";
 import { ChevronRight, PlusIcon, XIcon } from "../icons";
-import { ConfirmDelete } from "../Popover";
+import { useConfirmDelete } from "../Popover";
 import { SkeletonRows } from "../Splash";
 
 const OPEN_KEY = "hub-subjects-open";
@@ -204,8 +203,7 @@ function SubjectBody({
   weighted,
   weightsOff,
 }: Pick<BlockProps, "subject" | "actions"> & { weighted: boolean; weightsOff: boolean }) {
-  // Dónde se ha pulsado "Borrar asignatura", mientras se espera la confirmación.
-  const [deleting, setDeleting] = useState<Anchor | null>(null);
+  const confirmDelete = useConfirmDelete();
 
   return (
     <div className="pl-9 pt-2">
@@ -229,7 +227,13 @@ function SubjectBody({
               ))}
             </div>
             <button
-              onClick={(e) => setDeleting(anchorOf(e.currentTarget))}
+              onClick={(e) =>
+                confirmDelete.ask(e.currentTarget, {
+                  title: `¿Eliminar «${subject.name}»?`,
+                  message: "Se borrarán también todas sus notas.",
+                  onConfirm: () => actions.removeSubject.mutate(subject.id),
+                })
+              }
               className="text-[13px] text-muted transition hover:text-danger active:opacity-60"
             >
               Borrar asignatura
@@ -273,7 +277,13 @@ function SubjectBody({
                   />
                 )}
                 <button
-                  onClick={() => actions.removeExam.mutate(exam.id)}
+                  onClick={(e) =>
+                    confirmDelete.ask(e.currentTarget, {
+                      title: `¿Eliminar «${exam.name || "examen"}»?`,
+                      message: "Su nota dejará de contar en la media.",
+                      onConfirm: () => actions.removeExam.mutate(exam.id),
+                    })
+                  }
                   aria-label={`Borrar ${exam.name || "examen"}`}
                   className="grid w-6 place-items-center text-faint transition hover:text-danger pointer-fine:opacity-0 pointer-fine:group-hover:opacity-100 pointer-fine:focus:opacity-100"
                 >
@@ -299,17 +309,7 @@ function SubjectBody({
         )}
       </div>
 
-      <AnimatePresence>
-        {deleting && (
-          <ConfirmDelete
-            anchor={deleting}
-            title={`¿Eliminar «${subject.name}»?`}
-            message="Se borrarán también todas sus notas."
-            onConfirm={() => actions.removeSubject.mutate(subject.id)}
-            onClose={() => setDeleting(null)}
-          />
-        )}
-      </AnimatePresence>
+      {confirmDelete.dialog}
     </div>
   );
 }
