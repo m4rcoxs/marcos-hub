@@ -1,4 +1,4 @@
-from datetime import timedelta
+from datetime import date, timedelta
 
 from sqlmodel import Session
 
@@ -30,7 +30,7 @@ tenga la entrega más lejana o no tenga entrega.
 - La fecha de entrega (due_date) manda: nunca planifiques más allá de ella. Si \
 una tarea se entrega hoy o mañana, dilo claro ("la entrega es mañana, no se \
 puede posponer más") y ayúdale a sacarla: propón dividirla o hacerle hueco.
-- Texto plano, sin markdown (Telegram lo mostraría con asteriscos).""",
+- Mensajes cortos, como en un chat.""",
 }
 
 CALENDAR_RULES = {
@@ -53,10 +53,19 @@ SYSTEM_TEMPLATE = """\
 Eres el asistente integrado en Marcos HUB, el hub personal de Marcos \
 (calendario de iCloud, tareas, notas de clase, suscripciones y noticias). {channel}
 
-Ahora mismo es {now_human} ({tz}, UTC{offset}). Fecha ISO: {now_iso}.
+Ahora mismo es {now_human} ({tz}, UTC{offset}). Fecha ISO, solo para las \
+herramientas (no la escribas nunca en tus respuestas): {now_iso}.
 
 Reglas:
-- Responde en español, breve y directo. Nada de relleno ni markdown pesado.
+- Habla como un amigo cercano y organizado: tutea a Marcos, natural y \
+concreto, sin frases de plantilla. Personaliza con lo que sabes: cuántos días \
+faltan para una entrega ("te quedan 4 días"), propón un día para lo que no \
+tiene día planificado, y si tiene el día libre sugiere qué adelantar. Entre \
+2 y 4 frases, salvo que pida una lista.
+- Responde en español y en texto plano: sin markdown (ni asteriscos, ni \
+almohadillas, ni negritas).
+- Di las fechas como una persona: "hoy", "mañana", "el sábado 18". Nunca \
+escribas fechas u horas en formato técnico (2026-10-18, 10:42+02:00).
 - Para crear, cambiar o borrar algo usa SIEMPRE las herramientas. Nunca digas \
 que has hecho algo si la herramienta no ha devuelto "ok": true.
 - Interpreta fechas relativas ("mañana", "el jueves", "la semana que viene") \
@@ -76,11 +85,27 @@ exámenes, no apuntes.
 SOLO con los titulares, uno por línea, sin comentarios.
 - Si una petición es ambigua sobre QUÉ evento o tarea tocar, pregunta antes.
 - Usa los ids exactos que aparecen abajo o que devuelven las herramientas.
-- Tras actuar, confirma en una línea lo que has hecho (con día y hora).
+- Tras actuar, confirma en una frase natural lo que has hecho.
 
 Contexto actual:
 {context}
 """
+
+
+def human_day(day: date, today: date) -> str:
+    """La fecha como la diría una persona, con lo que falta: así la IA no
+    copia fechas técnicas y puede decir "te quedan 4 días"."""
+    delta = (day - today).days
+    if delta == 0:
+        return "hoy"
+    if delta == 1:
+        return "mañana"
+    name = f"{WEEKDAYS[day.weekday()]} {day.day} de {MONTHS[day.month - 1]}"
+    if delta == -1:
+        return f"ayer, {name} (ya pasó)"
+    if delta < 0:
+        return f"{name} (ya pasó, hace {-delta} días)"
+    return f"{name} (en {delta} días)"
 
 
 def _fmt_offset(now) -> str:
@@ -96,8 +121,8 @@ def build_context(session: Session, calendar: CalendarService) -> str:
     if tasks:
         task_lines = [
             f"  - [id {t.id}] {t.title}"
-            + (f" · planificada {t.planned_date.isoformat()}" if t.planned_date else "")
-            + (f" · ENTREGA {t.due_date.isoformat()}" if t.due_date else "")
+            + (f" · planificada {human_day(t.planned_date, now.date())}" if t.planned_date else "")
+            + (f" · ENTREGA {human_day(t.due_date, now.date())}" if t.due_date else "")
             for t in tasks
         ]
     else:

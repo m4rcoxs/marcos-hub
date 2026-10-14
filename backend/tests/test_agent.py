@@ -127,3 +127,28 @@ def test_chat_without_key_explains(client):
     r = client.post("/api/chat", json={"messages": [{"role": "user", "content": "hola"}]})
     line = json.loads(r.text.splitlines()[0])
     assert line["type"] == "error" and "LLM_API_KEY" in line["message"]
+
+
+def test_replies_are_tidied_for_plain_text():
+    """Ejemplos reales de Groq: ni marcas de tiempo, ni negritas, ni fechas técnicas."""
+    from app.agent.runner import tidy
+
+    assert tidy("Gasto total en suscripciones al año: 66 €. 2026-10-14T10:42+02:00") == (
+        "Gasto total en suscripciones al año: 66 €."
+    )
+    assert tidy("Tienes pendiente: **Corregir trabajos IA** (entrega 2026‑10‑18).") == (
+        "Tienes pendiente: Corregir trabajos IA (entrega 18 de octubre)."
+    )
+    assert tidy("El partido acabó 3-2 en 2024") == "El partido acabó 3-2 en 2024"
+
+
+def test_context_dates_read_like_a_person():
+    from datetime import date
+
+    from app.agent.prompts import human_day
+
+    today = date(2026, 10, 14)
+    assert human_day(today, today) == "hoy"
+    assert human_day(date(2026, 10, 15), today) == "mañana"
+    assert human_day(date(2026, 10, 18), today) == "domingo 18 de octubre (en 4 días)"
+    assert human_day(date(2026, 10, 11), today) == "domingo 11 de octubre (ya pasó, hace 3 días)"
