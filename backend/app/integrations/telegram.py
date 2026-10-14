@@ -41,6 +41,7 @@ NO_LLM = "La IA no está configurada todavía: falta LLM_API_KEY en la configura
 HELP = (
     "Soy el asistente de tu HUB. Escríbeme con normalidad para gestionar tareas y "
     "calendario.\n\n/hoy – check-in de la mañana ahora\n/resumen – check-in de la noche ahora"
+    "\n/noticias – los titulares de hoy"
 )
 
 
@@ -181,6 +182,8 @@ class TelegramBot:
             await self.send_checkin("morning")
         elif command == "/resumen":
             await self.send_checkin("evening")
+        elif command == "/noticias":
+            await self.send(await asyncio.to_thread(_news_reply))
         else:
             await asyncio.to_thread(_log_add, "user", text)
             await self._reply(await asyncio.to_thread(_log_recent))
@@ -234,6 +237,16 @@ class TelegramBot:
     def _gather(self) -> checkin.DayFacts:
         with Session(engine) as session:
             return checkin.gather(session, self._calendar)
+
+
+def _news_reply() -> str:
+    """Respuesta a /noticias: los titulares del último resumen guardado."""
+    digest = news_service.load_digest()
+    items = (digest or {}).get("items") or []
+    if not items:
+        return "Aún no hay noticias: se preparan cada mañana a la hora del check-in."
+    when = "de hoy" if digest.get("date") == now_local().date().isoformat() else "más recientes"
+    return f"📰 Titulares {when}:\n" + "\n".join(f"• {item['title']}" for item in items)
 
 
 def _headlines() -> str:

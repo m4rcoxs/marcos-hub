@@ -143,3 +143,22 @@ def test_morning_checkin_ends_with_headlines(client, monkeypatch):
 
     asyncio.run(bot.handle_update(update("/resumen")))
     assert "Titulares" not in sent[-1][1]  # el de la noche no los lleva
+
+
+def test_noticias_command_sends_latest_headlines(client):
+    from tests.test_telegram import make_bot, update
+
+    _reset()
+    bot, sent = make_bot()
+    asyncio.run(bot.handle_update(update("/noticias")))
+    assert "Aún no hay noticias" in sent[-1][1]
+
+    items = [{"title": "Titular A", "source": "El País"}, {"title": "Titular B", "source": "Marca"}]
+    kv_set(news_service.DIGEST_KEY, json.dumps({"date": now_local().date().isoformat(), "items": items}))
+    asyncio.run(bot.handle_update(update("/noticias")))
+    assert sent[-1][1] == "📰 Titulares de hoy:\n• Titular A\n• Titular B"
+
+    # Si el último resumen es de otro día, se dice.
+    kv_set(news_service.DIGEST_KEY, json.dumps({"date": "2000-01-01", "items": items}))
+    asyncio.run(bot.handle_update(update("/noticias")))
+    assert sent[-1][1].startswith("📰 Titulares más recientes:")

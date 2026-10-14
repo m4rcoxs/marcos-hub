@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "../lib/api";
 import type { BillingPeriod, SubscriptionSummary } from "../lib/types";
+import { showToast } from "../stores/toastStore";
 
 const KEY = ["subscriptions"] as const;
 
@@ -31,8 +32,24 @@ export function useSubscriptionActions() {
   });
   const remove = useMutation({
     mutationFn: (id: number) => api.deleteSubscription(id),
-    onMutate: (id) => patchList((subs) => subs.filter((s) => s.id !== id)),
-    ...settle,
+    onMutate: (id) => {
+      const sub = qc.getQueryData<SubscriptionSummary>(KEY)?.subscriptions.find((s) => s.id === id);
+      patchList((subs) => subs.filter((s) => s.id !== id));
+      return { sub };
+    },
+    onSuccess: (summary, _id, ctx) => {
+      qc.setQueryData(KEY, summary);
+      const sub = ctx?.sub;
+      if (!sub) return;
+      // Deshacer la vuelve a crear con el mismo nombre, precio y periodo.
+      showToast("Suscripción eliminada", () => {
+        api
+          .createSubscription({ name: sub.name, amount: sub.amount, period: sub.period })
+          .then((restored) => qc.setQueryData(KEY, restored))
+          .catch(() => qc.invalidateQueries({ queryKey: KEY }));
+      });
+    },
+    onError: settle.onError,
   });
 
   return { add, edit, remove };

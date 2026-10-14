@@ -94,6 +94,14 @@ Comprueba siempre tamaño escritorio y móvil (375 px).
 `components/Popover.tsx`: aviso anclado a lo pulsado, "Eliminar" en rojo y
 "Cancelar" por defecto. Es obligatorio en todo lo nuevo que se pueda borrar
 (lo pidió Marcos); nunca `confirm()` del navegador ni "toca dos veces".
+Además, completar y borrar se pueden **deshacer** unos segundos con
+`showToast(mensaje, deshacer)` (`stores/toastStore.ts`): borrar es definitivo
+en el servidor, así que deshacer vuelve a crear lo borrado. Hazlo igual en lo nuevo.
+
+Otros patrones de la interfaz: selectores con `components/Segmented.tsx`
+(pastilla deslizante); en táctil, las tareas se deslizan (derecha completa,
+izquierda pide borrar) y se ordenan manteniendo pulsado; las secciones se
+cargan con `lazy()` en `App.tsx` (añade así las nuevas).
 
 ## Cómo trabajar aquí
 

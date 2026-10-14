@@ -1,10 +1,10 @@
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { motion } from "motion/react";
-import { useState } from "react";
+import { motion, useMotionValue, useReducedMotion, useTransform, type PanInfo } from "motion/react";
+import { useRef, useState } from "react";
 import { cn } from "../../lib/cn";
 import type { Task } from "../../lib/types";
-import { CalendarIcon, CheckIcon, XIcon } from "../icons";
+import { CalendarIcon, CheckIcon, TrashIcon, XIcon } from "../icons";
 import { DateChip } from "./DateChip";
 
 interface Props {
@@ -18,12 +18,29 @@ interface Props {
 }
 
 const COMPLETE_DELAY_MS = 380;
+/** Cuánto hay que deslizar la tarea para que cuente (en píxeles). */
+const SWIPE = 84;
+// Deslizar es cosa de pantallas táctiles; con ratón se arrastra para ordenar.
+const isTouch = () => matchMedia("(pointer: coarse)").matches;
 
 export function TodoItem({ task, onComplete, onRename, onDates, onDelete }: Props) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: task.id });
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(task.title);
   const [checking, setChecking] = useState(false);
+  const [touch] = useState(isTouch);
+  const reduceMotion = useReducedMotion();
+  const rowRef = useRef<HTMLDivElement>(null);
+
+  // Como en Recordatorios: a la derecha, completar (verde); a la izquierda,
+  // borrar (rojo). El color asoma por detrás de la fila según se desliza.
+  const x = useMotionValue(0);
+  const completeOpacity = useTransform(x, [0, SWIPE * 0.5, SWIPE], [0, 0.6, 1]);
+  const deleteOpacity = useTransform(x, [-SWIPE, -SWIPE * 0.5, 0], [1, 0.6, 0]);
+  const onSwipeEnd = (_e: unknown, info: PanInfo) => {
+    if (info.offset.x > SWIPE) check();
+    else if (info.offset.x < -SWIPE && rowRef.current) onDelete(rowRef.current);
+  };
 
   const commitEdit = () => {
     const title = draft.trim();
@@ -63,12 +80,42 @@ export function TodoItem({ task, onComplete, onRename, onDates, onDelete }: Prop
         animate={{ opacity: 1, height: "auto" }}
         exit={{ opacity: 0, height: 0, transition: { duration: 0.22 } }}
         transition={{ duration: 0.18 }}
-        className="overflow-hidden"
+        className="relative overflow-hidden rounded-xl"
       >
-        <div
+        {touch && (
+          <>
+            <motion.div
+              aria-hidden
+              style={{ opacity: completeOpacity }}
+              className="absolute inset-0 flex items-center rounded-xl bg-[#34c759] pl-4 text-white"
+            >
+              <CheckIcon width={20} height={20} strokeWidth={2.5} />
+            </motion.div>
+            <motion.div
+              aria-hidden
+              style={{ opacity: deleteOpacity }}
+              className="absolute inset-0 flex items-center justify-end rounded-xl bg-danger pr-4 text-white"
+            >
+              <TrashIcon width={20} height={20} />
+            </motion.div>
+          </>
+        )}
+        <motion.div
+          ref={rowRef}
           {...attributes}
           {...listeners}
-          className="group flex cursor-grab touch-manipulation items-center gap-3 px-1 py-2.5 active:cursor-grabbing"
+          // Solo en táctil; mantener pulsado (sin deslizar) sigue sirviendo para ordenar.
+          drag={touch && !editing && !isDragging ? "x" : false}
+          dragDirectionLock
+          dragSnapToOrigin
+          dragElastic={0.12}
+          dragConstraints={{ left: -SWIPE * 1.6, right: SWIPE * 1.6 }}
+          dragTransition={
+            reduceMotion ? { bounceStiffness: 2000, bounceDamping: 100 } : { bounceStiffness: 500, bounceDamping: 40 }
+          }
+          onDragEnd={onSwipeEnd}
+          style={{ x }}
+          className="group relative flex cursor-grab touch-manipulation items-center gap-3 bg-surface px-1 py-2.5 [-webkit-touch-callout:none] active:cursor-grabbing"
         >
           <button
             onClick={check}
@@ -126,7 +173,7 @@ export function TodoItem({ task, onComplete, onRename, onDates, onDelete }: Prop
           >
             <XIcon width={16} height={16} />
           </button>
-        </div>
+        </motion.div>
       </motion.div>
     </li>
   );

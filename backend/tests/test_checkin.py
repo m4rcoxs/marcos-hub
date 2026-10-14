@@ -73,3 +73,17 @@ def test_checkin_flags_deliveries(client):
     assert "dormido" in morning and "no se puede posponer más" in morning
     assert "Algún día" not in morning
     assert "terminado" in checkin.fallback_text("evening", facts)
+
+
+def test_evening_checkin_celebrates_what_was_done_today(client):
+    task = client.post("/api/tasks", json={"title": "Hecha hoy"}).json()
+    client.patch(f"/api/tasks/{task['id']}", json={"completed": True})
+
+    with Session(engine) as session:
+        facts = checkin.gather(session, get_calendar_service())
+
+    assert "Hecha hoy" in [t.title for t in facts.completed_today]
+    assert "Hecha hoy" in checkin.facts_text(facts)
+    evening = checkin.fallback_text("evening", facts)
+    assert "Hoy has completado:" in evening and "Hecha hoy" in evening
+    assert "Hoy has completado" not in checkin.fallback_text("morning", facts)

@@ -41,7 +41,13 @@ const json = (body: unknown) => JSON.stringify(body);
 export const api = {
   // ── Tareas ──
   listTasks: (archived = false) => request<Task[]>(`/api/tasks?archived=${archived}`),
-  createTask: (task: { title: string; planned_date?: string | null; due_date?: string | null; color?: TaskColor }) =>
+  createTask: (task: {
+    title: string;
+    notes?: string | null;
+    planned_date?: string | null;
+    due_date?: string | null;
+    color?: TaskColor;
+  }) =>
     request<Task>("/api/tasks", { method: "POST", body: json(task) }),
   // En las fechas, null significa "quitar la fecha".
   updateTask: (

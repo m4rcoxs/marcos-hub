@@ -13,7 +13,7 @@ from sqlmodel import Session
 from app.models import Task
 from app.services import task_service
 from app.services.calendar_service import CalendarService
-from app.timeutil import now_local
+from app.timeutil import now_local, utc_naive_to_local
 
 KINDS = ("morning", "evening")
 
@@ -33,7 +33,8 @@ INSTRUCTION = {
     ),
     "evening": (
         "Es la hora del check-in de la noche. Escribe TÚ el mensaje para Marcos: "
-        "pregúntale qué tal ha ido el día y cuáles de las tareas de hoy ha terminado, y "
+        "pregúntale qué tal ha ido el día; si ha completado tareas hoy, reconóceselo con "
+        "naturalidad (sin exagerar) y nómbralas; pregúntale cuáles de las pendientes ha terminado, y "
         "ofrécete a mover las que no a otro día si su entrega lo permite. Avisa de las "
         "entregas de mañana. No uses herramientas ni inventes nada que no esté en los "
         "datos. Máximo unas 12 líneas.\n\nDatos:\n{facts}"
@@ -50,6 +51,7 @@ class DayFacts:
     due_tomorrow: list[Task] = field(default_factory=list)
     planned: list[Task] = field(default_factory=list)  # planificadas para hoy o arrastradas
     undated: int = 0
+    completed_today: list[Task] = field(default_factory=list)  # ya marcadas como hechas hoy
 
 
 def gather(session: Session, calendar: CalendarService) -> DayFacts:
@@ -68,6 +70,13 @@ def gather(session: Session, calendar: CalendarService) -> DayFacts:
             facts.planned.append(task)
         elif not task.due_date and not task.planned_date:
             facts.undated += 1
+
+    for task in task_service.list_tasks(session, archived=True):
+        if task.completed_at is None:
+            continue
+        if utc_naive_to_local(task.completed_at).date() != today:
+            break  # vienen de la más reciente a la más antigua
+        facts.completed_today.append(task)
 
     start = now.replace(hour=0, minute=0, second=0, microsecond=0)
     try:
@@ -94,6 +103,7 @@ def facts_text(facts: DayFacts) -> str:
         + (_titles(facts.due_tomorrow) or "  (ninguna)"),
         "Otras tareas planificadas para hoy:\n" + (_titles(facts.planned) or "  (ninguna)"),
         f"Tareas sin fecha: {facts.undated}",
+        "Tareas que ya ha completado hoy:\n" + (_titles(facts.completed_today) or "  (ninguna)"),
     ]
     return "\n".join(parts)
 
@@ -106,6 +116,8 @@ def fallback_text(kind: str, facts: DayFacts) -> str:
             lines += ["", "📅 Hoy tienes:"] + [f"  • {e}" for e in facts.events]
     else:
         lines = ["🌙 ¿Qué tal ha ido el día, Marcos?"]
+        if facts.completed_today:
+            lines += ["", "🎉 Hoy has completado:", _titles(facts.completed_today)]
 
     if facts.overdue:
         lines += ["", "🔴 Con la entrega ya pasada:", _titles(facts.overdue)]

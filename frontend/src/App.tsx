@@ -1,6 +1,5 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect } from "react";
-import { ArchiveView } from "./components/Archive/ArchiveView";
+import { lazy, Suspense, useEffect } from "react";
 import { Calendar } from "./components/Calendar/Calendar";
 import { EntregaMenu } from "./components/Calendar/EntregaMenu";
 import { Upcoming } from "./components/Calendar/Upcoming";
@@ -9,16 +8,30 @@ import { ComingSoon } from "./components/ComingSoon";
 import { FolderIcon, RingIcon } from "./components/icons";
 import { Login } from "./components/Login";
 import { MenuButton, Sidebar } from "./components/Menu/Menu";
-import { NewsView } from "./components/News/NewsView";
-import { Subjects } from "./components/School/Subjects";
-import { SubscriptionsView } from "./components/Subscriptions/SubscriptionsView";
-import { SettingsView } from "./components/Settings/SettingsView";
-import { Splash } from "./components/Splash";
+import { SkeletonRows, Splash } from "./components/Splash";
+import { ToastHost } from "./components/Toast";
 import { TodoList } from "./components/TodoList/TodoList";
 import { useServerEvents } from "./hooks/useServerEvents";
 import { api, setUnauthorizedHandler } from "./lib/api";
 import { fmtLongDate } from "./lib/dates";
 import { applyTheme, useUI } from "./stores/uiStore";
+
+// Las secciones se descargan al entrar en ellas: así la app abre antes, con
+// solo lo que hace falta para la pantalla de inicio.
+const named = <K extends string>(load: () => Promise<Record<K, React.ComponentType>>, name: K) =>
+  lazy(() => load().then((module) => ({ default: module[name] })));
+const ArchiveView = named(() => import("./components/Archive/ArchiveView"), "ArchiveView");
+const NewsView = named(() => import("./components/News/NewsView"), "NewsView");
+const Subjects = named(() => import("./components/School/Subjects"), "Subjects");
+const SubscriptionsView = named(() => import("./components/Subscriptions/SubscriptionsView"), "SubscriptionsView");
+const SettingsView = named(() => import("./components/Settings/SettingsView"), "SettingsView");
+
+/** Mientras llega una sección: el mismo esqueleto que usan las listas. */
+const SectionLoading = () => (
+  <div className="card mx-auto max-w-3xl">
+    <SkeletonRows />
+  </div>
+);
 
 const SESSION_FLAG = "hub-had-session";
 const hadSession = () => {
@@ -119,59 +132,64 @@ function Shell() {
         </header>
 
         <main className="mx-auto max-w-6xl px-4 pb-44 sm:px-8">
-          {view === "dashboard" && (
-            <>
-              <p className="text-[13px] font-semibold uppercase tracking-wide text-muted">
-                {fmtLongDate(new Date())}
-              </p>
-              <h1 className="mb-6 text-[34px] font-bold leading-tight tracking-tight text-ink">{greeting()}, Marcos</h1>
-              <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
-                <div className="order-2 lg:order-1">
-                  <Calendar />
+          <Suspense fallback={<SectionLoading />}>
+            {view === "dashboard" && (
+              <>
+                <p className="text-[13px] font-semibold uppercase tracking-wide text-muted">
+                  {fmtLongDate(new Date())}
+                </p>
+                <h1 className="mb-6 text-[34px] font-bold leading-tight tracking-tight text-ink">
+                  {greeting()}, Marcos
+                </h1>
+                <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
+                  <div className="order-2 lg:order-1">
+                    <Calendar />
+                  </div>
+                  <div className="order-1 space-y-5 lg:order-2">
+                    <Upcoming />
+                    <TodoList />
+                  </div>
                 </div>
-                <div className="order-1 space-y-5 lg:order-2">
-                  <Upcoming />
+              </>
+            )}
+            {view === "school" && (
+              <>
+                <h1 className="mb-6 text-[34px] font-bold leading-tight tracking-tight text-ink">Escolar</h1>
+                <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
+                  <Calendar />
                   <TodoList />
                 </div>
+              </>
+            )}
+            {view === "grades" && (
+              <div className="mx-auto max-w-3xl">
+                <p className="text-[13px] font-semibold uppercase tracking-wide text-muted">Escolar</p>
+                <h1 className="mb-6 text-[34px] font-bold leading-tight tracking-tight text-ink">Notas</h1>
+                <Subjects />
               </div>
-            </>
-          )}
-          {view === "school" && (
-            <>
-              <h1 className="mb-6 text-[34px] font-bold leading-tight tracking-tight text-ink">Escolar</h1>
-              <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
-                <Calendar />
-                <TodoList />
-              </div>
-            </>
-          )}
-          {view === "grades" && (
-            <div className="mx-auto max-w-3xl">
-              <p className="text-[13px] font-semibold uppercase tracking-wide text-muted">Escolar</p>
-              <h1 className="mb-6 text-[34px] font-bold leading-tight tracking-tight text-ink">Notas</h1>
-              <Subjects />
-            </div>
-          )}
-          {view === "subscriptions" && <SubscriptionsView />}
-          {view === "news" && <NewsView />}
-          {view === "projects" && (
-            <ComingSoon title="Proyectos" icon={<FolderIcon width={26} height={26} />}>
-              Tus proyectos personales, con sus tareas y su progreso.
-            </ComingSoon>
-          )}
-          {view === "habits" && (
-            <ComingSoon title="Hábitos" icon={<RingIcon width={26} height={26} />}>
-              Seguimiento diario de hábitos y rachas.
-            </ComingSoon>
-          )}
-          {view === "archive" && <ArchiveView />}
-          {view === "settings" && <SettingsView />}
+            )}
+            {view === "subscriptions" && <SubscriptionsView />}
+            {view === "news" && <NewsView />}
+            {view === "projects" && (
+              <ComingSoon title="Proyectos" icon={<FolderIcon width={26} height={26} />}>
+                Tus proyectos personales, con sus tareas y su progreso.
+              </ComingSoon>
+            )}
+            {view === "habits" && (
+              <ComingSoon title="Hábitos" icon={<RingIcon width={26} height={26} />}>
+                Seguimiento diario de hábitos y rachas.
+              </ComingSoon>
+            )}
+            {view === "archive" && <ArchiveView />}
+            {view === "settings" && <SettingsView />}
+          </Suspense>
         </main>
 
         <ChatBar />
       </div>
 
       <EntregaMenu />
+      <ToastHost />
     </div>
   );
 }

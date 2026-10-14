@@ -2,7 +2,8 @@ import {
   closestCenter,
   DndContext,
   KeyboardSensor,
-  PointerSensor,
+  MouseSensor,
+  TouchSensor,
   useSensor,
   useSensors,
   type DragEndEvent,
@@ -31,8 +32,11 @@ export function TodoList() {
   const tasks = useMemo(() => all.filter((t) => !t.due_date), [all]);
 
   const sensors = useSensors(
-    // 5 px de margen: un clic normal no inicia un arrastre.
-    useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
+    // Con ratón, 5 px de margen: un clic normal no inicia un arrastre.
+    useSensor(MouseSensor, { activationConstraint: { distance: 5 } }),
+    // En táctil, mantener pulsado para ordenar (como en iOS): así deslizar a
+    // los lados queda libre para completar o borrar, y el scroll no mueve tareas.
+    useSensor(TouchSensor, { activationConstraint: { delay: 300, tolerance: 8 } }),
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
   );
 
