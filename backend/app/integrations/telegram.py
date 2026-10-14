@@ -39,10 +39,32 @@ CHECKIN_GRACE = timedelta(hours=2)
 
 NO_LLM = "La IA no está configurada todavía: falta LLM_API_KEY en la configuración del servidor."
 HELP = (
-    "Soy el asistente de tu HUB. Escríbeme con normalidad para gestionar tareas y "
-    "calendario.\n\n/hoy – check-in de la mañana ahora\n/resumen – check-in de la noche ahora"
-    "\n/noticias – los titulares de hoy"
+    "Soy el asistente de tu HUB. Escríbeme con normalidad para gestionar tareas, "
+    "suscripciones y notas, o usa los botones de abajo:\n\n"
+    "☀️ Hoy – check-in de la mañana ahora\n🌙 Resumen – check-in de la noche ahora\n"
+    "📰 Noticias – los titulares de hoy"
 )
+
+# Botones fijos bajo el cuadro de escribir: un toque y se ejecuta el comando.
+# Escribir sigue funcionando igual (el teclado se puede plegar).
+BUTTONS = {"☀️ Hoy": "/hoy", "🌙 Resumen": "/resumen", "📰 Noticias": "/noticias"}
+KEYBOARD = {
+    "keyboard": [[{"text": label} for label in BUTTONS]],
+    "resize_keyboard": True,
+    "is_persistent": True,
+    "input_field_placeholder": "Escribe o pulsa un botón",
+}
+
+# El menú "/" de Telegram (botón Menú junto al cuadro de escribir). Sube la
+# versión al cambiar la lista: el cron la vuelve a enviar a Telegram.
+COMMANDS = [
+    {"command": "hoy", "description": "Check-in de la mañana: lo que tienes hoy"},
+    {"command": "resumen", "description": "Check-in de la noche: cómo ha ido el día"},
+    {"command": "noticias", "description": "Los titulares de hoy"},
+    {"command": "ayuda", "description": "Qué puedo hacer"},
+]
+COMMANDS_VERSION = "1"
+COMMANDS_KEY = "telegram.commands_version"
 
 
 class TelegramError(Exception):
@@ -80,11 +102,29 @@ class TelegramBot:
 
     async def send(self, text: str, chat_id: str | None = None) -> None:
         target = chat_id or self.chat_id
-        for start in range(0, len(text), MESSAGE_LIMIT):
-            await self._call("sendMessage", chat_id=target, text=text[start : start + MESSAGE_LIMIT])
+        chunks = [text[start : start + MESSAGE_LIMIT] for start in range(0, len(text), MESSAGE_LIMIT)]
+        for i, chunk in enumerate(chunks):
+            params = {"chat_id": target, "text": chunk}
+            # Los botones van en los mensajes a Marcos (Telegram los recuerda).
+            if target == self.chat_id and i == len(chunks) - 1:
+                params["reply_markup"] = KEYBOARD
+            await self._call("sendMessage", **params)
+
+    async def ensure_commands(self) -> bool:
+        """Registra el menú de comandos en Telegram si aún no está al día.
+        Se llama en cada vuelta del cron; solo habla con Telegram al cambiar."""
+        if await asyncio.to_thread(kv_get, COMMANDS_KEY) == COMMANDS_VERSION:
+            return False
+        await self._call("setMyCommands", commands=COMMANDS)
+        await asyncio.to_thread(kv_set, COMMANDS_KEY, COMMANDS_VERSION)
+        return True
 
     # ── Bucles (solo en local) ─────────────────────────────────────
     async def run(self) -> None:
+        try:
+            await self.ensure_commands()
+        except TelegramError as exc:
+            log.error("Telegram: no se pudo registrar el menú de comandos: %s", exc)
         await asyncio.gather(self._poll_loop(), self._checkin_loop())
 
     async def _poll_loop(self) -> None:
@@ -175,6 +215,7 @@ class TelegramBot:
             log.warning("Telegram: mensaje ignorado de un chat no autorizado (%s)", sender)
             return
 
+        text = BUTTONS.get(text, text)  # un botón equivale a su comando
         command = text.split()[0].split("@")[0].lower()
         if command in ("/start", "/help", "/ayuda"):
             await self.send(HELP)

@@ -7,6 +7,7 @@ import { ChevronRight, PlusIcon, XIcon } from "../icons";
 import { useConfirmDelete } from "../Popover";
 import { SkeletonRows } from "../Splash";
 import { Segmented } from "../Segmented";
+import { SwipeBackdrop, useSwipeActions } from "../Swipe";
 
 const OPEN_KEY = "hub-subjects-open";
 const readOpen = (): number[] => {
@@ -95,7 +96,9 @@ export function Subjects() {
         }}
         className={cn("flex items-center gap-3 px-1 pt-3", subjects.length > 0 && "border-t border-line")}
       >
-        <span className="grid size-[22px] shrink-0 place-items-center text-2xl font-light leading-none text-accent">+</span>
+        <span className="grid size-[22px] shrink-0 place-items-center text-2xl font-light leading-none text-accent">
+          +
+        </span>
         <input
           value={name}
           onChange={(e) => setName(e.target.value)}
@@ -120,8 +123,22 @@ interface BlockProps {
   onToggle: () => void;
 }
 
+/** Lo que pregunta el aviso antes de borrar una asignatura (botón o deslizar). */
+const deleteSubject = (subject: Subject, actions: BlockProps["actions"]) => ({
+  title: `¿Eliminar «${subject.name}»?`,
+  message: "Se borrarán también todas sus notas.",
+  onConfirm: () => actions.removeSubject.mutate(subject.id),
+});
+
 function SubjectBlock({ subject, actions, open, onToggle }: BlockProps) {
   const reduceMotion = useReducedMotion();
+  // Contraída, en el móvil se puede deslizar a la izquierda para borrarla
+  // (desplegada está el botón "Borrar asignatura", que también sirve en el ordenador).
+  const confirmDelete = useConfirmDelete();
+  const swipe = useSwipeActions<HTMLButtonElement>({
+    onLeft: (row) => confirmDelete.ask(row, deleteSubject(subject, actions)),
+    disabled: open,
+  });
   const weighted = subject.mode === "weighted";
   const graded = subject.exams.filter((e) => e.grade !== null).length;
   const partial = graded > 0 && graded < subject.exams.length;
@@ -156,7 +173,12 @@ function SubjectBlock({ subject, actions, open, onToggle }: BlockProps) {
           desplegada, el nombre pasa a ser editable y abre/cierra la flecha. */}
       {open ? (
         <div className="flex items-center gap-2">
-          <button onClick={onToggle} aria-label={`Contraer ${subject.name}`} aria-expanded className="-ml-1 grid size-8 place-items-center rounded-lg active:opacity-60">
+          <button
+            onClick={onToggle}
+            aria-label={`Contraer ${subject.name}`}
+            aria-expanded
+            className="-ml-1 grid size-8 place-items-center rounded-lg active:opacity-60"
+          >
             {chevron}
           </button>
           <TextField
@@ -170,16 +192,23 @@ function SubjectBlock({ subject, actions, open, onToggle }: BlockProps) {
           </button>
         </div>
       ) : (
-        <button
-          onClick={onToggle}
-          aria-expanded={false}
-          className="-mx-2 flex w-[calc(100%+1rem)] items-center gap-2 rounded-xl px-2 py-1 text-left transition-colors active:bg-fill pointer-fine:hover:bg-fill/60"
-        >
-          <span className="-ml-1 grid size-8 place-items-center">{chevron}</span>
-          <span className="min-w-0 flex-1 truncate text-[17px] font-semibold text-ink">{subject.name}</span>
-          {grade}
-        </button>
+        // isolate: sin él, Safari no recorta bien la fila mientras se desliza.
+        <div className="relative isolate -mx-2 overflow-hidden rounded-xl">
+          {swipe.touch && <SwipeBackdrop x={swipe.x} remove />}
+          <motion.button
+            ref={swipe.ref}
+            style={{ x: swipe.x }}
+            onClick={onToggle}
+            aria-expanded={false}
+            className="relative flex w-full items-center gap-2 rounded-xl bg-surface px-2 py-1 text-left transition-colors active:bg-fill pointer-fine:hover:bg-fill/60"
+          >
+            <span className="-ml-1 grid size-8 place-items-center">{chevron}</span>
+            <span className="min-w-0 flex-1 truncate text-[17px] font-semibold text-ink">{subject.name}</span>
+            {grade}
+          </motion.button>
+        </div>
       )}
+      {confirmDelete.dialog}
 
       <AnimatePresence initial={false}>
         {open && (
@@ -219,13 +248,7 @@ function SubjectBody({
               onChange={(mode) => actions.editSubject.mutate({ id: subject.id, mode })}
             />
             <button
-              onClick={(e) =>
-                confirmDelete.ask(e.currentTarget, {
-                  title: `¿Eliminar «${subject.name}»?`,
-                  message: "Se borrarán también todas sus notas.",
-                  onConfirm: () => actions.removeSubject.mutate(subject.id),
-                })
-              }
+              onClick={(e) => confirmDelete.ask(e.currentTarget, deleteSubject(subject, actions))}
               className="text-[13px] text-muted transition hover:text-danger active:opacity-60"
             >
               Borrar asignatura
@@ -295,9 +318,7 @@ function SubjectBody({
           <PlusIcon width={16} height={16} /> Añadir examen
         </button>
         {weightsOff && (
-          <span className="text-[13px] text-danger">
-            Los pesos suman {fmt(subject.weight_total)} %, no 100 %
-          </span>
+          <span className="text-[13px] text-danger">Los pesos suman {fmt(subject.weight_total)} %, no 100 %</span>
         )}
       </div>
 

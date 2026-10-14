@@ -90,7 +90,10 @@ falso) sí hay bucles: polling de Telegram, sync de iCloud y SSE en vivo.
   `runner.py` limpia negritas y fechas ISO por si el modelo se las salta.
 - **Telegram**: `/hoy` (check-in de mañana), `/resumen` (de noche) y
   `/noticias`. El de la mañana termina con los titulares; el de la noche
-  reconoce lo completado ese día.
+  reconoce lo completado ese día. Hay botones fijos bajo el cuadro de escribir
+  (`KEYBOARD`/`BUTTONS` en `telegram.py`, van en cada mensaje a Marcos) y el
+  menú "/" de Telegram (`COMMANDS`; el cron lo registra con `setMyCommands`
+  cuando cambia `COMMANDS_VERSION`).
 - Menú lateral: áreas con apartados (`SECTIONS` en `components/Menu/Menu.tsx`).
   Proyectos y Hábitos están aún como "Próximamente".
 
@@ -111,9 +114,15 @@ Además, completar y borrar se pueden **deshacer** unos segundos con
 `showToast(mensaje, deshacer)` (`stores/toastStore.ts`): borrar es definitivo
 en el servidor, así que deshacer vuelve a crear lo borrado. Hazlo igual en lo nuevo.
 
+**Deslizar en el móvil** con `useSwipeActions` + `<SwipeBackdrop>` de
+`components/Swipe.tsx` (izquierda = pedir borrar con el mismo aviso; derecha
+= completar, solo en tareas). Lo usan tareas, suscripciones y asignaturas
+contraídas; los botones de borrar se mantienen siempre para el ordenador.
+Pídelo igual en las listas nuevas.
+
 Otros patrones de la interfaz: selectores con `components/Segmented.tsx`
-(pastilla deslizante); en táctil, las tareas se deslizan (derecha completa,
-izquierda pide borrar) y se ordenan manteniendo pulsado; las secciones se
+(pastilla deslizante); las tareas se ordenan manteniendo pulsado; tocar una
+entrega (calendario o "Próximos") abre su menú `EntregaMenu`; las secciones se
 cargan con `lazy()` en `App.tsx` (añade así las nuevas) y las librerías van
 en archivos aparte (`manualChunks` en `vite.config.ts`) para que tras cada
 despliegue el móvil solo descargue el código del HUB. La cabecera del
@@ -123,7 +132,7 @@ Trampas ya vividas:
 - **No uses el `drag` de Motion en filas que también ordena dnd-kit**: se
   quedaba con el gesto vertical, la fila se movía dos veces y quedaba
   descolocada (en el iPhone, asomando bajo el asistente). El deslizamiento
-  de `TodoItem.tsx` va a mano con eventos de toque y solo si empieza en
+  (`Swipe.tsx`) va a mano con eventos de toque y solo si empieza en
   horizontal; ordenar usa `TouchSensor` con retardo (mantener pulsado).
 - Safari no recorta lo que se desplaza dentro de `overflow-hidden` +
   `rounded-*` si el contenedor no crea su propio contexto: añade `isolate`.

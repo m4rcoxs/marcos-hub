@@ -67,5 +67,10 @@ async def cron_tick(request: Request):
         log.exception("Noticias: error preparando el resumen del día")
         news = False
     bot = get_telegram()
+    if bot:
+        try:
+            await bot.ensure_commands()  # menú "/" de Telegram, solo si ha cambiado
+        except Exception:  # noqa: BLE001  (no debe frenar los check-ins)
+            log.exception("Telegram: no se pudo registrar el menú de comandos")
     sent = await bot.run_due_checkins() if bot else []
     return {"ok": True, "sent": sent, "news": news}

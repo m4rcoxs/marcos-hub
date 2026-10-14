@@ -116,3 +116,46 @@ def test_conversation_runs_tools_and_remembers(client):
     assert "Telegram" in first[0]["content"]
     # (los tests comparten BD: puede venir fundido con mensajes previos sin respuesta)
     assert first[-1]["role"] == "user" and first[-1]["content"].endswith("ya he estudiado física")
+
+
+def test_buttons_run_commands_and_keyboard_is_sent(client):
+    from app.integrations.telegram import KEYBOARD, TelegramBot
+
+    settings = Settings(telegram_bot_token="test-token", telegram_chat_id="42")
+    bot = TelegramBot(settings, None, get_calendar_service())
+    calls: list[tuple[str, dict]] = []
+
+    async def fake_call(method, **params):
+        calls.append((method, params))
+        return {}
+
+    bot._call = fake_call
+    # Pulsar el botón "📰 Noticias" es lo mismo que escribir /noticias.
+    asyncio.run(bot.handle_update(update("📰 Noticias")))
+    method, params = calls[-1]
+    assert method == "sendMessage" and ("Titulares" in params["text"] or "Aún no hay noticias" in params["text"])
+    # Los mensajes a Marcos llevan los botones fijos.
+    assert params["reply_markup"] == KEYBOARD
+    assert [b["text"] for b in KEYBOARD["keyboard"][0]] == ["☀️ Hoy", "🌙 Resumen", "📰 Noticias"]
+
+    asyncio.run(bot.handle_update(update("🌙 Resumen")))
+    assert "¿Qué tal ha ido el día" in calls[-1][1]["text"]
+
+
+def test_command_menu_is_registered_once(client):
+    from app.integrations.telegram import COMMANDS_KEY, TelegramBot
+    from app.kv import kv_set
+
+    kv_set(COMMANDS_KEY, "")
+    bot = TelegramBot(Settings(telegram_bot_token="t", telegram_chat_id="42"), None, get_calendar_service())
+    calls: list[str] = []
+
+    async def fake_call(method, **params):
+        calls.append(method)
+        assert method != "setMyCommands" or {c["command"] for c in params["commands"]} >= {"hoy", "resumen", "noticias"}
+        return {}
+
+    bot._call = fake_call
+    assert asyncio.run(bot.ensure_commands()) is True
+    assert asyncio.run(bot.ensure_commands()) is False  # ya registrado: no se repite
+    assert calls == ["setMyCommands"]

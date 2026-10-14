@@ -1,3 +1,4 @@
+import { motion } from "motion/react";
 import { useEffect, useRef, useState } from "react";
 import { useSubscriptionActions, useSubscriptions } from "../../hooks/useSubscriptions";
 import { cn } from "../../lib/cn";
@@ -7,6 +8,7 @@ import { useConfirmDelete } from "../Popover";
 import { TextField } from "../School/Subjects";
 import { SkeletonRows } from "../Splash";
 import { Segmented } from "../Segmented";
+import { SwipeBackdrop, useSwipeActions } from "../Swipe";
 
 const PERIODS: { value: BillingPeriod; label: string }[] = [
   { value: "month", label: "Mes" },
@@ -130,46 +132,56 @@ function SubscriptionRow({
 }) {
   // Lo mismo en la otra unidad, para comparar de un vistazo.
   const other = sub.period === "month" ? `${euros(sub.amount * 12)} al año` : `${euros(sub.amount / 12)} al mes`;
+  // En el móvil, deslizar a la izquierda pide borrarla (la ✕ sigue para el ordenador).
+  const swipe = useSwipeActions<HTMLDivElement>({ onLeft: onDelete });
 
   return (
-    // En el móvil el nombre ocupa su línea y el precio va debajo, para que no se corte.
-    <li className="group flex flex-wrap items-center gap-x-2 gap-y-1.5 py-2.5">
-      <div className="min-w-0 basis-full sm:basis-0 sm:flex-1">
-        <TextField
-          value={sub.name}
-          label="Nombre de la suscripción"
-          onCommit={(name) => name && actions.edit.mutate({ id: sub.id, name })}
-          className="w-full py-0.5 text-[15px] font-medium text-ink"
-        />
-        <div className="truncate text-[13px] tabular-nums text-muted">{other}</div>
-      </div>
+    // isolate: sin él, Safari no recorta bien la fila mientras se desliza.
+    <li className="relative isolate overflow-hidden">
+      {swipe.touch && <SwipeBackdrop x={swipe.x} remove className="" />}
+      {/* En el móvil el nombre ocupa su línea y el precio va debajo, para que no se corte. */}
+      <motion.div
+        ref={swipe.ref}
+        style={{ x: swipe.x }}
+        className="group relative flex flex-wrap items-center gap-x-2 gap-y-1.5 bg-surface py-2.5"
+      >
+        <div className="min-w-0 basis-full sm:basis-0 sm:flex-1">
+          <TextField
+            value={sub.name}
+            label="Nombre de la suscripción"
+            onCommit={(name) => name && actions.edit.mutate({ id: sub.id, name })}
+            className="w-full py-0.5 text-[15px] font-medium text-ink"
+          />
+          <div className="truncate text-[13px] tabular-nums text-muted">{other}</div>
+        </div>
 
-      <div className="flex items-center gap-2 max-sm:w-full max-sm:justify-end">
-        <AmountField
-          value={sub.amount}
-          label={`Precio de ${sub.name}`}
-          autoFocus={autoFocus}
-          onCommit={(amount) => actions.edit.mutate({ id: sub.id, amount })}
-        />
+        <div className="flex items-center gap-2 max-sm:w-full max-sm:justify-end">
+          <AmountField
+            value={sub.amount}
+            label={`Precio de ${sub.name}`}
+            autoFocus={autoFocus}
+            onCommit={(amount) => actions.edit.mutate({ id: sub.id, amount })}
+          />
 
-        {/* Cada cuánto se paga ese precio */}
-        <Segmented
-          compact
-          label={`Periodo de ${sub.name}`}
-          options={PERIODS}
-          value={sub.period}
-          onChange={(period) => actions.edit.mutate({ id: sub.id, period })}
-          className="shrink-0"
-        />
+          {/* Cada cuánto se paga ese precio */}
+          <Segmented
+            compact
+            label={`Periodo de ${sub.name}`}
+            options={PERIODS}
+            value={sub.period}
+            onChange={(period) => actions.edit.mutate({ id: sub.id, period })}
+            className="shrink-0"
+          />
 
-        <button
-          onClick={(e) => onDelete(e.currentTarget)}
-          aria-label={`Borrar ${sub.name}`}
-          className="grid w-6 shrink-0 place-items-center text-faint transition hover:text-danger pointer-fine:opacity-0 pointer-fine:group-hover:opacity-100 pointer-fine:focus:opacity-100"
-        >
-          <XIcon width={16} height={16} />
-        </button>
-      </div>
+          <button
+            onClick={(e) => onDelete(e.currentTarget)}
+            aria-label={`Borrar ${sub.name}`}
+            className="grid w-6 shrink-0 place-items-center text-faint transition hover:text-danger pointer-fine:opacity-0 pointer-fine:group-hover:opacity-100 pointer-fine:focus:opacity-100"
+          >
+            <XIcon width={16} height={16} />
+          </button>
+        </div>
+      </motion.div>
     </li>
   );
 }

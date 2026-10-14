@@ -4,6 +4,7 @@ import { useTaskActions, useTasks } from "../../hooks/useTasks";
 import { cn } from "../../lib/cn";
 import { addDays, fmtShortDate, fmtTime, fmtWeekday, isoDate, sameDay, startOfDay } from "../../lib/dates";
 import type { TaskColor } from "../../lib/types";
+import { anchorOf, useUI } from "../../stores/uiStore";
 import { CheckIcon } from "../icons";
 import { SkeletonRows } from "../Splash";
 
@@ -34,10 +35,11 @@ interface Item {
 /** Lo que viene en las próximas dos semanas, de un vistazo: los eventos del
  *  calendario de Apple y las entregas. Las entregas vencidas se quedan
  *  arriba, en rojo, hasta que se marcan como hechas: son las que no hay que
- *  perder de vista. Una entrega se completa aquí con su círculo; lo demás
- *  (fecha, color, borrar) se hace tocándola en el calendario. */
+ *  perder de vista. Una entrega se completa aquí con su círculo, y al
+ *  tocarla se abre el mismo menú que en el calendario (fecha, color, borrar). */
 export function Upcoming() {
   const { complete } = useTaskActions();
+  const openEntrega = useUI((s) => s.openEntrega);
   // Como en la lista de tareas: primero se marca y se tacha, luego desaparece.
   const [checking, setChecking] = useState<number[]>([]);
   const check = (id: number) => {
@@ -108,6 +110,39 @@ export function Upcoming() {
       <ul className="divide-y divide-line">
         {items.map((item) => {
           const checked = item.taskId !== undefined && checking.includes(item.taskId);
+          // Título y fecha: en las entregas, todo ello abre su menú.
+          const content = (
+            <>
+              <div className="min-w-0 flex-1">
+                <div
+                  className={cn(
+                    "truncate text-[15px] font-medium transition-colors",
+                    checked ? "text-muted line-through" : "text-ink",
+                  )}
+                >
+                  {item.title}
+                </div>
+                {item.subtitle && <div className="truncate text-[13px] text-muted">{item.subtitle}</div>}
+              </div>
+              <div className="shrink-0 text-right">
+                <div className={cn("text-[13px] font-medium", item.overdue ? "text-danger" : "text-ink")}>
+                  {item.overdue ? fmtShortDate(item.day) : dayLabel(item.day, now)}
+                </div>
+                <div
+                  className={cn(
+                    "text-[13px] tabular-nums",
+                    item.overdue
+                      ? "font-medium text-danger"
+                      : item.color
+                        ? "font-medium text-[var(--tc)]"
+                        : "text-muted",
+                  )}
+                >
+                  {item.when}
+                </div>
+              </div>
+            </>
+          );
           return (
             <li key={item.key} data-task-color={item.color} className="flex items-center gap-3 py-2.5">
               {/* Todas las filas llevan la barra de su color (azul los eventos);
@@ -127,30 +162,17 @@ export function Upcoming() {
                   {checked && <CheckIcon width={13} height={13} strokeWidth={3} />}
                 </button>
               )}
-              <div className="min-w-0 flex-1">
-                <div
-                  className={cn(
-                    "truncate text-[15px] font-medium transition-colors",
-                    checked ? "text-muted line-through" : "text-ink",
-                  )}
+              {item.taskId !== undefined ? (
+                <button
+                  onClick={(e) => openEntrega({ id: item.taskId!, anchor: anchorOf(e.currentTarget) })}
+                  aria-label={`Abrir "${item.title}"`}
+                  className="-my-1 flex min-w-0 flex-1 items-center gap-3 rounded-lg py-1 text-left transition-opacity active:opacity-60"
                 >
-                  {item.title}
-                </div>
-                {item.subtitle && <div className="truncate text-[13px] text-muted">{item.subtitle}</div>}
-              </div>
-              <div className="shrink-0 text-right">
-                <div className={cn("text-[13px] font-medium", item.overdue ? "text-danger" : "text-ink")}>
-                  {item.overdue ? fmtShortDate(item.day) : dayLabel(item.day, now)}
-                </div>
-                <div
-                  className={cn(
-                    "text-[13px] tabular-nums",
-                    item.overdue ? "font-medium text-danger" : item.color ? "font-medium text-[var(--tc)]" : "text-muted",
-                  )}
-                >
-                  {item.when}
-                </div>
-              </div>
+                  {content}
+                </button>
+              ) : (
+                content
+              )}
             </li>
           );
         })}
