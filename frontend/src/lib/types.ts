@@ -92,3 +92,22 @@ export interface SubscriptionSummary {
   monthly_total: number;
   yearly_total: number;
 }
+
+export type NewsCategory = "España" | "Economía" | "Tecnología" | "Deportes";
+
+export interface NewsItem {
+  /** Titular, enlace y medio son los del periódico; el resumen lo escribe la IA. */
+  title: string;
+  link: string;
+  source: string;
+  category: NewsCategory;
+  summary: string;
+  published: string;
+}
+
+/** El resumen del día: se prepara cada mañana a la hora del check-in. */
+export interface NewsDigest {
+  date: string | null;
+  generated_at: string | null;
+  items: NewsItem[];
+}

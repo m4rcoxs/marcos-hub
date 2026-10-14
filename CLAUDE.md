@@ -66,6 +66,13 @@ falso) sí hay bucles: polling de Telegram, sync de iCloud y SSE en vivo.
 - **Suscripciones** (`subscription`): una sola lista siempre abierta; cada una
   con precio en euros por mes o por año. Arriba, el gasto total al mes y al año
   (lo calcula el servidor; cada ruta devuelve la lista entera con los totales).
+- **Noticias** (`app/services/news_service.py`): a la hora del check-in de la
+  mañana, el cron lee los RSS de `FEEDS` (España, Economía, Tecnología,
+  Deportes; últimas 24 h), Gemini elige 6 y escribe el resumen (una sola
+  llamada al día) y se guarda en `kv` (`news.digest`). Titular, enlace y medio
+  salen siempre del periódico, nunca de la IA; sin IA se eligen las más
+  recientes de cada tema. El check-in de la mañana termina con **solo los
+  titulares**. Si el cron falla, `GET /api/news` lo prepara al abrir la sección.
 - Menú lateral: áreas con apartados (`SECTIONS` en `components/Menu/Menu.tsx`).
   Proyectos y Hábitos están aún como "Próximamente".
 

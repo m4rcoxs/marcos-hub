@@ -25,6 +25,7 @@ from app.config import Settings
 from app.db import engine
 from app.kv import kv_get, kv_set
 from app.models import ChatLog
+from app.services import news_service
 from app.services.calendar_service import CalendarService
 from app.timeutil import now_local
 
@@ -191,6 +192,8 @@ class TelegramBot:
             instruction = checkin.INSTRUCTION[kind].format(facts=checkin.facts_text(facts))
             text = await self._ask([{"role": "user", "content": instruction}])
         text = text or checkin.fallback_text(kind, facts)
+        if kind == "morning":
+            text += await asyncio.to_thread(_headlines)
         await self.send(text)
         await asyncio.to_thread(_log_add, "user", checkin.TRIGGER[kind])
         await asyncio.to_thread(_log_add, "assistant", text)
@@ -231,6 +234,15 @@ class TelegramBot:
     def _gather(self) -> checkin.DayFacts:
         with Session(engine) as session:
             return checkin.gather(session, self._calendar)
+
+
+def _headlines() -> str:
+    """Los titulares de hoy, para el final del check-in de la mañana (solo
+    los titulares: el resumen y el enlace están en la web)."""
+    items = news_service.todays_headlines()
+    if not items:
+        return ""
+    return "\n\n📰 Titulares de hoy:\n" + "\n".join(f"• {item['title']}" for item in items)
 
 
 # ── Persistencia ───────────────────────────────────────────────────

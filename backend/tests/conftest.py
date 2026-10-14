@@ -23,3 +23,14 @@ from app.main import app  # noqa: E402
 def client():
     with TestClient(app) as c:
         yield c
+
+
+@pytest.fixture(autouse=True)
+def no_real_news(monkeypatch):
+    """Ningún test lee los periódicos de verdad: sin internet no hay noticias."""
+    from app.services import news_service
+
+    async def nothing():
+        return []
+
+    monkeypatch.setattr(news_service, "fetch_articles", nothing)

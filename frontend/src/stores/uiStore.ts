@@ -3,7 +3,7 @@ import { create } from "zustand";
 /** Estado puro de interfaz. Los DATOS (tareas, eventos) viven en TanStack
  *  Query, que es quien sabe cuándo están desactualizados. */
 
-export type View = "dashboard" | "school" | "grades" | "subscriptions" | "projects" | "habits" | "archive" | "settings";
+export type View = "dashboard" | "school" | "grades" | "subscriptions" | "news" | "projects" | "habits" | "archive" | "settings";
 export type Theme = "system" | "light" | "dark";
 /** Dónde está en pantalla lo que se ha pulsado: el menú sale de ahí. */
 export interface Anchor {

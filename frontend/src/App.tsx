@@ -9,6 +9,7 @@ import { ComingSoon } from "./components/ComingSoon";
 import { FolderIcon, RingIcon } from "./components/icons";
 import { Login } from "./components/Login";
 import { MenuButton, Sidebar } from "./components/Menu/Menu";
+import { NewsView } from "./components/News/NewsView";
 import { Subjects } from "./components/School/Subjects";
 import { SubscriptionsView } from "./components/Subscriptions/SubscriptionsView";
 import { SettingsView } from "./components/Settings/SettingsView";
@@ -152,6 +153,7 @@ function Shell() {
             </div>
           )}
           {view === "subscriptions" && <SubscriptionsView />}
+          {view === "news" && <NewsView />}
           {view === "projects" && (
             <ComingSoon title="Proyectos" icon={<FolderIcon width={26} height={26} />}>
               Tus proyectos personales, con sus tareas y su progreso.

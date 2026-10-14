@@ -10,6 +10,7 @@ import {
   GearIcon,
   GradeIcon,
   HomeIcon,
+  NewsIcon,
   RingIcon,
   SidebarIcon,
 } from "../icons";
@@ -47,6 +48,7 @@ export const SECTIONS: { title?: string; items: Item[] }[] = [
         children: [{ view: "grades", label: "Notas", icon: <GradeIcon width={17} height={17} /> }],
       },
       { view: "subscriptions", label: "Suscripciones", icon: <CardIcon /> },
+      { view: "news", label: "Noticias", icon: <NewsIcon /> },
       { view: "projects", label: "Proyectos", icon: <FolderIcon /> },
       { view: "habits", label: "Hábitos", icon: <RingIcon /> },
     ],

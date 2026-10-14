@@ -5,6 +5,7 @@ import type {
   CalEvent,
   ChatStreamEvent,
   GradeMode,
+  NewsDigest,
   Subject,
   SubscriptionSummary,
   Task,
@@ -91,6 +92,9 @@ export const api = {
     request<SubscriptionSummary>(`/api/subscriptions/${id}`, { method: "PATCH", body: json(changes) }),
   deleteSubscription: (id: number) =>
     request<SubscriptionSummary>(`/api/subscriptions/${id}`, { method: "DELETE" }),
+
+  // ── Noticias ── (si a su hora aún no está hecho, el servidor lo prepara al pedirlo)
+  news: () => request<NewsDigest>("/api/news"),
 
   // ── Sesión ──
   me: () => request<AuthState>("/api/auth/me"),

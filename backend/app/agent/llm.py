@@ -50,13 +50,9 @@ class OpenAICompatibleLLM:
         )
 
     async def complete(self, messages: list[dict], tools: list[dict]) -> dict[str, Any]:
-        payload = {
-            "model": self._model,
-            "messages": messages,
-            "tools": tools,
-            "tool_choice": "auto",
-            "temperature": 0.2,
-        }
+        payload = {"model": self._model, "messages": messages, "temperature": 0.2}
+        if tools:  # sin herramientas (p. ej. elegir noticias) no se manda la lista vacía
+            payload |= {"tools": tools, "tool_choice": "auto"}
         try:
             async with self._client() as client:
                 response = await client.post("/chat/completions", json=payload)

@@ -82,3 +82,9 @@ export const RepeatIcon = (p: SVGProps<SVGSVGElement>) => (
 export const CardIcon = (p: SVGProps<SVGSVGElement>) => (
   <svg {...base(p)}><rect x="3" y="5.5" width="18" height="13" rx="2.5" /><path d="M3 10h18M7 15h3" /></svg>
 );
+export const NewsIcon = (p: SVGProps<SVGSVGElement>) => (
+  <svg {...base(p)}><path d="M5 4.5h11a1 1 0 0 1 1 1V18a2 2 0 0 0 2 2H6a2 2 0 0 1-2-2V5.500a1 1 0 0 1 1-1Z" /><path d="M17 9h2a1 1 0 0 1 1 1v8a2 2 0 0 1-2 2M7.500 8.500h6M7.500 12h6M7.500 15.500h4" /></svg>
+);
+export const ArrowUpRight = (p: SVGProps<SVGSVGElement>) => (
+  <svg {...base(p)}><path d="M7 17 17 7M8 7h9v9" /></svg>
+);

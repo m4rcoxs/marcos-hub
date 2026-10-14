@@ -10,7 +10,8 @@ from fastapi import APIRouter, HTTPException, Request
 from app.auth import bearer_ok
 from app.config import get_settings
 from app.kv import kv_get, kv_set
-from app.runtime import get_telegram
+from app.runtime import get_llm, get_telegram
+from app.services import news_service
 from app.services.calendar_service import get_calendar_service
 
 log = logging.getLogger(__name__)
@@ -59,6 +60,12 @@ async def cron_tick(request: Request):
     # De paso se refresca el calendario: así los check-ins y el asistente
     # trabajan con datos recientes aunque nadie haya abierto la web.
     await asyncio.to_thread(get_calendar_service().refresh)
+    # Las noticias, antes que el check-in de la mañana: así lleva los titulares.
+    try:
+        news = await news_service.refresh_if_due(get_llm())
+    except Exception:  # noqa: BLE001  (el check-in sale aunque fallen las noticias)
+        log.exception("Noticias: error preparando el resumen del día")
+        news = False
     bot = get_telegram()
     sent = await bot.run_due_checkins() if bot else []
-    return {"ok": True, "sent": sent}
+    return {"ok": True, "sent": sent, "news": news}
