@@ -49,7 +49,8 @@ falso) sí hay bucles: polling de Telegram, sync de iCloud y SSE en vivo.
   en cada arranque en frío y se salta todo si `SCHEMA_VERSION` coincide con la
   guardada. **Si añades una tabla o columna, sube `SCHEMA_VERSION`** y, para
   columnas en tablas existentes, añádelas en `_add_missing_columns`.
-- `app/services/` — lógica de tareas, calendario y escolar (la usan la API y la IA).
+- `app/services/` — lógica de tareas, calendario, escolar, suscripciones y
+  noticias (la usan la API y la IA).
 - `app/agent/` — LLM, herramientas, prompts (por canal web/telegram) y check-ins.
 - `app/integrations/telegram.py` — bot (webhook en producción, polling en local).
 - `app/api/hooks.py` — webhook de Telegram y cron, cada uno con su secreto.
@@ -63,8 +64,8 @@ falso) sí hay bucles: polling de Telegram, sync de iCloud y SSE en vivo.
   salen en el calendario y en "Próximos eventos y entregas".
 - La tarjeta "Tareas" muestra solo tareas **sin** entrega. Las entregas se
   crean con el "+" del calendario y se gestionan con un menú emergente al
-  pulsarlas en el calendario; en "Próximos" se completan con un tick y las
-  vencidas quedan arriba en rojo.
+  pulsarlas en el calendario; en "Próximos" llevan su barra de color y un
+  círculo para completarlas, y las vencidas quedan arriba en rojo.
 - **Escolar → Notas** (`subject`, `exam`): asignaturas plegables con exámenes;
   nota final por media o ponderada (pesos en %), calculada en el servidor con
   lo ya calificado ("Hasta ahora").
@@ -78,6 +79,18 @@ falso) sí hay bucles: polling de Telegram, sync de iCloud y SSE en vivo.
   salen siempre del periódico, nunca de la IA; sin IA se eligen las más
   recientes de cada tema. El check-in de la mañana termina con **solo los
   titulares**. Si el cron falla, `GET /api/news` lo prepara al abrir la sección.
+- **Asistente** (web y Telegram, mismas herramientas en `app/agent/tools.py`):
+  tareas y entregas, consultar el calendario, suscripciones (añadir, cambiar,
+  borrar), apuntar notas de exámenes (`add_grade` busca la asignatura sin
+  tildes y la crea si no existe) y titulares del día (`news_headlines`: solo
+  titulares). Tono pedido por Marcos: amigo cercano que personaliza (días que
+  faltan, propone cuándo hacer las cosas), 2-4 frases, **texto plano** (la web
+  y Telegram no pintan markdown) y fechas como una persona ("el sábado 18").
+  El contexto lleva fechas legibles (`human_day` en `prompts.py`) y `tidy()` en
+  `runner.py` limpia negritas y fechas ISO por si el modelo se las salta.
+- **Telegram**: `/hoy` (check-in de mañana), `/resumen` (de noche) y
+  `/noticias`. El de la mañana termina con los titulares; el de la noche
+  reconoce lo completado ese día.
 - Menú lateral: áreas con apartados (`SECTIONS` en `components/Menu/Menu.tsx`).
   Proyectos y Hábitos están aún como "Próximamente".
 
@@ -101,7 +114,21 @@ en el servidor, así que deshacer vuelve a crear lo borrado. Hazlo igual en lo n
 Otros patrones de la interfaz: selectores con `components/Segmented.tsx`
 (pastilla deslizante); en táctil, las tareas se deslizan (derecha completa,
 izquierda pide borrar) y se ordenan manteniendo pulsado; las secciones se
-cargan con `lazy()` en `App.tsx` (añade así las nuevas).
+cargan con `lazy()` en `App.tsx` (añade así las nuevas) y las librerías van
+en archivos aparte (`manualChunks` en `vite.config.ts`) para que tras cada
+despliegue el móvil solo descargue el código del HUB. La cabecera del
+calendario tiene dos filas fijas para que nada cambie de sitio entre vistas.
+
+Trampas ya vividas:
+- **No uses el `drag` de Motion en filas que también ordena dnd-kit**: se
+  quedaba con el gesto vertical, la fila se movía dos veces y quedaba
+  descolocada (en el iPhone, asomando bajo el asistente). El deslizamiento
+  de `TodoItem.tsx` va a mano con eventos de toque y solo si empieza en
+  horizontal; ordenar usa `TouchSensor` con retardo (mantener pulsado).
+- Safari no recorta lo que se desplaza dentro de `overflow-hidden` +
+  `rounded-*` si el contenedor no crea su propio contexto: añade `isolate`.
+- La barra del asistente es fija con un fondo opaco hasta su borde superior;
+  si algo asoma por debajo, busca primero elementos desplazados o con `z-index`.
 
 ## Cómo trabajar aquí
 
@@ -111,6 +138,14 @@ cargan con `lazy()` en `App.tsx` (añade así las nuevas).
   El `backend/.env` local tiene `APP_PASSWORD`, así que la API local pide login:
   para probar la interfaz arranca un backend aparte con una BD temporal y las
   variables secretas vacías, y ciérralo al acabar.
+- Para ver la interfaz de verdad: Edge en modo headless controlado por
+  CDP (`--remote-debugging-port`) con un script de Python en el scratchpad
+  (capturas, clics y `Input.dispatchTouchEvent` para gestos táctiles a
+  390 px). Ojo: es el motor de Chrome, no el de Safari; lo del iPhone hay que
+  confirmarlo con Marcos.
+- Al editar código con barras invertidas (`\n`, expresiones regulares), usa
+  la herramienta Edit: los heredocs de la terminal de este equipo convierten
+  `\\` en `\` y rompen las cadenas.
 - Vite a veces se queda con una versión vieja de un archivo tras varias
   ediciones seguidas: si el navegador muestra un error que no cuadra con el
   código, toca el archivo (`LastWriteTime`) y recarga.
