@@ -8,6 +8,7 @@ import { ComingSoon } from "./components/ComingSoon";
 import { FolderIcon, RingIcon } from "./components/icons";
 import { Login } from "./components/Login";
 import { MenuButton, Sidebar } from "./components/Menu/Menu";
+import { HeadlinesWidget } from "./components/News/HeadlinesWidget";
 import { SkeletonRows, Splash } from "./components/Splash";
 import { ToastHost } from "./components/Toast";
 import { TodoList } from "./components/TodoList/TodoList";
@@ -148,6 +149,7 @@ function Shell() {
                   <div className="order-1 space-y-5 lg:order-2">
                     <Upcoming />
                     <TodoList />
+                    <HeadlinesWidget />
                   </div>
                 </div>
               </>

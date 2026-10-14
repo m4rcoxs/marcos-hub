@@ -79,6 +79,9 @@ falso) sí hay bucles: polling de Telegram, sync de iCloud y SSE en vivo.
   salen siempre del periódico, nunca de la IA; sin IA se eligen las más
   recientes de cada tema. El check-in de la mañana termina con **solo los
   titulares**. Si el cron falla, `GET /api/news` lo prepara al abrir la sección.
+  En Inicio, el widget "Titulares de hoy" (`News/HeadlinesWidget.tsx`) enseña 3
+  titulares de temas distintos, sin resumen, y "Ver todas" lleva a Noticias.
+  Marcos decidió no "reestructurar" más: Noticias sigue como sección propia.
 - **Asistente** (web y Telegram, mismas herramientas en `app/agent/tools.py`):
   tareas y entregas, consultar el calendario, suscripciones (añadir, cambiar,
   borrar), apuntar notas de exámenes (`add_grade` busca la asignatura sin
