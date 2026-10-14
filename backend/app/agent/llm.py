@@ -1,12 +1,14 @@
 """Cliente LLM agnóstico del proveedor.
 
 Gemini, Groq y OpenAI exponen la misma API "chat/completions" con
-function calling, así que un único cliente sirve para los tres: cambiar de
-proveedor es cambiar LLM_PROVIDER y LLM_MODEL en .env.
+function calling, así que un único cliente sirve para los tres. Con claves
+de varios proveedores se encadenan: si uno falla (cuota agotada, saturado)
+se pasa al siguiente. El chat empieza por Groq y las noticias por Gemini.
 """
 
 import asyncio
-from typing import Any, Protocol
+import logging
+from typing import Any, Literal, Protocol
 
 import httpx
 
@@ -18,6 +20,13 @@ BASE_URLS = {
     "openai": "https://api.openai.com/v1",
 }
 
+
+log = logging.getLogger(__name__)
+
+NAMES = {"gemini": "Gemini", "groq": "Groq", "openai": "OpenAI"}
+DEFAULT_MODELS = {"gemini": "gemini-2.5-flash", "groq": "openai/gpt-oss-120b", "openai": "gpt-4o-mini"}
+# Orden en que se prueban los proveedores según para qué sea.
+ORDER = {"chat": ("groq", "gemini", "openai"), "news": ("gemini", "groq", "openai")}
 
 RETRY_STATUS = {500, 502, 503, 504}
 RETRY_DELAYS = (1.5, 4.0)  # segundos antes del 2.º y 3.er intento
@@ -34,10 +43,15 @@ class LLMClient(Protocol):
 
 
 class OpenAICompatibleLLM:
-    def __init__(self, base_url: str, api_key: str, model: str) -> None:
+    def __init__(self, base_url: str, api_key: str, model: str, provider: str = "") -> None:
+        self.provider = provider
+        self.model = model
         self._model = model
         self._base_url = base_url
         self._headers = {"Authorization": f"Bearer {api_key}"}
+        # Los gpt-oss de Groq "piensan" antes de responder y eso también gasta
+        # tokens por minuto: para órdenes cortas basta con pensar poco.
+        self._extra = {"reasoning_effort": "low"} if model.startswith("openai/gpt-oss") else {}
 
     def _client(self) -> httpx.AsyncClient:
         # Un cliente por llamada: en serverless cada petición puede llegar en
@@ -53,6 +67,7 @@ class OpenAICompatibleLLM:
         payload = {"model": self._model, "messages": messages, "temperature": 0.2}
         if tools:  # sin herramientas (p. ej. elegir noticias) no se manda la lista vacía
             payload |= {"tools": tools, "tool_choice": "auto"}
+        payload |= self._extra
         try:
             async with self._client() as client:
                 response = await client.post("/chat/completions", json=payload)
@@ -82,12 +97,52 @@ class OpenAICompatibleLLM:
             raise LLMError(f"Respuesta inesperada del proveedor: {response.text[:300]}") from exc
 
 
-def build_llm(settings: Settings) -> OpenAICompatibleLLM | None:
-    if not settings.llm_api_key:
+class FallbackLLM:
+    """Varios proveedores en cadena: si uno falla se pasa al siguiente, así
+    que la cuota gratuita de uno se suma a la del otro."""
+
+    def __init__(self, clients: list[OpenAICompatibleLLM]) -> None:
+        self.clients = clients
+        self.provider = clients[0].provider
+        self.model = clients[0].model
+
+    async def complete(self, messages: list[dict], tools: list[dict]) -> dict[str, Any]:
+        error: LLMError | None = None
+        for client in self.clients:
+            try:
+                return await client.complete(messages, tools)
+            except LLMError as exc:
+                error = exc
+                log.warning("IA: %s ha fallado (%s); se prueba el siguiente", NAMES[client.provider], exc)
+        raise error
+
+
+def configured_providers(settings: Settings) -> dict[str, tuple[str, str]]:
+    """Proveedor → (clave, modelo) de los que tienen clave."""
+    found: dict[str, tuple[str, str]] = {}
+    if settings.llm_api_key:
+        if settings.llm_provider not in BASE_URLS:
+            raise ValueError(
+                f"LLM_PROVIDER '{settings.llm_provider}' no soportado. Usa: {', '.join(BASE_URLS)}"
+            )
+        found[settings.llm_provider] = (settings.llm_api_key, settings.llm_model)
+    for provider in ("gemini", "groq"):
+        key = getattr(settings, f"{provider}_api_key").strip()
+        if key:
+            model = getattr(settings, f"{provider}_model").strip()
+            found[provider] = (key, model or found.get(provider, ("", DEFAULT_MODELS[provider]))[1])
+    return found
+
+
+def build_llm(
+    settings: Settings, purpose: Literal["chat", "news"] = "chat"
+) -> OpenAICompatibleLLM | FallbackLLM | None:
+    providers = configured_providers(settings)
+    clients = [
+        OpenAICompatibleLLM(BASE_URLS[name], *providers[name], provider=name)
+        for name in ORDER[purpose]
+        if name in providers
+    ]
+    if not clients:
         return None
-    base_url = BASE_URLS.get(settings.llm_provider)
-    if base_url is None:
-        raise ValueError(
-            f"LLM_PROVIDER '{settings.llm_provider}' no soportado. Usa: {', '.join(BASE_URLS)}"
-        )
-    return OpenAICompatibleLLM(base_url, settings.llm_api_key, settings.llm_model)
+    return clients[0] if len(clients) == 1 else FallbackLLM(clients)

@@ -29,9 +29,17 @@ class Settings(BaseSettings):
     # Opcional: firma de las sesiones. Cambiarla cierra todas las sesiones.
     session_secret: str = ""
 
+    # IA principal (la que ya había). Sigue valiendo tal cual: con
+    # LLM_PROVIDER=gemini cuenta como la clave de Gemini.
     llm_provider: str = "gemini"
     llm_api_key: str = ""
     llm_model: str = "gemini-2.5-flash"
+    # Una clave por proveedor: con las dos, el chat usa Groq y las noticias
+    # Gemini, y cada uno hace de reserva del otro. Modelo vacío = el de siempre.
+    gemini_api_key: str = ""
+    gemini_model: str = ""
+    groq_api_key: str = ""
+    groq_model: str = ""
 
     icloud_user: str = ""
     icloud_app_password: str = ""

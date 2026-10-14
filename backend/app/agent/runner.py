@@ -16,7 +16,9 @@ from app.agent.tools import TOOL_DONE, TOOL_LABELS, ToolExecutor, available_tool
 log = logging.getLogger(__name__)
 
 MAX_STEPS = 6
-MAX_HISTORY = 20
+# Mensajes recientes que se le mandan a la IA: con pocos basta para seguir la
+# conversación y se gastan menos tokens (Groq limita los tokens por minuto).
+MAX_HISTORY = 12
 
 EMPTY_NUDGE = "Confirma en una frase lo que acabas de hacer."
 EMPTY_ERROR = "La IA no ha devuelto ninguna respuesta. Prueba a decirlo de otra forma."

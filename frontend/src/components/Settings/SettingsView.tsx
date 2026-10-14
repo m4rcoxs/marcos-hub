@@ -66,8 +66,11 @@ export function SettingsView() {
         <div className="text-right text-[15px]">
           {status?.llm_provider ? (
             <>
-              <div className="capitalize text-muted">{status.llm_provider}</div>
+              <div className="text-muted">{status.llm_provider}</div>
               <div className="text-[13px] text-muted">{status.llm_model}</div>
+              {status.llm_backup.length > 0 && (
+                <div className="text-[13px] text-muted">De reserva: {status.llm_backup.join(", ")}</div>
+              )}
             </>
           ) : (
             <div className="text-muted">Sin configurar (LLM_API_KEY)</div>

@@ -6,6 +6,7 @@ que refresca el frontend).
 """
 
 import asyncio
+import unicodedata
 from datetime import date, timedelta
 from typing import Any
 
@@ -15,8 +16,10 @@ from app.config import get_settings
 from app.db import engine
 from app.integrations.calendar.base import CalendarError, EventData
 from app.models import Task
-from app.services import task_service
+from app.services import news_service, school_service, subscription_service, task_service
 from app.services.calendar_service import CalendarService
+from app.services.school_service import SchoolNotFound
+from app.services.subscription_service import SubscriptionNotFound
 from app.services.task_service import TaskNotFound, TaskRuleError
 from app.timeutil import parse_dt
 
@@ -30,6 +33,13 @@ TOOL_LABELS = {
     "create_event": "Creando evento",
     "update_event": "Modificando evento",
     "delete_event": "Borrando evento",
+    "list_subscriptions": "Consultando suscripciones",
+    "add_subscription": "Añadiendo suscripción",
+    "update_subscription": "Editando suscripción",
+    "delete_subscription": "Borrando suscripción",
+    "list_grades": "Consultando notas",
+    "add_grade": "Apuntando nota",
+    "news_headlines": "Leyendo las noticias",
 }
 
 
@@ -42,6 +52,10 @@ TOOL_DONE = {
     "create_event": "evento creado",
     "update_event": "evento modificado",
     "delete_event": "evento borrado",
+    "add_subscription": "suscripción añadida",
+    "update_subscription": "suscripción actualizada",
+    "delete_subscription": "suscripción borrada",
+    "add_grade": "nota apuntada",
 }
 
 
@@ -64,6 +78,8 @@ _PLANNED = {
     "type": "string",
     "description": "Día en que Marcos piensa hacerla, YYYY-MM-DD. Nunca posterior a due_date",
 }
+_PERIOD = {"type": "string", "enum": ["month", "year"], "description": "Cada cuánto se paga: month o year"}
+_EUROS = {"type": "number", "description": "Importe en euros"}
 _DATETIME = {
     "type": "string",
     "description": "Fecha-hora ISO 8601 con offset, ej. 2026-10-12T10:00:00+02:00",
@@ -133,6 +149,34 @@ TOOL_SCHEMAS: list[dict] = [
         ["event_id"],
     ),
     _fn("delete_event", "Elimina un evento del calendario.", {"event_id": _STR}, ["event_id"]),
+    _fn("list_subscriptions", "Lista las suscripciones con su precio y el gasto total al mes y al año.", {}, []),
+    _fn(
+        "add_subscription",
+        "Añade una suscripción. Si no dice cada cuánto se paga, es al mes.",
+        {"name": _STR, "amount": _EUROS, "period": _PERIOD},
+        ["name", "amount"],
+    ),
+    _fn(
+        "update_subscription",
+        "Cambia el nombre, el precio o el periodo de una suscripción.",
+        {"subscription_id": _INT, "name": _STR, "amount": _EUROS, "period": _PERIOD},
+        ["subscription_id"],
+    ),
+    _fn("delete_subscription", "Elimina una suscripción.", {"subscription_id": _INT}, ["subscription_id"]),
+    _fn("list_grades", "Lista las asignaturas con sus exámenes, notas y nota final.", {}, []),
+    _fn(
+        "add_grade",
+        "Apunta un examen con su nota (sobre 10) en una asignatura. Si la asignatura "
+        "no existe, se crea. weight = % que pesa en la nota final, solo si lo dice.",
+        {
+            "subject": {"type": "string", "description": "Nombre de la asignatura"},
+            "exam": {"type": "string", "description": "Nombre del examen, ej. Parcial 1"},
+            "grade": {"type": "number", "description": "Nota sobre 10"},
+            "weight": {"type": "number", "description": "% de la nota final"},
+        },
+        ["subject", "exam", "grade"],
+    ),
+    _fn("news_headlines", "Titulares de las noticias del día (las de la sección Noticias).", {}, []),
 ]
 
 
@@ -196,7 +240,7 @@ class ToolExecutor:
             return {"ok": False, "error": READ_ONLY_ERROR}
         try:
             result = await asyncio.to_thread(self._run, handler, args)
-        except (TaskNotFound, TaskRuleError, CalendarError) as exc:
+        except (TaskNotFound, TaskRuleError, CalendarError, SchoolNotFound, SubscriptionNotFound) as exc:
             return {"ok": False, "error": str(exc)}
         except (TypeError, ValueError) as exc:
             return {"ok": False, "error": f"Argumentos inválidos: {exc}"}
@@ -279,3 +323,81 @@ class ToolExecutor:
     def _t_delete_event(self, s: Session, event_id: str) -> dict:
         ev = self._calendar.delete_event(s, event_id)
         return {"deleted_event": ev.title}
+
+    # ── Suscripciones ──────────────────────────────────────────────
+    def _t_list_subscriptions(self, s: Session) -> dict:
+        return subscription_service.summary(s)
+
+    def _t_add_subscription(self, s: Session, name: str, amount: float, period: str = "month") -> dict:
+        return subscription_service.create(s, _name(name), _amount(amount), _period(period))
+
+    def _t_update_subscription(self, s: Session, subscription_id: int, name=None, amount=None, period=None) -> dict:
+        changes: dict[str, Any] = {}
+        if name is not None:
+            changes["name"] = _name(name)
+        if amount is not None:
+            changes["amount"] = _amount(amount)
+        if period is not None:
+            changes["period"] = _period(period)
+        return subscription_service.update(s, int(subscription_id), **changes)
+
+    def _t_delete_subscription(self, s: Session, subscription_id: int) -> dict:
+        return subscription_service.delete(s, int(subscription_id))
+
+    # ── Notas ──────────────────────────────────────────────────────
+    def _t_list_grades(self, s: Session) -> dict:
+        return {"subjects": school_service.list_subjects(s)}
+
+    def _t_add_grade(self, s: Session, subject: str, exam: str, grade: float, weight=None) -> dict:
+        grade = _in_range(grade, 10, "La nota")
+        weight = None if weight is None else _in_range(weight, 100, "El peso")
+        wanted = _name(subject)
+        # La asignatura se busca sin distinguir mayúsculas ni tildes.
+        found = next(
+            (x for x in school_service.list_subjects(s) if _fold(x["name"]) == _fold(wanted)), None
+        )
+        subject_id = found["id"] if found else school_service.create_subject(s, wanted)["id"]
+        return {"subject": school_service.add_exam(s, subject_id, exam.strip(), grade, weight)}
+
+    # ── Noticias ───────────────────────────────────────────────────
+    def _t_news_headlines(self, s: Session) -> dict:
+        digest = news_service.load_digest()
+        if not digest or not digest.get("items"):
+            return {"headlines": [], "note": "Aún no hay noticias: se preparan cada mañana."}
+        return {
+            "date": digest.get("date"),
+            "headlines": [{"category": i["category"], "title": i["title"]} for i in digest["items"]],
+        }
+
+
+def _name(value: str) -> str:
+    value = (value or "").strip()
+    if not value:
+        raise ValueError("el nombre no puede estar vacío")
+    return value[:120]
+
+
+def _amount(value) -> float:
+    return round(_in_range(value, 100_000, "El importe"), 2)
+
+
+def _in_range(value, top: float, what: str) -> float:
+    number = float(value)
+    if not 0 <= number <= top:
+        raise ValueError(f"{what} debe estar entre 0 y {top:g}")
+    return number
+
+
+def _period(value: str) -> str:
+    value = (value or "month").strip().lower()
+    aliases = {"mes": "month", "mensual": "month", "año": "year", "anual": "year", "ano": "year"}
+    value = aliases.get(value, value)
+    if value not in subscription_service.PERIODS:
+        raise ValueError("el periodo debe ser month o year")
+    return value
+
+
+def _fold(text: str) -> str:
+    """Para comparar nombres sin tildes ni mayúsculas ("matemáticas" = "Matematicas")."""
+    plain = unicodedata.normalize("NFD", text.strip().lower())
+    return "".join(c for c in plain if unicodedata.category(c) != "Mn")

@@ -20,7 +20,12 @@ Nunca le pidas que pegue secretos en el chat: van en Vercel o en `backend/.env`.
   que la app no usa: no las toques sin preguntar.
 - Telegram: bot "Hub de Marcos" por webhook. Check-ins: `pg_cron` de Supabase
   llama a `/api/cron/tick` cada 10 min (ver `backend/scripts/supabase_cron.sql`).
-- IA: Gemini, nivel gratuito de AI Studio (la cuota se gasta rápido).
+- IA: dos proveedores gratuitos en cadena (`app/agent/llm.py`, `FallbackLLM`).
+  El chat (web y Telegram) usa **Groq** (`GROQ_API_KEY`, por defecto
+  `openai/gpt-oss-120b`) y las noticias **Gemini** (`LLM_*` o
+  `GEMINI_API_KEY`); si uno falla o se queda sin cuota, se pasa al otro.
+  Groq limita los **tokens por minuto** (~8K): cuida el tamaño de lo que se
+  manda (prompt, herramientas, historial).
 - Calendario: iCloud por CalDAV, **solo lectura** (`CALENDAR_READ_ONLY`).
 
 ## Arquitectura
@@ -68,7 +73,7 @@ falso) sí hay bucles: polling de Telegram, sync de iCloud y SSE en vivo.
   (lo calcula el servidor; cada ruta devuelve la lista entera con los totales).
 - **Noticias** (`app/services/news_service.py`): a la hora del check-in de la
   mañana, el cron lee los RSS de `FEEDS` (España, Economía, Tecnología,
-  Deportes; últimas 24 h), Gemini elige 6 y escribe el resumen (una sola
+  Deportes; últimas 24 h, 6 por medio), Gemini elige 6 y escribe el resumen (una sola
   llamada al día) y se guarda en `kv` (`news.digest`). Titular, enlace y medio
   salen siempre del periódico, nunca de la IA; sin IA se eligen las más
   recientes de cada tema. El check-in de la mañana termina con **solo los

@@ -11,7 +11,8 @@ from app.auth import require_login
 from app.config import get_settings
 from app.db import init_db
 from app.event_bus import bus
-from app.runtime import get_telegram
+from app.agent.llm import NAMES
+from app.runtime import get_llm, get_telegram
 from app.services.calendar_service import get_calendar_service
 
 logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
@@ -70,6 +71,9 @@ def status():
     settings = get_settings()
     cal = get_calendar_service()
     bot = get_telegram()
+    chat_llm = get_llm()
+    clients = getattr(chat_llm, "clients", [chat_llm] if chat_llm else [])
+    llm_names = [NAMES[c.provider] for c in clients]
     return {
         # "off" | "needs_chat_id" | "on"
         "telegram": "off" if bot is None else ("on" if bot.chat_id else "needs_chat_id"),
@@ -80,8 +84,10 @@ def status():
         "calendar_source": cal.provider.source,
         "calendar_last_sync": cal.last_sync,
         "calendar_error": cal.last_error,
-        "llm_provider": settings.llm_provider if settings.llm_api_key else None,
-        "llm_model": settings.llm_model if settings.llm_api_key else None,
+        # IA del chat: la principal y las de reserva, por orden.
+        "llm_provider": llm_names[0] if llm_names else None,
+        "llm_model": chat_llm.model if chat_llm else None,
+        "llm_backup": llm_names[1:],
         "timezone": settings.app_timezone,
         "login": bool(settings.app_password),
     }

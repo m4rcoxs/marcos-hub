@@ -34,6 +34,8 @@ export interface AppStatus {
   calendar_error: string | null;
   llm_provider: string | null;
   llm_model: string | null;
+  /** IA de reserva, por orden, si la principal falla o se queda sin cuota. */
+  llm_backup: string[];
   telegram: "off" | "needs_chat_id" | "on";
   telegram_mode: "polling" | "webhook" | null;
   telegram_error: string | null;

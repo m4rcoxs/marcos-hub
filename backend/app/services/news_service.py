@@ -46,7 +46,7 @@ SKIP_LINKS = ("elpais.com/quadern/",)
 
 HOW_MANY = 6
 WINDOW = timedelta(hours=24)
-PER_FEED = 15  # las más recientes de cada medio que se le enseñan a la IA
+PER_FEED = 6  # las más recientes de cada medio: con unas 50 la IA tiene de sobra para elegir 6
 FEED_TIMEOUT = 8.0  # segundos; todos los medios se leen a la vez
 RETRY_AFTER = timedelta(minutes=10)  # si no se pudo, no se reintenta antes
 
@@ -145,7 +145,7 @@ Noticias:
 
 def _prompt(articles: list[Article]) -> str:
     lines = [
-        f"[{i}] ({a.category} · {a.source}) {a.title} — {_short(a.summary, 160)}" for i, a in enumerate(articles)
+        f"[{i}] ({a.category} · {a.source}) {a.title} — {_short(a.summary, 110)}" for i, a in enumerate(articles)
     ]
     return PROMPT.format(n=HOW_MANY, articles="\n".join(lines))
 
