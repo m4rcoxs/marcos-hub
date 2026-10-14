@@ -101,7 +101,7 @@ export function DayView({ day, events, tasks, loading, onOpenEntrega }: Props) {
       {allDay.length + dayTasks.length > 0 && (
         <div className="mb-3 flex flex-wrap gap-1.5 pl-12">
           {allDay.map((e) => (
-            <span key={e.id} className="rounded-md bg-accent-soft px-2 py-0.5 text-xs font-medium text-accent">
+            <span key={e.id} className="rounded-md bg-event-soft px-2 py-0.5 text-xs font-medium text-event">
               {e.title}
             </span>
           ))}
@@ -137,7 +137,7 @@ export function DayView({ day, events, tasks, loading, onOpenEntrega }: Props) {
               <div
                 key={ev.id}
                 title={[ev.title, ev.location, ev.calendar].filter(Boolean).join(" · ")}
-                className="absolute overflow-hidden rounded-md border-l-[3px] border-accent bg-accent-soft px-2 py-1 text-xs"
+                className="absolute overflow-hidden rounded-md border-l-[3px] border-event bg-event-soft px-2 py-1 text-xs"
                 style={{
                   top: top + 1,
                   height: height - 2,
@@ -145,12 +145,12 @@ export function DayView({ day, events, tasks, loading, onOpenEntrega }: Props) {
                   width: `calc(${100 / cols}% - 6px)`,
                 }}
               >
-                <div className="flex items-center gap-1 font-semibold text-accent">
+                <div className="flex items-center gap-1 font-semibold text-event">
                   <span className="truncate">{ev.title}</span>
                   {ev.recurring && <RepeatIcon width={11} height={11} className="shrink-0 opacity-60" />}
                 </div>
                 {height > 34 && (
-                  <div className="truncate text-[11px] tabular-nums text-accent/80">
+                  <div className="truncate text-[11px] tabular-nums text-event/80">
                     {fmtTime(ev.startDate)}–{fmtTime(ev.endDate)}
                     {ev.location ? ` · ${ev.location}` : ""}
                   </div>

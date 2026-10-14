@@ -138,13 +138,13 @@ export function MonthView({ gridStart, selected, events, tasks, onSelect, onOpen
                       }
                       className={cn(
                         "truncate rounded px-1 text-left text-[11px] leading-[1.45]",
-                        p.kind === "allday" && "bg-accent-soft font-medium text-accent",
+                        p.kind === "allday" && "bg-event-soft font-medium text-event",
                         p.kind === "task" && "bg-[var(--tc-soft)] font-medium text-[var(--tc)]",
                         p.kind === "event" && "text-ink",
                       )}
                     >
                       {p.kind === "event" && (
-                        <span className="mr-1 inline-block size-1.5 rounded-full bg-accent align-middle" />
+                        <span className="mr-1 inline-block size-1.5 rounded-full bg-event align-middle" />
                       )}
                       {p.text}
                     </span>
@@ -173,7 +173,7 @@ export function MonthView({ gridStart, selected, events, tasks, onSelect, onOpen
           <ul className="divide-y divide-line">
             {selectedEvents.map((e) => (
               <li key={e.id} className="flex items-center gap-3 py-2">
-                <span className="h-8 w-1 shrink-0 rounded-full bg-accent" />
+                <span className="h-8 w-1 shrink-0 rounded-full bg-event" />
                 <div className="min-w-0 flex-1">
                   <div className="truncate text-[15px] font-medium text-ink">{e.title}</div>
                   {e.location && <div className="truncate text-[13px] text-muted">{e.location}</div>}

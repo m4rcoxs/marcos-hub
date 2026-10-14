@@ -12,6 +12,7 @@ import { HeadlinesWidget } from "./components/News/HeadlinesWidget";
 import { SkeletonRows, Splash } from "./components/Splash";
 import { ToastHost } from "./components/Toast";
 import { TodoList } from "./components/TodoList/TodoList";
+import { usePreferenceSync } from "./hooks/usePreferences";
 import { useServerEvents } from "./hooks/useServerEvents";
 import { api, setUnauthorizedHandler } from "./lib/api";
 import { fmtLongDate } from "./lib/dates";
@@ -101,6 +102,7 @@ export default function App() {
 
 function Shell() {
   useServerEvents();
+  usePreferenceSync();
   const qc = useQueryClient();
   const { view, sidebarOpen } = useUI();
 

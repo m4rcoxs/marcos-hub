@@ -48,7 +48,7 @@ export function WeekView({ weekStart, events, tasks, onPickDay, onOpenEntrega }:
             {list.map((e) => (
               <div key={e.id} className="text-xs leading-tight" title={e.title}>
                 {!e.all_day && <div className="text-[10px] tabular-nums text-muted">{fmtTime(e.startDate)}</div>}
-                <div className={cn("truncate", e.all_day ? "rounded bg-accent-soft px-1.5 py-0.5 font-medium text-accent" : "text-ink")}>
+                <div className={cn("truncate", e.all_day ? "rounded bg-event-soft px-1.5 py-0.5 font-medium text-event" : "text-ink")}>
                   {e.title}
                 </div>
               </div>

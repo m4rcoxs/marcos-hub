@@ -6,6 +6,7 @@ import type {
   ChatStreamEvent,
   GradeMode,
   NewsDigest,
+  Preferences,
   Subject,
   SubscriptionSummary,
   Task,
@@ -101,6 +102,11 @@ export const api = {
 
   // ── Noticias ── (si a su hora aún no está hecho, el servidor lo prepara al pedirlo)
   news: () => request<NewsDigest>("/api/news"),
+
+  // ── Preferencias ── (color y orden del menú, iguales en todos los dispositivos)
+  preferences: () => request<Preferences>("/api/preferences"),
+  updatePreferences: (changes: Partial<Preferences>) =>
+    request<Preferences>("/api/preferences", { method: "PATCH", body: json(changes) }),
 
   // ── Sesión ──
   me: () => request<AuthState>("/api/auth/me"),

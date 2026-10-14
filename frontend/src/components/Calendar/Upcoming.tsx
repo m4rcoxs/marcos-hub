@@ -148,7 +148,7 @@ export function Upcoming() {
               {/* Todas las filas llevan la barra de su color (azul los eventos);
                   las entregas, además, su círculo para completarlas aquí. */}
               <span
-                className={cn("h-9 w-1 shrink-0 rounded-full", item.color ? "bg-[var(--tc-solid)]" : "bg-accent")}
+                className={cn("h-9 w-1 shrink-0 rounded-full", item.color ? "bg-[var(--tc-solid)]" : "bg-event")}
               />
               {item.taskId !== undefined && (
                 <button

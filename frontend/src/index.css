@@ -19,6 +19,33 @@
   --color-accent: #007aff;
   --color-accent-soft: #e3f0ff;
   --color-danger: #ff3b30;
+  /* Los eventos del calendario de Apple: siempre azules, aunque se cambie
+     el color de la app (el acento). */
+  --color-event: #007aff;
+  --color-event-soft: #e3f0ff;
+}
+
+/* Color de la app, elegido en Ajustes (data-accent en <html>). Los mismos
+   colores de sistema de Apple, en claro y en oscuro. */
+:root[data-accent="purple"] {
+  --color-accent: #af52de;
+  --color-accent-soft: #f3e7fb;
+}
+:root[data-accent="pink"] {
+  --color-accent: #ff2d55;
+  --color-accent-soft: #ffe4ea;
+}
+:root[data-accent="orange"] {
+  --color-accent: #f08a00;
+  --color-accent-soft: #fff0d9;
+}
+:root[data-accent="green"] {
+  --color-accent: #28a745;
+  --color-accent-soft: #e2f6e7;
+}
+:root[data-accent="graphite"] {
+  --color-accent: #6e6e73;
+  --color-accent-soft: #ececf0;
 }
 
 /* Colores de las entregas en el calendario. Cada elemento con
@@ -88,6 +115,28 @@
   --color-accent: #0a84ff;
   --color-accent-soft: #0f2a47;
   --color-danger: #ff453a;
+  --color-event: #0a84ff;
+  --color-event-soft: #0f2a47;
+}
+.dark[data-accent="purple"] {
+  --color-accent: #bf5af2;
+  --color-accent-soft: #2f1b3c;
+}
+.dark[data-accent="pink"] {
+  --color-accent: #ff375f;
+  --color-accent-soft: #3d1420;
+}
+.dark[data-accent="orange"] {
+  --color-accent: #ff9f0a;
+  --color-accent-soft: #3a2a0e;
+}
+.dark[data-accent="green"] {
+  --color-accent: #30d158;
+  --color-accent-soft: #12301c;
+}
+.dark[data-accent="graphite"] {
+  --color-accent: #98989d;
+  --color-accent-soft: #2c2c2e;
 }
 
 html,

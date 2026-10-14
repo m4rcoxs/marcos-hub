@@ -88,3 +88,6 @@ export const NewsIcon = (p: SVGProps<SVGSVGElement>) => (
 export const ArrowUpRight = (p: SVGProps<SVGSVGElement>) => (
   <svg {...base(p)}><path d="M7 17 17 7M8 7h9v9" /></svg>
 );
+export const GripIcon = (p: SVGProps<SVGSVGElement>) => (
+  <svg {...base(p)}><path d="M5 9h14M5 15h14" /></svg>
+);

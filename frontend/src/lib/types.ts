@@ -113,3 +113,13 @@ export interface NewsDigest {
   generated_at: string | null;
   items: NewsItem[];
 }
+
+/** Color de la app (el azul de siempre u otro color de sistema de Apple). */
+export type Accent = "blue" | "purple" | "pink" | "orange" | "green" | "graphite";
+
+/** Preferencias que se comparten entre dispositivos. */
+export interface Preferences {
+  accent: Accent;
+  /** Vistas del menú lateral en el orden elegido; vacío = el de siempre. */
+  menu_order: string[];
+}

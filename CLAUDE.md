@@ -98,12 +98,20 @@ falso) sí hay bucles: polling de Telegram, sync de iCloud y SSE en vivo.
   menú "/" de Telegram (`COMMANDS`; el cron lo registra con `setMyCommands`
   cuando cambia `COMMANDS_VERSION`).
 - Menú lateral: áreas con apartados (`SECTIONS` en `components/Menu/Menu.tsx`).
-  Proyectos y Hábitos están aún como "Próximamente".
+  Proyectos y Hábitos están aún como "Próximamente". Marcos reordena las
+  áreas en Ajustes (`Settings/MenuOrder.tsx`); Inicio arriba y General abajo
+  son fijos.
+- **Preferencias compartidas** entre dispositivos (`/api/preferences`, en `kv`):
+  color de la app (`accent`) y orden del menú (`menu_order`). Se copian en
+  `localStorage` para pintar sin esperar al servidor (`hooks/usePreferences.ts`).
+  El tema claro/oscuro es de cada dispositivo.
 
 ## Estilo de interfaz
 
 Estilo Apple (usa la skill `apple-design` si está disponible): tokens de color
-en `frontend/src/index.css` (`--color-*` y `[data-task-color]`), tarjetas
+en `frontend/src/index.css` (`--color-*` y `[data-task-color]`). El acento
+(`accent`) lo elige Marcos (`data-accent` en `<html>`); los **eventos de Apple
+usan `event`, siempre azul**: no uses `accent` para eventos. Tarjetas
 `.card`, controles segmentados tipo iOS, menús anclados a lo pulsado en vez de
 ventanas modales, springs sin rebote, respeta `prefers-reduced-motion`. Marcos
 rechazó una hoja modal genérica por "no ser estilo Apple": cuida estos detalles.

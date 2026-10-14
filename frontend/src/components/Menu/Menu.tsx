@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { cn } from "../../lib/cn";
+import { usePreferences } from "../../hooks/usePreferences";
 import { isWide, useUI, type View } from "../../stores/uiStore";
 import {
   ArchiveIcon,
@@ -62,6 +63,19 @@ export const SECTIONS: { title?: string; items: Item[] }[] = [
   },
 ];
 
+/** Las áreas se pueden reordenar desde Ajustes (con sus apartados dentro);
+ *  Inicio va siempre arriba y la sección General, siempre abajo. */
+export const AREAS = SECTIONS.find((s) => s.title === "Áreas")!.items;
+
+/** Las áreas en el orden guardado; las que no estén en él (nuevas), al final. */
+export const orderAreas = (order: string[]) => {
+  const rank = (item: Item) => {
+    const i = order.indexOf(item.view);
+    return i === -1 ? order.length + AREAS.indexOf(item) : i;
+  };
+  return [...AREAS].sort((a, b) => rank(a) - rank(b));
+};
+
 export function MenuButton() {
   const { sidebarOpen, setSidebarOpen } = useUI();
   return (
@@ -78,6 +92,10 @@ export function MenuButton() {
 
 export function Sidebar() {
   const { view, setView, sidebarOpen, setSidebarOpen } = useUI();
+  const order = usePreferences().data?.menu_order ?? [];
+  const sections = SECTIONS.map((section) =>
+    section.title === "Áreas" ? { ...section, items: orderAreas(order) } : section,
+  );
 
   useEffect(() => {
     if (!sidebarOpen) return;
@@ -149,7 +167,7 @@ export function Sidebar() {
         </div>
 
         <nav className="flex-1 space-y-6 overflow-y-auto px-3 pb-6 pt-2">
-          {SECTIONS.map((section, i) => (
+          {sections.map((section, i) => (
             <div key={i}>
               {section.title && (
                 <h3 className="mb-1 px-3 text-[13px] font-semibold text-muted">{section.title}</h3>
