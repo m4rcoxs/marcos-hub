@@ -1,8 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import { api } from "../../lib/api";
-import { cn } from "../../lib/cn";
 import { useUI, type Theme } from "../../stores/uiStore";
+import { Segmented } from "../Segmented";
 
 const THEMES: { value: Theme; label: string }[] = [
   { value: "system", label: "Sistema" },
@@ -28,17 +28,7 @@ export function SettingsView() {
 
       <div className="card divide-y divide-line !py-1">
       <Row label="Tema">
-        <div className="flex rounded-[9px] bg-fill p-0.5 text-[13px] font-medium">
-          {THEMES.map((t) => (
-            <button
-              key={t.value}
-              onClick={() => setTheme(t.value)}
-              className={cn("rounded-[7px] px-3 py-1 transition", theme === t.value ? "bg-surface text-ink shadow-sm dark:bg-faint" : "text-muted hover:text-ink")}
-            >
-              {t.label}
-            </button>
-          ))}
-        </div>
+        <Segmented label="Tema" options={THEMES} value={theme} onChange={setTheme} />
       </Row>
 
       <Row label="Calendario">

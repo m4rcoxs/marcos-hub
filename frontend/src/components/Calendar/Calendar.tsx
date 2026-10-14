@@ -2,11 +2,12 @@ import { AnimatePresence, motion, useReducedMotion, type PanInfo } from "motion/
 import { useMemo, useRef } from "react";
 import { useEvents } from "../../hooks/useEvents";
 import { useTasks } from "../../hooks/useTasks";
-import { cn } from "../../lib/cn";
 import {
   addDays,
   addMonths,
   fmtLongDate,
+  fmtShortDate,
+  fmtWeekday,
   fmtMonth,
   fmtRange,
   isoDate,
@@ -20,6 +21,7 @@ import { ChevronLeft, ChevronRight, PlusIcon } from "../icons";
 import { DayView } from "./DayView";
 import { MonthView } from "./MonthView";
 import { WeekView } from "./WeekView";
+import { Segmented } from "../Segmented";
 
 const MODES: { value: CalendarMode; label: string }[] = [
   { value: "day", label: "Día" },
@@ -62,7 +64,9 @@ export function Calendar() {
 
   const move = (step: 1 | -1) => {
     direction.current = step;
-    setCursorDate(mode === "month" ? addMonths(cursorDate, step) : addDays(cursorDate, step * (mode === "day" ? 1 : 7)));
+    setCursorDate(
+      mode === "month" ? addMonths(cursorDate, step) : addDays(cursorDate, step * (mode === "day" ? 1 : 7)),
+    );
   };
   const goToday = () => {
     direction.current = Math.sign(+startOfDay(new Date()) - +startOfDay(cursorDate));
@@ -74,8 +78,9 @@ export function Calendar() {
     else if (landing > SWIPE_DISTANCE) move(-1);
   };
 
-  const isToday =
-    mode === "week" ? sameDay(startOfWeek(new Date()), rangeStart) : sameDay(cursorDate, new Date());
+  const isToday = mode === "week" ? sameDay(startOfWeek(new Date()), rangeStart) : sameDay(cursorDate, new Date());
+  // En el móvil, el del día en corto ("Mié 14 oct") para que quepa junto a las flechas.
+  const shortTitle = mode === "day" ? `${fmtWeekday(cursorDate)} ${fmtShortDate(cursorDate)}` : null;
   const title =
     mode === "day"
       ? fmtLongDate(cursorDate)
@@ -93,57 +98,71 @@ export function Calendar() {
 
   return (
     <section className="card relative flex min-h-0 flex-col overflow-hidden">
-      <header className="mb-4 flex flex-wrap items-center gap-x-2 gap-y-3">
-        <h2 className="mr-auto basis-full text-[17px] font-semibold text-ink sm:basis-auto">{title}</h2>
+      {/* Dos filas fijas, como en Calendario de iOS: título y flechas arriba,
+          y el selector de vista debajo a todo lo ancho. Nada cambia de sitio
+          al pasar de una vista a otra, por largo que sea el título. */}
+      <header className="mb-4 space-y-3">
+        <div className="flex items-center gap-2">
+          <h2 className="min-w-0 flex-1 truncate text-[17px] font-semibold text-ink">
+            {shortTitle ? (
+              <>
+                <span className="sm:hidden">{shortTitle}</span>
+                <span className="max-sm:hidden">{title}</span>
+              </>
+            ) : (
+              title
+            )}
+          </h2>
 
-        <div className="flex rounded-[9px] bg-fill p-0.5 text-[13px] font-medium">
-          {MODES.map((m) => (
+          <div className="flex shrink-0 items-center text-accent">
             <button
-              key={m.value}
-              onClick={() => {
-                direction.current = 0;
-                setCalendarMode(m.value);
-              }}
-              aria-pressed={mode === m.value}
-              className={cn(
-                "rounded-[7px] px-3 py-1 transition",
-                mode === m.value ? "bg-surface text-ink shadow-sm dark:bg-faint" : "text-muted hover:text-ink",
-              )}
+              aria-label="Anterior"
+              onClick={() => move(-1)}
+              className="grid size-8 place-items-center rounded-full hover:bg-fill active:opacity-60"
             >
-              {m.label}
+              <ChevronLeft />
             </button>
-          ))}
+            <button
+              onClick={goToday}
+              disabled={isToday}
+              className="rounded-full px-2 py-1 text-[15px] active:opacity-60 disabled:text-faint"
+            >
+              Hoy
+            </button>
+            <button
+              aria-label="Siguiente"
+              onClick={() => move(1)}
+              className="grid size-8 place-items-center rounded-full hover:bg-fill active:opacity-60"
+            >
+              <ChevronRight />
+            </button>
+            {/* Nueva entrega para el día que se está mirando */}
+            <button
+              aria-label="Nueva entrega"
+              title="Nueva entrega"
+              onClick={(e) =>
+                openEntrega({
+                  date: isoDate(mode === "week" ? new Date() : cursorDate),
+                  anchor: anchorOf(e.currentTarget),
+                })
+              }
+              className="ml-1 grid size-8 place-items-center rounded-full bg-fill active:opacity-60"
+            >
+              <PlusIcon width={18} height={18} />
+            </button>
+          </div>
         </div>
 
-        <div className="ml-auto flex items-center text-accent sm:ml-0">
-          <button aria-label="Anterior" onClick={() => move(-1)} className="grid size-8 place-items-center rounded-full hover:bg-fill active:opacity-60">
-            <ChevronLeft />
-          </button>
-          <button
-            onClick={goToday}
-            disabled={isToday}
-            className="rounded-full px-2 py-1 text-[15px] active:opacity-60 disabled:text-faint"
-          >
-            Hoy
-          </button>
-          <button aria-label="Siguiente" onClick={() => move(1)} className="grid size-8 place-items-center rounded-full hover:bg-fill active:opacity-60">
-            <ChevronRight />
-          </button>
-          {/* Nueva entrega para el día que se está mirando */}
-          <button
-            aria-label="Nueva entrega"
-            title="Nueva entrega"
-            onClick={(e) =>
-              openEntrega({
-                date: isoDate(mode === "week" ? new Date() : cursorDate),
-                anchor: anchorOf(e.currentTarget),
-              })
-            }
-            className="ml-1 grid size-8 place-items-center rounded-full bg-fill active:opacity-60"
-          >
-            <PlusIcon width={18} height={18} />
-          </button>
-        </div>
+        <Segmented
+          stretch
+          label="Vista del calendario"
+          options={MODES}
+          value={mode}
+          onChange={(next) => {
+            direction.current = 0;
+            setCalendarMode(next);
+          }}
+        />
       </header>
 
       {error ? (
@@ -172,9 +191,21 @@ export function Calendar() {
             style={{ touchAction: "pan-y" }}
           >
             {mode === "day" ? (
-              <DayView day={rangeStart} events={events} tasks={tasks} loading={isLoading} onOpenEntrega={openEntregaById} />
+              <DayView
+                day={rangeStart}
+                events={events}
+                tasks={tasks}
+                loading={isLoading}
+                onOpenEntrega={openEntregaById}
+              />
             ) : mode === "week" ? (
-              <WeekView weekStart={rangeStart} events={events} tasks={tasks} onPickDay={openDay} onOpenEntrega={openEntregaById} />
+              <WeekView
+                weekStart={rangeStart}
+                events={events}
+                tasks={tasks}
+                onPickDay={openDay}
+                onOpenEntrega={openEntregaById}
+              />
             ) : (
               <MonthView
                 gridStart={rangeStart}

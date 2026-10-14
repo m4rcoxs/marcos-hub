@@ -6,6 +6,7 @@ import type { GradeMode, Subject } from "../../lib/types";
 import { ChevronRight, PlusIcon, XIcon } from "../icons";
 import { useConfirmDelete } from "../Popover";
 import { SkeletonRows } from "../Splash";
+import { Segmented } from "../Segmented";
 
 const OPEN_KEY = "hub-subjects-open";
 const readOpen = (): number[] => {
@@ -211,21 +212,12 @@ function SubjectBody({
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
             {/* Cómo se calcula la nota final */}
-            <div className="flex rounded-[9px] bg-fill p-0.5 text-[13px] font-medium" role="group" aria-label="Cálculo de la nota final">
-              {MODES.map((m) => (
-                <button
-                  key={m.value}
-                  onClick={() => actions.editSubject.mutate({ id: subject.id, mode: m.value })}
-                  aria-pressed={subject.mode === m.value}
-                  className={cn(
-                    "rounded-[7px] px-3 py-1 transition",
-                    subject.mode === m.value ? "bg-surface text-ink shadow-sm dark:bg-faint" : "text-muted hover:text-ink",
-                  )}
-                >
-                  {m.label}
-                </button>
-              ))}
-            </div>
+            <Segmented
+              label="Cálculo de la nota final"
+              options={MODES}
+              value={subject.mode}
+              onChange={(mode) => actions.editSubject.mutate({ id: subject.id, mode })}
+            />
             <button
               onClick={(e) =>
                 confirmDelete.ask(e.currentTarget, {

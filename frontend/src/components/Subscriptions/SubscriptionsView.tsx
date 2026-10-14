@@ -6,6 +6,7 @@ import { XIcon } from "../icons";
 import { useConfirmDelete } from "../Popover";
 import { TextField } from "../School/Subjects";
 import { SkeletonRows } from "../Splash";
+import { Segmented } from "../Segmented";
 
 const PERIODS: { value: BillingPeriod; label: string }[] = [
   { value: "month", label: "Mes" },
@@ -152,25 +153,14 @@ function SubscriptionRow({
         />
 
         {/* Cada cuánto se paga ese precio */}
-        <div
-          className="flex shrink-0 rounded-[9px] bg-fill p-0.5 text-[13px] font-medium"
-          role="group"
-          aria-label={`Periodo de ${sub.name}`}
-        >
-          {PERIODS.map((p) => (
-            <button
-              key={p.value}
-              onClick={() => sub.period !== p.value && actions.edit.mutate({ id: sub.id, period: p.value })}
-              aria-pressed={sub.period === p.value}
-              className={cn(
-                "rounded-[7px] px-2.5 py-1 transition",
-                sub.period === p.value ? "bg-surface text-ink shadow-sm dark:bg-faint" : "text-muted hover:text-ink",
-              )}
-            >
-              {p.label}
-            </button>
-          ))}
-        </div>
+        <Segmented
+          compact
+          label={`Periodo de ${sub.name}`}
+          options={PERIODS}
+          value={sub.period}
+          onChange={(period) => actions.edit.mutate({ id: sub.id, period })}
+          className="shrink-0"
+        />
 
         <button
           onClick={(e) => onDelete(e.currentTarget)}
