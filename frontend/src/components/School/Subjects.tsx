@@ -3,7 +3,9 @@ import { useEffect, useState } from "react";
 import { useSchoolActions, useSubjects } from "../../hooks/useSchool";
 import { cn } from "../../lib/cn";
 import type { GradeMode, Subject } from "../../lib/types";
+import { anchorOf, type Anchor } from "../../stores/uiStore";
 import { ChevronRight, PlusIcon, XIcon } from "../icons";
+import { ConfirmDelete } from "../Popover";
 import { SkeletonRows } from "../Splash";
 
 const OPEN_KEY = "hub-subjects-open";
@@ -202,6 +204,9 @@ function SubjectBody({
   weighted,
   weightsOff,
 }: Pick<BlockProps, "subject" | "actions"> & { weighted: boolean; weightsOff: boolean }) {
+  // Dónde se ha pulsado "Borrar asignatura", mientras se espera la confirmación.
+  const [deleting, setDeleting] = useState<Anchor | null>(null);
+
   return (
     <div className="pl-9 pt-2">
       <div className="flex items-start gap-3">
@@ -224,9 +229,7 @@ function SubjectBody({
               ))}
             </div>
             <button
-              onClick={() => {
-                if (confirm(`¿Borrar "${subject.name}" y todas sus notas?`)) actions.removeSubject.mutate(subject.id);
-              }}
+              onClick={(e) => setDeleting(anchorOf(e.currentTarget))}
               className="text-[13px] text-muted transition hover:text-danger active:opacity-60"
             >
               Borrar asignatura
@@ -295,6 +298,18 @@ function SubjectBody({
           </span>
         )}
       </div>
+
+      <AnimatePresence>
+        {deleting && (
+          <ConfirmDelete
+            anchor={deleting}
+            title={`¿Eliminar «${subject.name}»?`}
+            message="Se borrarán también todas sus notas."
+            onConfirm={() => actions.removeSubject.mutate(subject.id)}
+            onClose={() => setDeleting(null)}
+          />
+        )}
+      </AnimatePresence>
     </div>
   );
 }

@@ -1,16 +1,13 @@
-import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { AnimatePresence } from "motion/react";
+import { useEffect, useState, type ReactNode } from "react";
 import { useTaskActions, useTasks } from "../../hooks/useTasks";
 import { cn } from "../../lib/cn";
 import type { Task, TaskColor } from "../../lib/types";
-import { useUI, type Anchor } from "../../stores/uiStore";
+import { useUI } from "../../stores/uiStore";
 import { CheckCircleIcon, TrashIcon } from "../icons";
+import { Popover } from "../Popover";
 import { ColorDots } from "../TodoList/ColorDots";
 import { DateChip } from "../TodoList/DateChip";
-
-const WIDTH = 272;
-const MARGIN = 12;
-const GAP = 8;
 
 /** Menú emergente de una entrega, al estilo de los menús contextuales de
  *  iOS: sale de lo que has pulsado, sin oscurecer la pantalla, y se cierra
@@ -27,27 +24,17 @@ export function EntregaMenu() {
     if (gone) closeEntrega();
   }, [gone, closeEntrega]);
 
-  useEffect(() => {
-    if (!entrega) return;
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && closeEntrega();
-    // Va anclado a un punto de la pantalla: si esta se mueve, se cierra.
-    const onMove = () => closeEntrega();
-    document.addEventListener("keydown", onKey);
-    window.addEventListener("resize", onMove);
-    window.addEventListener("scroll", onMove, { passive: true });
-    return () => {
-      document.removeEventListener("keydown", onKey);
-      window.removeEventListener("resize", onMove);
-      window.removeEventListener("scroll", onMove);
-    };
-  }, [entrega, closeEntrega]);
-
   const open = !!entrega && !gone;
 
   return (
     <AnimatePresence>
       {open && (
-        <Popover key={"id" in entrega ? `e${entrega.id}` : "new"} anchor={entrega.anchor} onClose={closeEntrega}>
+        <Popover
+          key={"id" in entrega ? `e${entrega.id}` : "new"}
+          anchor={entrega.anchor}
+          onClose={closeEntrega}
+          label="Entrega"
+        >
           {existing ? (
             <Existing task={existing} onClose={closeEntrega} />
           ) : (
@@ -56,43 +43,6 @@ export function EntregaMenu() {
         </Popover>
       )}
     </AnimatePresence>
-  );
-}
-
-function Popover({ anchor, onClose, children }: { anchor: Anchor; onClose: () => void; children: ReactNode }) {
-  const reduceMotion = useReducedMotion();
-  const ref = useRef<HTMLDivElement>(null);
-  const [height, setHeight] = useState(0);
-  useLayoutEffect(() => setHeight(ref.current?.offsetHeight ?? 0), []);
-
-  // Debajo de lo pulsado si cabe; si no, encima. Siempre dentro de la pantalla.
-  const centerX = anchor.left + anchor.width / 2;
-  const left = Math.min(Math.max(centerX - WIDTH / 2, MARGIN), window.innerWidth - WIDTH - MARGIN);
-  const below = anchor.top + anchor.height + GAP;
-  const fitsBelow = below + height <= window.innerHeight - MARGIN;
-  const top = fitsBelow ? below : Math.max(anchor.top - GAP - height, MARGIN);
-  // Crece desde el punto pulsado, y vuelve a él al cerrarse.
-  const origin = `${centerX - left}px ${fitsBelow ? "0%" : "100%"}`;
-  const hidden = reduceMotion ? { opacity: 0 } : { opacity: 0, scale: 0.86 };
-
-  return (
-    <>
-      {/* Capa invisible: tocar fuera cierra el menú */}
-      <div className="fixed inset-0 z-[60]" onPointerDown={onClose} />
-      <motion.div
-        ref={ref}
-        role="dialog"
-        aria-label="Entrega"
-        initial={hidden}
-        animate={{ opacity: 1, scale: 1 }}
-        exit={hidden}
-        transition={{ type: "spring", bounce: 0, duration: 0.26 }}
-        style={{ left, top, width: WIDTH, transformOrigin: origin, visibility: height ? "visible" : "hidden" }}
-        className="fixed z-[61] overflow-hidden rounded-2xl border border-line/80 bg-surface/85 shadow-[0_12px_44px_rgb(0_0_0/0.28)] backdrop-blur-2xl backdrop-saturate-150"
-      >
-        {children}
-      </motion.div>
-    </>
   );
 }
 

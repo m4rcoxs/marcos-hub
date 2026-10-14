@@ -1,8 +1,11 @@
+import { AnimatePresence } from "motion/react";
 import { useEffect, useRef, useState } from "react";
 import { useSubscriptionActions, useSubscriptions } from "../../hooks/useSubscriptions";
 import { cn } from "../../lib/cn";
 import type { BillingPeriod, Subscription } from "../../lib/types";
+import { anchorOf, type Anchor } from "../../stores/uiStore";
 import { XIcon } from "../icons";
+import { ConfirmDelete } from "../Popover";
 import { TextField } from "../School/Subjects";
 import { SkeletonRows } from "../Splash";
 
@@ -33,6 +36,8 @@ export function SubscriptionsView() {
   const [name, setName] = useState("");
   // La recién añadida pone el foco en su precio, que es lo siguiente que hay que escribir.
   const [focusId, setFocusId] = useState<number | null>(null);
+  // La que se va a borrar, a la espera de confirmación, y dónde se ha pulsado.
+  const [deleting, setDeleting] = useState<{ sub: Subscription; anchor: Anchor } | null>(null);
 
   return (
     <div className="mx-auto max-w-3xl">
@@ -59,7 +64,13 @@ export function SubscriptionsView() {
         {subscriptions.length > 0 && (
           <ul className="divide-y divide-line">
             {subscriptions.map((sub) => (
-              <SubscriptionRow key={sub.id} sub={sub} actions={actions} autoFocus={sub.id === focusId} />
+              <SubscriptionRow
+                key={sub.id}
+                sub={sub}
+                actions={actions}
+                autoFocus={sub.id === focusId}
+                onDelete={(anchor) => setDeleting({ sub, anchor })}
+              />
             ))}
           </ul>
         )}
@@ -96,6 +107,18 @@ export function SubscriptionsView() {
           )}
         </form>
       </section>
+
+      <AnimatePresence>
+        {deleting && (
+          <ConfirmDelete
+            anchor={deleting.anchor}
+            title={`¿Eliminar «${deleting.sub.name}»?`}
+            message="Dejará de contar en el gasto total."
+            onConfirm={() => actions.remove.mutate(deleting.sub.id)}
+            onClose={() => setDeleting(null)}
+          />
+        )}
+      </AnimatePresence>
     </div>
   );
 }
@@ -104,10 +127,12 @@ function SubscriptionRow({
   sub,
   actions,
   autoFocus,
+  onDelete,
 }: {
   sub: Subscription;
   actions: ReturnType<typeof useSubscriptionActions>;
   autoFocus: boolean;
+  onDelete: (anchor: Anchor) => void;
 }) {
   // Lo mismo en la otra unidad, para comparar de un vistazo.
   const other = sub.period === "month" ? `${euros(sub.amount * 12)} al año` : `${euros(sub.amount / 12)} al mes`;
@@ -155,9 +180,7 @@ function SubscriptionRow({
         </div>
 
         <button
-          onClick={() => {
-            if (confirm(`¿Borrar "${sub.name}"?`)) actions.remove.mutate(sub.id);
-          }}
+          onClick={(e) => onDelete(anchorOf(e.currentTarget))}
           aria-label={`Borrar ${sub.name}`}
           className="grid w-6 shrink-0 place-items-center text-faint transition hover:text-danger pointer-fine:opacity-0 pointer-fine:group-hover:opacity-100 pointer-fine:focus:opacity-100"
         >
