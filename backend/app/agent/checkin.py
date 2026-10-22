@@ -5,23 +5,32 @@ determinista; el LLM solo les da voz. Sin LLM se envía el texto base, así
 que el check-in llega igualmente.
 """
 
+import re
+import unicodedata
 from dataclasses import dataclass, field
 from datetime import date, timedelta
 
 from sqlmodel import Session
 
+from app.agent.prompts import human_day
 from app.models import Task
 from app.services import task_service
 from app.services.calendar_service import CalendarService
 from app.timeutil import now_local, utc_naive_to_local
 
-KINDS = ("morning", "evening")
+KINDS = ("morning", "evening")  # los que salen solos cada día (el domingo, el de
+# la noche se convierte en el resumen semanal: ver ``kind_for``)
 
 # Lo que queda en el historial como "turno del usuario" antes del check-in.
 TRIGGER = {
     "morning": "(check-in automático de la mañana)",
     "evening": "(check-in automático de la noche)",
+    "weekly": "(resumen de la semana)",
 }
+
+# Un evento del calendario de Apple es un examen si su título lleva una de
+# estas palabras (sin tildes ni mayúsculas): "Examen de Física", "Parcial 2"…
+EXAM_WORDS = re.compile(r"\b(examen|examenes|parcial|parciales|recuperacion)\b")
 
 INSTRUCTION = {
     "morning": (
@@ -39,7 +48,23 @@ INSTRUCTION = {
         "entregas de mañana. No uses herramientas ni inventes nada que no esté en los "
         "datos. Máximo unas 12 líneas.\n\nDatos:\n{facts}"
     ),
+    "weekly": (
+        "Toca el resumen de la semana. Escribe TÚ el mensaje para Marcos: pregúntale "
+        "en una frase qué tal la semana; luego destaca lo más grande que ha hecho, que "
+        "son sus entregas y exámenes, y reconóceselo con naturalidad (sin exagerar). No "
+        "enumeres tareas sueltas: como mucho di cuántas más ha completado. Después "
+        "cuéntale lo que tiene por delante, separado en exámenes, entregas y tareas, con "
+        "el día de cada cosa, y avisa de lo más urgente. Si un apartado está vacío, "
+        "sáltatelo. No uses herramientas ni inventes nada que no esté en los datos. "
+        "Máximo unas 16 líneas.\n\nDatos:\n{facts}"
+    ),
 }
+
+
+def kind_for(kind: str, today: date) -> str:
+    """El check-in automático que toca: el domingo por la noche, en vez del de
+    cada día, el resumen semanal (el botón "Resumen" sigue dando el diario)."""
+    return "weekly" if kind == "evening" and today.weekday() == 6 else kind
 
 
 @dataclass
@@ -138,3 +163,133 @@ def fallback_text(kind: str, facts: DayFacts) -> str:
     else:
         lines += ["", "¿Cuáles has terminado? Las que no, las muevo a otro día si la entrega lo permite."]
     return "\n".join(lines)
+
+
+# ── Resumen de la semana ────────────────────────────────────────────
+@dataclass
+class WeekFacts:
+    """Lo grande de esta semana (de lunes a hoy) y lo que viene (de mañana
+    al domingo siguiente: el domingo, exactamente la semana que viene)."""
+
+    today: date
+    until: date  # último día de "lo que viene"
+    exams_done: list[str] = field(default_factory=list)
+    deliveries_done: list[Task] = field(default_factory=list)
+    other_done: int = 0  # tareas sin entrega completadas: solo se cuentan
+    overdue: list[Task] = field(default_factory=list)  # entregas pendientes de hoy o antes
+    exams_next: list[str] = field(default_factory=list)
+    deliveries_next: list[Task] = field(default_factory=list)
+    tasks_next: list[Task] = field(default_factory=list)  # sin entrega, planificadas
+
+
+def _plain(text: str) -> str:
+    """Minúsculas y sin tildes, para buscar palabras."""
+    return "".join(c for c in unicodedata.normalize("NFD", text.lower()) if unicodedata.category(c) != "Mn")
+
+
+def is_exam(title: str) -> bool:
+    return bool(EXAM_WORDS.search(_plain(title)))
+
+
+def gather_week(session: Session, calendar: CalendarService) -> WeekFacts:
+    now = now_local()
+    today = now.date()
+    monday = today - timedelta(days=today.weekday())
+    tomorrow = today + timedelta(days=1)
+    week = WeekFacts(today=today, until=monday + timedelta(days=13))
+
+    for task in task_service.list_tasks(session, archived=True):
+        if task.completed_at is None:
+            continue
+        if utc_naive_to_local(task.completed_at).date() < monday:
+            break  # vienen de la más reciente a la más antigua
+        if task.due_date:
+            week.deliveries_done.append(task)
+        else:
+            week.other_done += 1
+
+    for task in task_service.list_tasks(session):
+        if task.due_date:
+            if task.due_date < tomorrow:
+                week.overdue.append(task)
+            elif task.due_date <= week.until:
+                week.deliveries_next.append(task)
+        elif task.planned_date and tomorrow <= task.planned_date <= week.until:
+            week.tasks_next.append(task)
+    week.deliveries_next.sort(key=lambda t: t.due_date)
+    week.tasks_next.sort(key=lambda t: t.planned_date)
+
+    start = now.replace(hour=0, minute=0, second=0, microsecond=0) - timedelta(days=today.weekday())
+    try:
+        for _, ev in calendar.list_events(session, start, start + timedelta(days=14)):
+            if not is_exam(ev.title):
+                continue
+            day = ev.start.date()
+            when = human_day(day, today) + ("" if ev.all_day else f" a las {ev.start:%H:%M}")
+            if day <= today:
+                week.exams_done.append(ev.title)
+            else:
+                week.exams_next.append(f"{ev.title} ({when})")
+    except Exception:  # noqa: BLE001  (el resumen sale aunque falle el calendario)
+        pass
+    return week
+
+
+def _with_day(tasks: list[Task], attr: str, today: date) -> str:
+    """Títulos con su día ("• Práctica de redes (jueves 29 de octubre (en 4 días))")."""
+    return "\n".join(f"  • {t.title} ({human_day(getattr(t, attr), today)})" for t in tasks)
+
+
+def _bullets(items: list[str]) -> str:
+    return "\n".join(f"  • {item}" for item in items)
+
+
+def week_text(week: WeekFacts) -> str:
+    """Resumen de la semana para el LLM."""
+    done = "Exámenes que ha hecho esta semana:\n" + (_bullets(week.exams_done) or "  (ninguno)")
+    done += "\nEntregas que ha completado esta semana:\n" + (_titles(week.deliveries_done) or "  (ninguna)")
+    done += f"\nOtras tareas completadas esta semana (no las nombres): {week.other_done}"
+    ahead = f"Lo que viene, de mañana al {human_day(week.until, week.today)}:"
+    ahead += "\nExámenes:\n" + (_bullets(week.exams_next) or "  (ninguno)")
+    ahead += "\nEntregas:\n" + (_with_day(week.deliveries_next, "due_date", week.today) or "  (ninguna)")
+    ahead += "\nTareas planificadas:\n" + (_with_day(week.tasks_next, "planned_date", week.today) or "  (ninguna)")
+    late = "Entregas pendientes con la fecha ya pasada o de hoy:\n" + (
+        _with_day(week.overdue, "due_date", week.today) or "  (ninguna)"
+    )
+    return "\n\n".join([done, ahead, late])
+
+
+def week_fallback(week: WeekFacts) -> str:
+    """Resumen de la semana si no hay LLM o falla."""
+    lines = ["📊 ¿Qué tal ha ido la semana, Marcos?"]
+    big = [f"Examen: {e}" for e in week.exams_done] + [f"Entrega: {t.title}" for t in week.deliveries_done]
+    if big:
+        lines += ["", "🏆 Lo más grande de esta semana:", _bullets(big)]
+        if week.other_done:
+            lines.append(f"Y {week.other_done} tareas más completadas. ¡Bien hecho!")
+    elif week.other_done:
+        lines += ["", f"🏆 Esta semana has completado {week.other_done} tareas."]
+
+    if week.overdue:
+        lines += ["", "🔴 Entregas pendientes con la fecha ya pasada o de hoy:"]
+        lines.append(_with_day(week.overdue, "due_date", week.today))
+    if week.exams_next or week.deliveries_next or week.tasks_next:
+        lines += ["", "📅 La semana que viene:"]
+        if week.exams_next:
+            lines += ["📝 Exámenes:", _bullets(week.exams_next)]
+        if week.deliveries_next:
+            lines += ["📦 Entregas:", _with_day(week.deliveries_next, "due_date", week.today)]
+        if week.tasks_next:
+            lines += ["✅ Tareas:", _with_day(week.tasks_next, "planned_date", week.today)]
+    else:
+        lines += ["", "📅 La semana que viene no tienes exámenes, entregas ni tareas con fecha."]
+    return "\n".join(lines)
+
+
+def compose(kind: str, session: Session, calendar: CalendarService) -> tuple[str, str]:
+    """(datos para la IA, mensaje si no hay IA) del check-in `kind`."""
+    if kind == "weekly":
+        week = gather_week(session, calendar)
+        return week_text(week), week_fallback(week)
+    facts = gather(session, calendar)
+    return facts_text(facts), fallback_text(kind, facts)

@@ -1,6 +1,6 @@
 """Reglas de planificación y contenido de los check-ins (sin Telegram ni IA)."""
 
-from datetime import timedelta
+from datetime import date, timedelta
 
 from sqlmodel import Session
 
@@ -87,3 +87,46 @@ def test_evening_checkin_celebrates_what_was_done_today(client):
     evening = checkin.fallback_text("evening", facts)
     assert "Hoy has completado:" in evening and "Hecha hoy" in evening
     assert "Hoy has completado" not in checkin.fallback_text("morning", facts)
+
+
+def test_weekly_summary_keeps_the_big_things(client):
+    today = now_local().date()
+    tomorrow = (today + timedelta(days=1)).isoformat()
+
+    delivery = client.post("/api/tasks", json={"title": "Práctica de redes", "due_date": today.isoformat()}).json()
+    client.patch(f"/api/tasks/{delivery['id']}", json={"completed": True})
+    small = client.post("/api/tasks", json={"title": "Comprar folios"}).json()
+    client.patch(f"/api/tasks/{small['id']}", json={"completed": True})
+    client.post("/api/tasks", json={"title": "Memoria de física", "due_date": tomorrow})
+    client.post("/api/tasks", json={"title": "Repasar tema 3", "planned_date": tomorrow})
+    client.post("/api/tasks", json={"title": "Algún día"})
+
+    calendar = get_calendar_service()
+    midnight = now_local().replace(hour=0, minute=0, second=0, microsecond=0)
+    with Session(engine) as session:
+        calendar.create_event(session, "Examen de Álgebra", midnight, all_day=True)
+        calendar.create_event(session, "Parcial de Química", midnight + timedelta(days=1, hours=10))
+        calendar.create_event(session, "Cena con amigos", midnight + timedelta(days=1, hours=21))
+        week = checkin.gather_week(session, calendar)
+
+    assert "Examen de Álgebra" in week.exams_done
+    assert [e for e in week.exams_next if e.startswith("Parcial de Química (mañana a las 10:00")]
+    assert not [e for e in week.exams_done + week.exams_next if "Cena" in e]
+    assert "Práctica de redes" in [t.title for t in week.deliveries_done]
+    assert week.other_done >= 1 and "Comprar folios" not in [t.title for t in week.deliveries_done]
+    assert "Memoria de física" in [t.title for t in week.deliveries_next]
+    assert "Repasar tema 3" in [t.title for t in week.tasks_next]
+
+    # Las tareas sueltas completadas solo se cuentan, no se nombran.
+    for text in (checkin.week_text(week), checkin.week_fallback(week)):
+        assert "Comprar folios" not in text and "Algún día" not in text
+        assert "Práctica de redes" in text and "Memoria de física" in text and "Repasar tema 3" in text
+
+
+def test_sunday_evening_is_the_weekly_summary():
+    sunday = date(2026, 10, 25)
+    assert checkin.kind_for("evening", sunday) == "weekly"
+    assert checkin.kind_for("morning", sunday) == "morning"
+    assert checkin.kind_for("evening", sunday - timedelta(days=1)) == "evening"
+    assert checkin.is_exam("EXÁMEN final de mates") and checkin.is_exam("2º parcial")
+    assert not checkin.is_exam("Examinar el coche")

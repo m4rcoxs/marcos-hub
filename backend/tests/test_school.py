@@ -44,6 +44,57 @@ def test_weighted_mid_course_and_missing_weights(client):
     assert subject["final_grade"] == 6.6
 
 
+def test_needed_to_pass_with_one_exam_left(client):
+    sid = client.post("/api/school/subjects", json={"name": "Economía"}).json()["id"]
+    client.post(f"/api/school/subjects/{sid}/exams", json={"name": "Parcial 1", "grade": 4})
+    client.post(f"/api/school/subjects/{sid}/exams", json={"name": "Parcial 2", "grade": 4.5})
+    subject = client.post(f"/api/school/subjects/{sid}/exams", json={"name": "Final"}).json()
+    final_id = subject["exams"][2]["id"]
+
+    # Media: 15 - 4 - 4,5 = 6,5 en el final.
+    assert subject["needed_to_pass"] == {"exam_id": final_id, "grade": 6.5}
+
+    # Ponderada (20 %, 30 %, 50 %): (500 - 80 - 135) / 50 = 5,7.
+    for exam, weight in zip(subject["exams"], (20, 30, 50)):
+        client.patch(f"/api/school/exams/{exam['id']}", json={"weight": weight})
+    subject = client.patch(f"/api/school/subjects/{sid}", json={"mode": "weighted"}).json()
+    assert subject["needed_to_pass"] == {"exam_id": final_id, "grade": 5.7}
+
+    # Sin peso en el que falta no se puede calcular.
+    subject = client.patch(f"/api/school/exams/{final_id}", json={"weight": None}).json()
+    assert subject["needed_to_pass"] is None
+
+    # Con dos exámenes sin nota, tampoco.
+    client.patch(f"/api/school/exams/{final_id}", json={"weight": 50})
+    subject = client.post(f"/api/school/subjects/{sid}/exams", json={"name": "Trabajo", "weight": 10}).json()
+    assert subject["needed_to_pass"] is None
+
+    # Con todo calificado ya no hace falta.
+    subject = client.patch(f"/api/school/exams/{final_id}", json={"grade": 7}).json()
+    trabajo = subject["exams"][3]["id"]
+    subject = client.patch(f"/api/school/exams/{trabajo}", json={"grade": 7}).json()
+    assert subject["needed_to_pass"] is None
+
+
+def test_needed_to_pass_limits(client):
+    sid = client.post("/api/school/subjects", json={"name": "Dibujo"}).json()["id"]
+    client.post(f"/api/school/subjects/{sid}/exams", json={"name": "Lámina", "grade": 9})
+    subject = client.post(f"/api/school/subjects/{sid}/exams", json={"name": "Examen"}).json()
+    assert subject["needed_to_pass"]["grade"] == 1  # 10 - 9
+
+    client.patch(f"/api/school/exams/{subject['exams'][0]['id']}", json={"grade": 10})
+    client.post(f"/api/school/subjects/{sid}/exams", json={"name": "Otra", "grade": 10})
+    subject = client.get("/api/school/subjects").json()
+    subject = next(s for s in subject if s["id"] == sid)
+    assert subject["needed_to_pass"]["grade"] == 0  # aprobado pase lo que pase
+
+    sid = client.post("/api/school/subjects", json={"name": "Latín"}).json()["id"]
+    client.post(f"/api/school/subjects/{sid}/exams", json={"name": "Parcial", "grade": 0})
+    client.post(f"/api/school/subjects/{sid}/exams", json={"name": "Trabajo", "grade": 1})
+    subject = client.post(f"/api/school/subjects/{sid}/exams", json={"name": "Final"}).json()
+    assert subject["needed_to_pass"]["grade"] == 14  # ni con un 10
+
+
 def test_edit_and_delete(client):
     sid = client.post("/api/school/subjects", json={"name": "Inglés"}).json()["id"]
     subject = client.post(f"/api/school/subjects/{sid}/exams", json={"name": "Oral", "grade": 7}).json()

@@ -234,6 +234,10 @@ function SubjectBody({
   weightsOff,
 }: Pick<BlockProps, "subject" | "actions"> & { weighted: boolean; weightsOff: boolean }) {
   const confirmDelete = useConfirmDelete();
+  // Solo queda un examen sin nota: en gris, lo que hay que sacar para el 5.
+  const needed = subject.needed_to_pass;
+  const neededExam = needed && subject.exams.find((e) => e.id === needed.exam_id);
+  const neededName = neededExam?.name ? `«${neededExam.name}»` : "el examen que falta";
 
   return (
     <div className="pl-9 pt-2">
@@ -279,6 +283,11 @@ function SubjectBody({
                   value={exam.grade}
                   max={10}
                   label={`Nota de ${exam.name || "examen"}`}
+                  hint={
+                    needed?.exam_id === exam.id && needed.grade > 0 && needed.grade <= 10
+                      ? fmt(needed.grade)
+                      : undefined
+                  }
                   onCommit={(grade) => actions.editExam.mutate({ id: exam.id, grade })}
                   className={cn("font-semibold", exam.grade !== null && exam.grade < 5 ? "text-danger" : "text-ink")}
                 />
@@ -307,6 +316,15 @@ function SubjectBody({
               </li>
             ))}
           </ul>
+          {needed && (
+            <p className={cn("mt-2 text-[13px]", needed.grade > 10 ? "text-danger" : "text-muted")}>
+              {needed.grade === 0
+                ? `Ya tienes el aprobado: te vale cualquier nota en ${neededName}.`
+                : needed.grade > 10
+                  ? `Ni con un 10 en ${neededName} llegarías al 5.`
+                  : `Para aprobar necesitas un ${fmt(needed.grade)} en ${neededName}.`}
+            </p>
+          )}
         </div>
       )}
 
@@ -367,18 +385,21 @@ export function TextField({
   );
 }
 
-/** Número (nota o peso). Acepta coma o punto; vacío lo deja sin valor. */
+/** Número (nota o peso). Acepta coma o punto; vacío lo deja sin valor.
+ *  `hint` se ve en gris mientras está vacío (la nota que haría falta). */
 function NumberField({
   value,
   max,
   onCommit,
   label,
+  hint,
   className,
 }: {
   value: number | null;
   max: number;
   onCommit: (value: number | null) => void;
   label: string;
+  hint?: string;
   className?: string;
 }) {
   const shown = value === null ? "" : fmt(value);
@@ -392,7 +413,8 @@ function NumberField({
       aria-label={label}
       aria-invalid={invalid}
       inputMode="decimal"
-      placeholder="–"
+      placeholder={hint ?? "–"}
+      title={hint && `Para aprobar necesitas un ${hint}`}
       onChange={(e) => {
         setDraft(e.target.value);
         setInvalid(parseNumber(e.target.value, max) === undefined);
@@ -410,6 +432,7 @@ function NumberField({
         "w-14 rounded-md bg-fill/60 py-1.5 text-right text-[15px] tabular-nums outline-none ring-accent placeholder:text-faint focus:ring-2",
         "px-2",
         invalid && "ring-2 !ring-danger",
+        hint && "placeholder:font-normal placeholder:text-muted",
         className,
       )}
     />

@@ -159,3 +159,9 @@ def test_command_menu_is_registered_once(client):
     assert asyncio.run(bot.ensure_commands()) is True
     assert asyncio.run(bot.ensure_commands()) is False  # ya registrado: no se repite
     assert calls == ["setMyCommands"]
+
+
+def test_semana_command_sends_the_weekly_summary(client):
+    bot, sent = make_bot()
+    asyncio.run(bot.handle_update(update("/semana")))
+    assert "¿Qué tal ha ido la semana" in sent[-1][1]

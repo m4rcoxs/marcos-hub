@@ -21,12 +21,19 @@ class ExamOut(BaseModel):
     weight: float | None
 
 
+class NeededOut(BaseModel):
+    exam_id: int
+    grade: float
+
+
 class SubjectOut(BaseModel):
     id: int
     name: str
     mode: Literal["average", "weighted"]
     exams: list[ExamOut]
     final_grade: float | None
+    # Lo que hay que sacar en el único examen sin nota para aprobar (o None).
+    needed_to_pass: NeededOut | None
     weight_total: float
 
 

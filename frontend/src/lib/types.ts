@@ -75,6 +75,9 @@ export interface Subject {
   exams: Exam[];
   /** La calcula el servidor con los exámenes que ya tienen nota. */
   final_grade: number | null;
+  /** Si solo queda un examen sin nota: lo que hay que sacar en él para el 5
+   *  (0 = aprobado pase lo que pase; más de 10 = no llega ni con un 10). */
+  needed_to_pass: { exam_id: number; grade: number } | null;
   weight_total: number;
 }
 

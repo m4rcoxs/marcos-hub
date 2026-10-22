@@ -1,5 +1,7 @@
 """Sección Escolar: asignaturas, exámenes y cálculo de la nota final."""
 
+import math
+
 from sqlalchemy import delete
 from sqlmodel import Session, col, func, select
 
@@ -58,6 +60,33 @@ def final_grade(mode: str, exams: list[Exam]) -> float | None:
     return round(sum(e.grade for e in graded) / len(graded), 2)
 
 
+PASS = 5.0
+
+
+def needed_to_pass(mode: str, exams: list[Exam]) -> dict | None:
+    """Nota que hace falta en el ÚNICO examen sin nota para que la final dé
+    un 5. Solo si todos los demás ya están calificados (y, en ponderada, si
+    ese examen tiene peso). ``grade`` va redondeada hacia arriba (sacar eso
+    basta); 0 = aprobado aunque saque un 0; más de 10 = no llega ni con un 10.
+    """
+    pending = [e for e in exams if e.grade is None]
+    graded = [e for e in exams if e.grade is not None]
+    if len(pending) != 1 or not graded:
+        return None
+    missing = pending[0]
+    if mode == "weighted":
+        if not missing.weight:
+            return None
+        weighted = [e for e in graded if e.weight]
+        total = sum(e.weight for e in weighted) + missing.weight
+        needed = (PASS * total - sum(e.grade * e.weight for e in weighted)) / missing.weight
+    else:
+        needed = PASS * (len(graded) + 1) - sum(e.grade for e in graded)
+    # El margen evita que 6,5 se convierta en 6,51 por los decimales de coma flotante.
+    grade = max(0.0, math.ceil(round(needed * 100, 6)) / 100)
+    return {"exam_id": missing.id, "grade": grade}
+
+
 def subject_out(subject: Subject, exams: list[Exam]) -> dict:
     return {
         "id": subject.id,
@@ -67,6 +96,7 @@ def subject_out(subject: Subject, exams: list[Exam]) -> dict:
             {"id": e.id, "name": e.name, "grade": e.grade, "weight": e.weight} for e in exams
         ],
         "final_grade": final_grade(subject.mode, exams),
+        "needed_to_pass": needed_to_pass(subject.mode, exams),
         # Suma de todos los pesos: la interfaz avisa si no llega a 100.
         "weight_total": round(sum(e.weight or 0 for e in exams), 2),
     }

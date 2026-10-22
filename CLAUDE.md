@@ -68,7 +68,11 @@ falso) sí hay bucles: polling de Telegram, sync de iCloud y SSE en vivo.
   círculo para completarlas, y las vencidas quedan arriba en rojo.
 - **Escolar → Notas** (`subject`, `exam`): asignaturas plegables con exámenes;
   nota final por media o ponderada (pesos en %), calculada en el servidor con
-  lo ya calificado ("Hasta ahora").
+  lo ya calificado ("Hasta ahora"). Si solo queda **un** examen sin nota, el
+  servidor calcula `needed_to_pass` (lo que hay que sacar para el 5) y la
+  interfaz lo pinta en gris dentro de su casilla, con una frase debajo.
+  Los exámenes de Notas no tienen fecha: sus fechas están en el Calendario
+  de Apple (eventos con "examen", "parcial" o "recuperación" en el título).
 - **Suscripciones** (`subscription`): una sola lista siempre abierta; cada una
   con precio en euros por mes o por año. Arriba, el gasto total al mes y al año
   (lo calcula el servidor; cada ruta devuelve la lista entera con los totales).
@@ -91,9 +95,12 @@ falso) sí hay bucles: polling de Telegram, sync de iCloud y SSE en vivo.
   y Telegram no pintan markdown) y fechas como una persona ("el sábado 18").
   El contexto lleva fechas legibles (`human_day` en `prompts.py`) y `tidy()` en
   `runner.py` limpia negritas y fechas ISO por si el modelo se las salta.
-- **Telegram**: `/hoy` (check-in de mañana), `/resumen` (de noche) y
-  `/noticias`. El de la mañana termina con los titulares; el de la noche
-  reconoce lo completado ese día. Hay botones fijos bajo el cuadro de escribir
+- **Telegram**: `/hoy` (check-in de mañana), `/resumen` (de noche),
+  `/semana` y `/noticias`. El de la mañana termina con los titulares; el de la
+  noche reconoce lo completado ese día. **El domingo por la noche** el check-in
+  automático es el resumen semanal (`gather_week` en `checkin.py`): de lo hecho,
+  solo entregas y exámenes (las demás tareas solo se cuentan); de lo que viene
+  (hasta el domingo siguiente), exámenes, entregas y tareas planificadas. Hay botones fijos bajo el cuadro de escribir
   (`KEYBOARD`/`BUTTONS` en `telegram.py`, van en cada mensaje a Marcos) y el
   menú "/" de Telegram (`COMMANDS`; el cron lo registra con `setMyCommands`
   cuando cambia `COMMANDS_VERSION`).

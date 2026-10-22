@@ -42,7 +42,9 @@ HELP = (
     "Soy el asistente de tu HUB. Escríbeme con normalidad para gestionar tareas, "
     "suscripciones y notas, o usa los botones de abajo:\n\n"
     "☀️ Hoy – check-in de la mañana ahora\n🌙 Resumen – check-in de la noche ahora\n"
-    "📰 Noticias – los titulares de hoy"
+    "📰 Noticias – los titulares de hoy\n\n"
+    "Los domingos por la noche te mando el resumen de la semana; pídelo cuando "
+    "quieras con /semana."
 )
 
 # Botones fijos bajo el cuadro de escribir: un toque y se ejecuta el comando.
@@ -60,10 +62,11 @@ KEYBOARD = {
 COMMANDS = [
     {"command": "hoy", "description": "Check-in de la mañana: lo que tienes hoy"},
     {"command": "resumen", "description": "Check-in de la noche: cómo ha ido el día"},
+    {"command": "semana", "description": "Resumen de la semana y lo que viene"},
     {"command": "noticias", "description": "Los titulares de hoy"},
     {"command": "ayuda", "description": "Qué puedo hacer"},
 ]
-COMMANDS_VERSION = "1"
+COMMANDS_VERSION = "2"
 COMMANDS_KEY = "telegram.commands_version"
 
 
@@ -177,7 +180,7 @@ class TelegramBot:
             if await asyncio.to_thread(kv_get, key) == today:
                 continue
             try:
-                await self.send_checkin(kind)
+                await self.send_checkin(checkin.kind_for(kind, now.date()))
                 await asyncio.to_thread(kv_set, key, today)
                 sent.append(kind)
             except Exception as exc:  # noqa: BLE001  (se reintenta en la siguiente vuelta)
@@ -223,6 +226,8 @@ class TelegramBot:
             await self.send_checkin("morning")
         elif command == "/resumen":
             await self.send_checkin("evening")
+        elif command == "/semana":
+            await self.send_checkin("weekly")
         elif command == "/noticias":
             await self.send(await asyncio.to_thread(_news_reply))
         else:
@@ -230,12 +235,12 @@ class TelegramBot:
             await self._reply(await asyncio.to_thread(_log_recent))
 
     async def send_checkin(self, kind: str) -> None:
-        facts = await asyncio.to_thread(self._gather)
+        facts, fallback = await asyncio.to_thread(self._compose, kind)
         text = None
         if self._llm is not None:
-            instruction = checkin.INSTRUCTION[kind].format(facts=checkin.facts_text(facts))
+            instruction = checkin.INSTRUCTION[kind].format(facts=facts)
             text = await self._ask([{"role": "user", "content": instruction}])
-        text = text or checkin.fallback_text(kind, facts)
+        text = text or fallback
         if kind == "morning":
             text += await asyncio.to_thread(_headlines)
         await self.send(text)
@@ -275,9 +280,9 @@ class TelegramBot:
         with Session(engine) as session:
             return build_system_prompt(session, self._calendar, channel=CHANNEL)
 
-    def _gather(self) -> checkin.DayFacts:
+    def _compose(self, kind: str) -> tuple[str, str]:
         with Session(engine) as session:
-            return checkin.gather(session, self._calendar)
+            return checkin.compose(kind, session, self._calendar)
 
 
 def _news_reply() -> str:
