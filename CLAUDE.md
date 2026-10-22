@@ -74,11 +74,14 @@ falso) sí hay bucles: polling de Telegram, sync de iCloud y SSE en vivo.
   Hecho = completar (con deshacer); sacar de Hecho = recuperar. Todo pasa por
   `stage` en `useTasks.ts`. Tres columnas si caben (container query
   `@2xl` sobre el sitio disponible); si no, una debajo de otra (Marcos no
-  quiso pestañas en el móvil). Se arrastra entre columnas (dnd-kit
-  `useDraggable`/`useDroppable` + `DragOverlay`; en táctil, mantener pulsado);
-  no se ordena dentro de una columna, sigue el orden de la lista. Tocar una
-  tarea abre su menú; deslizar, como en la lista. En Inicio, las tareas en
-  progreso lo indican bajo el título.
+  quiso pestañas en el móvil). **Mismo aspecto que la lista de Inicio**
+  (filas limpias como `TodoItem`, sin fondos de color: lo pidió Marcos por
+  coherencia). Se ordena arrastrando dentro de cada columna y entre ellas
+  (dnd-kit sortable por columna + `DragOverlay`; mientras se arrastra a otra
+  columna, `preview` la dibuja allí; en táctil, mantener pulsado). Al cambiar
+  de columna se guarda también su sitio (`prevId`/`nextId` en `stage`). Hecho
+  va siempre por hora. Tocar el título abre su menú; deslizar, como en la
+  lista. En Inicio, las tareas en progreso lo indican bajo el título.
 - **Escolar → Notas** (`subject`, `exam`): asignaturas plegables con exámenes;
   nota final por media o ponderada (pesos en %), calculada en el servidor con
   lo ya calificado ("Hasta ahora"). Si solo queda **un** examen sin nota, el

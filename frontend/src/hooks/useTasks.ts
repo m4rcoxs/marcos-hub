@@ -145,14 +145,18 @@ export function useTaskActions() {
 
   // Centro de tareas: pasar una tarea de columna. "Hecho" = completarla (y
   // salir de Hecho = recuperarla). Cambia al instante en las dos listas.
-  type StageVars = { task: Task; to: Stage };
+  // Con prevId/nextId (al soltarla arrastrando) queda entre esas dos tareas.
+  type StageVars = { task: Task; to: Stage; prevId?: number | null; nextId?: number | null };
   const stage = useMutation({
-    mutationFn: ({ task, to }: StageVars) =>
-      api.updateTask(
+    mutationFn: async ({ task, to, prevId = null, nextId = null }: StageVars) => {
+      const saved = await api.updateTask(
         task.id,
         to === "done" ? { completed: true } : { in_progress: to === "doing", ...(task.completed_at && { completed: false }) },
-      ),
-    onMutate: async ({ task, to }: StageVars) => {
+      );
+      if (to === "done" || (prevId === null && nextId === null)) return saved;
+      return api.moveTask(task.id, prevId, nextId);
+    },
+    onMutate: async ({ task, to, prevId = null, nextId = null }: StageVars) => {
       await qc.cancelQueries({ queryKey: ["tasks"] });
       const active = qc.getQueryData<Task[]>(ACTIVE);
       const archived = qc.getQueryData<Task[]>(ARCHIVED);
@@ -163,7 +167,18 @@ export function useTaskActions() {
         qc.setQueryData<Task[]>(ACTIVE, without(active));
         qc.setQueryData<Task[]>(ARCHIVED, [moved, ...without(archived)]);
       } else {
-        const moved = { ...task, in_progress: to === "doing", archived: false, completed_at: null };
+        // Su sitio entre las vecinas, igual que lo calculará el servidor.
+        const prev = active?.find((t) => t.id === prevId)?.position;
+        const next = active?.find((t) => t.id === nextId)?.position;
+        const position =
+          prev !== undefined && next !== undefined
+            ? (prev + next) / 2
+            : prev !== undefined
+              ? prev + 1
+              : next !== undefined
+                ? next - 1
+                : task.position;
+        const moved = { ...task, in_progress: to === "doing", archived: false, completed_at: null, position };
         qc.setQueryData<Task[]>(ARCHIVED, without(archived));
         qc.setQueryData<Task[]>(ACTIVE, [...without(active), moved].sort((a, b) => a.position - b.position));
       }
