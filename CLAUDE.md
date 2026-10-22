@@ -169,6 +169,12 @@ Trampas ya vividas:
   descolocada (en el iPhone, asomando bajo el asistente). El deslizamiento
   (`Swipe.tsx`) va a mano con eventos de toque y solo si empieza en
   horizontal; ordenar usa `TouchSensor` con retardo (mantener pulsado).
+- **Kanban con dnd-kit + `AnimatePresence`**: si una fila sale de una
+  columna y vuelve antes de terminar de irse, React reaprovecha la saliente y
+  dnd-kit da de baja la tarea al desmontarse la otra copia: deja de poder
+  arrastrarse (fue el "no puedo mover en En progreso" de Marcos). Por eso en
+  `TaskBoard.tsx` la tarea soltada se sujeta (`held`) hasta que llegan los
+  datos y cada fila cambia de `key` al cambiar de columna (`keyOf`).
 - Safari no recorta lo que se desplaza dentro de `overflow-hidden` +
   `rounded-*` si el contenedor no crea su propio contexto: añade `isolate`.
 - La barra del asistente es fija con un fondo opaco hasta su borde superior;

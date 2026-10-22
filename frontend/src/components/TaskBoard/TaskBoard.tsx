@@ -25,7 +25,7 @@ import {
 } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { AnimatePresence, motion, MotionConfig } from "motion/react";
-import { useCallback, useMemo, useRef, useState, type PointerEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent, type ReactNode } from "react";
 import { useArchivedTasks, useTaskActions, useTasks, stageOf, type Stage } from "../../hooks/useTasks";
 import { useToday } from "../../hooks/useToday";
 import { cn } from "../../lib/cn";
@@ -74,19 +74,41 @@ export function TaskBoard() {
   }, [active, archived, today]);
 
   // ── Arrastrar ──
-  // Mientras se arrastra a otra columna, la tarea ya se dibuja allí (en
-  // tenue) y las demás le hacen hueco, como al ordenar dentro de una.
+  // `held` es dónde se dibuja la tarea que se mueve: mientras se arrastra
+  // (ya en la otra columna, en tenue, y las demás le hacen hueco) y, al
+  // soltarla, hasta que los datos la tienen ahí. Si entre medias volviera un
+  // instante a su columna de origen, dnd-kit perdería su registro y esa
+  // tarea ya no se podría volver a arrastrar (y además parpadearía).
   const [dragging, setDragging] = useState<Task | null>(null);
-  const [preview, setPreview] = useState<{ stage: Stage; index: number } | null>(null);
+  const [held, setHeld] = useState<{ task: Task; stage: Stage; index: number } | null>(null);
   const shown = useMemo<Columns>(() => {
-    if (!dragging || !preview) return columns;
-    const without = (list: Task[]) => list.filter((t) => t.id !== dragging.id);
+    if (!held) return columns;
+    const without = (list: Task[]) => list.filter((t) => t.id !== held.task.id);
     const next = { todo: without(columns.todo), doing: without(columns.doing), done: without(columns.done) };
-    next[preview.stage].splice(preview.index, 0, dragging);
+    next[held.stage].splice(Math.min(held.index, next[held.stage].length), 0, held.task);
     return next;
-  }, [columns, dragging, preview]);
+  }, [columns, held]);
   const shownRef = useRef(shown);
   shownRef.current = shown;
+
+  // En cuanto los datos ya la tienen donde se soltó, se deja de sujetar.
+  useEffect(() => {
+    if (!held || dragging) return;
+    const index = columns[held.stage].findIndex((t) => t.id === held.task.id);
+    if (held.stage === "done" ? index >= 0 : index === held.index) setHeld(null);
+  }, [columns, held, dragging]);
+
+  // Cada vez que una tarea aparece en otra columna, su fila es nueva (otra
+  // key). Si no, al volver a una columna de la que se estaba yendo, React
+  // reaprovecharía la fila saliente y dnd-kit la daría de baja al terminar
+  // de irse la otra: esa tarea dejaría de poder arrastrarse.
+  const versions = useRef(new Map<number, { stage: Stage; v: number }>());
+  const keyOf = (id: number, stage: Stage) => {
+    const seen = versions.current.get(id);
+    if (!seen) versions.current.set(id, { stage, v: 0 });
+    else if (seen.stage !== stage) versions.current.set(id, { stage, v: seen.v + 1 });
+    return `${id}:${versions.current.get(id)!.v}`;
+  };
 
   const columnOf = (id: UniqueIdentifier): Stage | undefined =>
     isColumn(id) ? id : STAGES.map((s) => s.value).find((s) => shown[s].some((t) => t.id === id));
@@ -118,15 +140,15 @@ export function TaskBoard() {
   );
 
   const all = [...columns.todo, ...columns.doing, ...columns.done];
-  const onDragStart = ({ active: a }: DragStartEvent) => setDragging(all.find((t) => t.id === a.id) ?? null);
-  const stopDragging = () => {
-    setDragging(null);
-    setPreview(null);
-  };
+  const shownAll = [...shown.todo, ...shown.doing, ...shown.done];
+  // La columna en la que se ve ahora (puede que aún sujeta, recién soltada).
+  const placeOf = (task: Task) => (held?.task.id === task.id ? held.stage : stageOf(task));
+
+  const onDragStart = ({ active: a }: DragStartEvent) => setDragging(shownAll.find((t) => t.id === a.id) ?? null);
 
   const onDragOver = ({ active: a, over }: DragOverEvent) => {
     if (!over || !dragging) return;
-    const from = preview?.stage ?? stageOf(dragging);
+    const from = placeOf(dragging);
     const to = columnOf(over.id);
     if (!to || to === from) return; // dentro de la misma columna ya ordena dnd-kit
     const list = shown[to].filter((t) => t.id !== a.id);
@@ -136,27 +158,41 @@ export function TaskBoard() {
       const below = rect && rect.top > over.rect.top + over.rect.height / 2;
       index = list.findIndex((t) => t.id === over.id) + (below ? 1 : 0);
     }
-    setPreview({ stage: to, index });
+    setHeld({ task: dragging, stage: to, index });
+  };
+
+  const onDragCancel = () => {
+    setDragging(null);
+    setHeld(null);
   };
 
   const onDragEnd = ({ over }: DragEndEvent) => {
     const task = dragging;
-    const to = preview?.stage ?? (task && stageOf(task));
-    const list = to ? shown[to] : [];
-    stopDragging();
-    if (!task || !to || !over) return;
+    setDragging(null);
+    if (!task || !over) return setHeld(null);
+    const to = placeOf(task);
 
-    let ordered = list.some((t) => t.id === task.id) ? list : [...list, task];
+    let ordered = shown[to];
     if (!isColumn(over.id) && over.id !== task.id) {
       const target = ordered.findIndex((t) => t.id === over.id);
       if (target >= 0) ordered = arrayMove(ordered, ordered.findIndex((t) => t.id === task.id), target);
     }
     const i = ordered.findIndex((t) => t.id === task.id);
+    const release = { onSettled: () => setHeld(null) };
+
     if (to !== stageOf(task)) {
-      actions.stage.mutate({ task, to, prevId: ordered[i - 1]?.id ?? null, nextId: ordered[i + 1]?.id ?? null });
+      // Hecho va siempre por hora: la recién completada, arriba.
+      setHeld({ task, stage: to, index: to === "done" ? 0 : i });
+      actions.stage.mutate(
+        { task, to, prevId: ordered[i - 1]?.id ?? null, nextId: ordered[i + 1]?.id ?? null },
+        release,
+      );
     } else if (to !== "done" && ordered.some((t, k) => t.id !== columns[to][k]?.id)) {
-      // Hecho va siempre por hora; en las otras dos, el orden se guarda.
-      actions.move.mutate({ id: task.id, ordered });
+      // En Tareas y En progreso, el orden se guarda.
+      setHeld({ task, stage: to, index: i });
+      actions.move.mutate({ id: task.id, ordered }, release);
+    } else {
+      setHeld(null);
     }
   };
 
@@ -178,7 +214,7 @@ export function TaskBoard() {
         onDragStart={onDragStart}
         onDragOver={onDragOver}
         onDragEnd={onDragEnd}
-        onDragCancel={stopDragging}
+        onDragCancel={onDragCancel}
       >
         {/* Tres columnas si caben; si no (móvil, iPad con el menú abierto), una
             debajo de otra. Se mide el sitio que hay, no la pantalla. */}
@@ -205,7 +241,7 @@ export function TaskBoard() {
                     <AnimatePresence initial={false}>
                       {shown[stage].map((task) => (
                         <Tile
-                          key={task.id}
+                          key={keyOf(task.id, stage)}
                           task={task}
                           stage={stage}
                           ghost={dragging?.id === task.id}
