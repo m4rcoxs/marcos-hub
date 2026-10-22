@@ -15,7 +15,7 @@ import {
   type DragStartEvent,
 } from "@dnd-kit/core";
 import { AnimatePresence, motion, MotionConfig } from "motion/react";
-import { useEffect, useMemo, useState, type MouseEvent, type ReactNode } from "react";
+import { useMemo, useState, type MouseEvent, type ReactNode } from "react";
 import { useArchivedTasks, useTaskActions, useTasks, stageOf, type Stage } from "../../hooks/useTasks";
 import { useToday } from "../../hooks/useToday";
 import { cn } from "../../lib/cn";
@@ -24,7 +24,6 @@ import type { Task } from "../../lib/types";
 import { anchorOf, type Anchor } from "../../stores/uiStore";
 import { CalendarIcon, CheckIcon, RotateIcon, TrashIcon } from "../icons";
 import { Popover, useConfirmDelete } from "../Popover";
-import { Segmented } from "../Segmented";
 import { SkeletonRows } from "../Splash";
 import { SwipeBackdrop, useSwipeActions } from "../Swipe";
 import { AddTask } from "../TodoList/AddTask";
@@ -35,32 +34,7 @@ const STAGES: { value: Stage; label: string }[] = [
   { value: "doing", label: "En progreso" },
   { value: "done", label: "Hecho" },
 ];
-const TAB_KEY = "hub-board-tab";
 const COMPLETE_DELAY_MS = 380;
-
-/** En pantallas anchas (iPad, ordenador) se ven las tres columnas y se
- *  arrastra entre ellas; en el móvil, una columna cada vez. */
-const WIDE = "(min-width: 768px)";
-function useWide() {
-  const [wide, setWide] = useState(() => matchMedia(WIDE).matches);
-  useEffect(() => {
-    const query = matchMedia(WIDE);
-    const onChange = () => setWide(query.matches);
-    query.addEventListener("change", onChange);
-    return () => query.removeEventListener("change", onChange);
-  }, []);
-  return wide;
-}
-
-const readTab = (): Stage => {
-  try {
-    const saved = localStorage.getItem(TAB_KEY);
-    if (saved === "todo" || saved === "doing" || saved === "done") return saved;
-  } catch {
-    /* almacenamiento no disponible */
-  }
-  return "todo";
-};
 
 // Primero la columna bajo el puntero; si no hay ninguna, la que más se solape.
 const collision: CollisionDetection = (args) => {
@@ -77,7 +51,6 @@ export function TaskBoard() {
   const actions = useTaskActions();
   const confirmDelete = useConfirmDelete();
   const today = useToday();
-  const wide = useWide();
 
   const columns = useMemo(() => {
     const tasks = active.filter((t) => !t.due_date);
@@ -89,16 +62,6 @@ export function TaskBoard() {
       ),
     } satisfies Record<Stage, Task[]>;
   }, [active, archived, today]);
-
-  const [tab, setTab] = useState<Stage>(readTab);
-  const chooseTab = (next: Stage) => {
-    setTab(next);
-    try {
-      localStorage.setItem(TAB_KEY, next);
-    } catch {
-      /* almacenamiento no disponible */
-    }
-  };
 
   const [menu, setMenu] = useState<{ id: number; anchor: Anchor } | null>(null);
   const all = [...columns.todo, ...columns.doing, ...columns.done];
@@ -114,7 +77,8 @@ export function TaskBoard() {
   // ── Arrastrar entre columnas ──
   const sensors = useSensors(
     useSensor(MouseSensor, { activationConstraint: { distance: 5 } }),
-    // En el iPad, mantener pulsado para arrastrar; deslizar sigue libre.
+    // En táctil, mantener pulsado para arrastrar (como en iOS): deslizar a
+    // los lados sigue libre para completar o borrar, y el scroll no mueve nada.
     useSensor(TouchSensor, { activationConstraint: { delay: 300, tolerance: 8 } }),
     useSensor(KeyboardSensor),
   );
@@ -128,15 +92,6 @@ export function TaskBoard() {
 
   return (
     <MotionConfig reducedMotion="user">
-      <Segmented
-        label="Columna"
-        options={STAGES.map((s) => ({ ...s, label: `${s.label} ${columns[s.value].length || ""}`.trim() }))}
-        value={tab}
-        onChange={chooseTab}
-        stretch
-        className="mb-4 md:hidden"
-      />
-
       <DndContext
         sensors={sensors}
         collisionDetection={collision}
@@ -144,43 +99,45 @@ export function TaskBoard() {
         onDragEnd={onDragEnd}
         onDragCancel={() => setDragging(null)}
       >
-        <div className="grid items-start gap-4 md:grid-cols-3">
-          {STAGES.map(({ value: stage, label }) => (
-            <Column
-              key={stage}
-              stage={stage}
-              label={label}
-              count={columns[stage].length}
-              hidden={!wide && tab !== stage}
-              footer={
-                stage === "done" && (
-                  <p className="px-1 pt-2 text-[12px] text-muted">
-                    Se vacía cada noche a las 00:00. Lo hecho sigue en «Tareas completadas».
-                  </p>
-                )
-              }
-            >
-              {stage === "todo" && <AddTask onAdd={(task) => actions.add.mutate(task)} />}
-              {isLoading && stage !== "done" && <SkeletonRows />}
-              <ul className="space-y-2 pt-2">
-                <AnimatePresence initial={false} mode="popLayout">
-                  {columns[stage].map((task) => (
-                    <Tile
-                      key={task.id}
-                      task={task}
-                      stage={stage}
-                      draggable={wide}
-                      ghost={dragging?.id === task.id}
-                      onOpen={(el) => setMenu({ id: task.id, anchor: anchorOf(el) })}
-                      onAdvance={() => moveTo(task, stage === "done" ? "todo" : "done")}
-                      onDelete={(from) => askDelete(task, from)}
-                    />
-                  ))}
-                </AnimatePresence>
-              </ul>
-              {!isLoading && columns[stage].length === 0 && <Empty stage={stage} />}
-            </Column>
-          ))}
+        {/* Tres columnas si caben; si no (móvil, iPad con el menú abierto), una
+            debajo de otra. Se mide el sitio que hay, no la pantalla. */}
+        <div className="@container">
+          <div className="grid items-start gap-4 @2xl:grid-cols-3">
+            {STAGES.map(({ value: stage, label }) => (
+              <Column
+                key={stage}
+                stage={stage}
+                label={label}
+                count={columns[stage].length}
+                footer={
+                  stage === "done" && (
+                    <p className="px-1 pt-2 text-[12px] text-muted">
+                      Se vacía cada noche a las 00:00. Lo hecho sigue en «Tareas completadas».
+                    </p>
+                  )
+                }
+              >
+                {stage === "todo" && <AddTask onAdd={(task) => actions.add.mutate(task)} />}
+                {isLoading && stage !== "done" && <SkeletonRows />}
+                <ul className="space-y-2 pt-2">
+                  <AnimatePresence initial={false} mode="popLayout">
+                    {columns[stage].map((task) => (
+                      <Tile
+                        key={task.id}
+                        task={task}
+                        stage={stage}
+                        ghost={dragging?.id === task.id}
+                        onOpen={(el) => setMenu({ id: task.id, anchor: anchorOf(el) })}
+                        onAdvance={() => moveTo(task, stage === "done" ? "todo" : "done")}
+                        onDelete={(from) => askDelete(task, from)}
+                      />
+                    ))}
+                  </AnimatePresence>
+                </ul>
+                {!isLoading && columns[stage].length === 0 && <Empty stage={stage} />}
+              </Column>
+            ))}
+          </div>
         </div>
 
         {/* Lo que va pegado al puntero mientras se arrastra */}
@@ -220,14 +177,12 @@ function Column({
   stage,
   label,
   count,
-  hidden,
   footer,
   children,
 }: {
   stage: Stage;
   label: string;
   count: number;
-  hidden: boolean;
   footer?: ReactNode;
   children: ReactNode;
 }) {
@@ -239,7 +194,6 @@ function Column({
       className={cn(
         "card !p-3 transition-shadow duration-200 sm:!p-4",
         isOver && "ring-2 ring-accent/50",
-        hidden && "hidden",
       )}
     >
       <header className="mb-2 flex items-center gap-2 px-1">
@@ -261,8 +215,7 @@ function Empty({ stage }: { stage: Stage }) {
   }[stage];
   return (
     <p className="rounded-xl border border-dashed border-line px-3 py-6 text-center text-[13px] text-muted">
-      {stage === "doing" ? <span className="md:hidden">Pulsa una tarea y elige «Empezar»</span> : null}
-      <span className={stage === "doing" ? "max-md:hidden" : undefined}>{text}</span>
+      {text}
     </p>
   );
 }
@@ -292,7 +245,6 @@ function StageGlyph({ stage, small }: { stage: Stage; small?: boolean }) {
 interface TileProps {
   task: Task;
   stage: Stage;
-  draggable: boolean;
   /** Es la que se está arrastrando: su sitio queda marcado, en tenue. */
   ghost: boolean;
   onOpen: (el: HTMLElement) => void;
@@ -301,8 +253,8 @@ interface TileProps {
   onDelete: (from: Element) => void;
 }
 
-function Tile({ task, stage, draggable, ghost, onOpen, onAdvance, onDelete }: TileProps) {
-  const { attributes, listeners, setNodeRef } = useDraggable({ id: task.id, disabled: !draggable });
+function Tile({ task, stage, ghost, onOpen, onAdvance, onDelete }: TileProps) {
+  const { attributes, listeners, setNodeRef } = useDraggable({ id: task.id });
   const [checking, setChecking] = useState(false);
   const done = stage === "done";
 
@@ -316,6 +268,7 @@ function Tile({ task, stage, draggable, ghost, onOpen, onAdvance, onDelete }: Ti
   const swipe = useSwipeActions<HTMLDivElement>({
     onRight: done ? undefined : advance,
     onLeft: done ? undefined : (row) => onDelete(row),
+    disabled: ghost, // mientras se arrastra, nada de deslizar
   });
 
   return (
@@ -337,7 +290,7 @@ function Tile({ task, stage, draggable, ghost, onOpen, onAdvance, onDelete }: Ti
         {...listeners}
         className={cn(
           "relative touch-manipulation [-webkit-touch-callout:none]",
-          draggable && "cursor-grab active:cursor-grabbing",
+          "cursor-grab active:cursor-grabbing",
           swipe.touch && "select-none",
         )}
       >

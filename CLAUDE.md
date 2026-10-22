@@ -72,11 +72,13 @@ falso) sí hay bucles: polling de Telegram, sync de iCloud y SSE en vivo.
   completadas **hoy** (filtro en el cliente con `useToday`, que cambia a las
   00:00: no se borra nada, lo hecho sigue en "Tareas completadas"). Mover a
   Hecho = completar (con deshacer); sacar de Hecho = recuperar. Todo pasa por
-  `stage` en `useTasks.ts`. Ordenador/iPad: tres columnas y arrastrar entre
-  ellas (dnd-kit `useDraggable`/`useDroppable` + `DragOverlay`; no se ordena
-  dentro de una columna, sigue el orden de la lista). Móvil (< 768 px): una
-  columna con `Segmented`; tocar una tarea abre su menú, deslizar como en la
-  lista. En Inicio, las tareas en progreso lo indican bajo el título.
+  `stage` en `useTasks.ts`. Tres columnas si caben (container query
+  `@2xl` sobre el sitio disponible); si no, una debajo de otra (Marcos no
+  quiso pestañas en el móvil). Se arrastra entre columnas (dnd-kit
+  `useDraggable`/`useDroppable` + `DragOverlay`; en táctil, mantener pulsado);
+  no se ordena dentro de una columna, sigue el orden de la lista. Tocar una
+  tarea abre su menú; deslizar, como en la lista. En Inicio, las tareas en
+  progreso lo indican bajo el título.
 - **Escolar → Notas** (`subject`, `exam`): asignaturas plegables con exámenes;
   nota final por media o ponderada (pesos en %), calculada en el servidor con
   lo ya calificado ("Hasta ahora"). Si solo queda **un** examen sin nota, el
@@ -140,7 +142,8 @@ Comprueba siempre tamaño escritorio y móvil (375 px).
 "Cancelar" por defecto. Es obligatorio en todo lo nuevo que se pueda borrar
 (lo pidió Marcos); nunca `confirm()` del navegador ni "toca dos veces".
 Además, completar y borrar se pueden **deshacer** unos segundos con
-`showToast(mensaje, deshacer)` (`stores/toastStore.ts`): borrar es definitivo
+`showToast(mensaje, deshacer)` (`stores/toastStore.ts`; el aviso lleva un
+círculo con la cuenta atrás y en el móvil se quita bajándolo con el dedo): borrar es definitivo
 en el servidor, así que deshacer vuelve a crear lo borrado. Hazlo igual en lo nuevo.
 
 **Deslizar en el móvil** con `useSwipeActions` + `<SwipeBackdrop>` de
