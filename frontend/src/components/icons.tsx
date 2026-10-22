@@ -52,6 +52,9 @@ export const TrashIcon = (p: SVGProps<SVGSVGElement>) => (
 export const CheckCircleIcon = (p: SVGProps<SVGSVGElement>) => (
   <svg {...base(p)}><circle cx="12" cy="12" r="8.500" /><path d="m8.500 12.300 2.400 2.400 4.600-5" /></svg>
 );
+export const BoardIcon = (p: SVGProps<SVGSVGElement>) => (
+  <svg {...base(p)}><rect x="3.5" y="4" width="17" height="16" rx="3" /><path d="M9.200 4v16M14.800 4v16" /></svg>
+);
 export const PlusIcon = (p: SVGProps<SVGSVGElement>) => (
   <svg {...base(p)}><path d="M12 5v14M5 12h14" /></svg>
 );

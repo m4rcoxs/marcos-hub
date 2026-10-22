@@ -10,6 +10,8 @@ export interface Task {
   planned_date: string | null;
   /** Color de su entrega en el calendario. */
   color: TaskColor;
+  /** Columna "En progreso" del Centro de tareas. */
+  in_progress: boolean;
   position: number;
   completed_at: string | null;
   archived: boolean;

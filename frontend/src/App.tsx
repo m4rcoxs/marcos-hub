@@ -25,6 +25,7 @@ const named = <K extends string>(load: () => Promise<Record<K, React.ComponentTy
 const ArchiveView = named(() => import("./components/Archive/ArchiveView"), "ArchiveView");
 const NewsView = named(() => import("./components/News/NewsView"), "NewsView");
 const Subjects = named(() => import("./components/School/Subjects"), "Subjects");
+const TaskBoard = named(() => import("./components/TaskBoard/TaskBoard"), "TaskBoard");
 const SubscriptionsView = named(() => import("./components/Subscriptions/SubscriptionsView"), "SubscriptionsView");
 const SettingsView = named(() => import("./components/Settings/SettingsView"), "SettingsView");
 
@@ -170,6 +171,13 @@ function Shell() {
                 <p className="text-[13px] font-semibold uppercase tracking-wide text-muted">Escolar</p>
                 <h1 className="mb-6 text-[34px] font-bold leading-tight tracking-tight text-ink">Notas</h1>
                 <Subjects />
+              </div>
+            )}
+            {view === "taskboard" && (
+              <div className="mx-auto max-w-6xl">
+                <p className="text-[13px] font-semibold uppercase tracking-wide text-muted">Escolar</p>
+                <h1 className="mb-6 text-[34px] font-bold leading-tight tracking-tight text-ink">Centro de tareas</h1>
+                <TaskBoard />
               </div>
             )}
             {view === "subscriptions" && <SubscriptionsView />}

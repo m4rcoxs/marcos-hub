@@ -35,7 +35,7 @@ else:
 
 # Súbelo cada vez que cambie el esquema (tabla o columna nueva): es lo que
 # hace que init_db vuelva a revisar la base de datos.
-SCHEMA_VERSION = "5"
+SCHEMA_VERSION = "6"
 _SCHEMA_KEY = "schema_version"
 
 
@@ -85,6 +85,7 @@ def _add_missing_columns() -> None:
     wanted = {
         "planned_date": "DATE",
         "color": "VARCHAR NOT NULL DEFAULT 'orange'",
+        "in_progress": "BOOLEAN NOT NULL DEFAULT FALSE",
     }
     existing = {column["name"] for column in inspect(engine).get_columns("task")}
     for name, definition in wanted.items():

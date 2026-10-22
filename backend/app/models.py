@@ -22,6 +22,8 @@ class Task(SQLModel, table=True):
     planned_date: date | None = None
     # Color con el que su entrega se pinta en el calendario (ver TASK_COLORS).
     color: str = Field(default=DEFAULT_COLOR)
+    # Columna "En progreso" del Centro de tareas (sin completar todavía).
+    in_progress: bool = Field(default=False)
     # Fractional indexing: mover una tarea solo reescribe SU posición.
     position: float = Field(default=0.0, index=True)
     completed_at: NaiveDatetime | None = None

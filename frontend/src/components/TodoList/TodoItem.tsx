@@ -128,7 +128,13 @@ export function TodoItem({ task, onComplete, onRename, onDates, onDelete }: Prop
                 {task.title}
               </span>
               {/* El día ya puesto va bajo el título, para no estrecharlo */}
-              {task.planned_date && <div className="mt-0.5 flex">{plannedChip}</div>}
+              {(task.planned_date || task.in_progress) && (
+                <div className="mt-0.5 flex items-center gap-2">
+                  {/* Está en la columna "En progreso" del Centro de tareas */}
+                  {task.in_progress && <span className="text-[13px] font-medium text-accent">En progreso</span>}
+                  {task.planned_date && plannedChip}
+                </div>
+              )}
             </div>
           )}
 

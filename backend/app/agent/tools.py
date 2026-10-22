@@ -110,6 +110,7 @@ TOOL_SCHEMAS: list[dict] = [
             "notes": _STR,
             "due_date": _DUE,
             "planned_date": _PLANNED,
+            "in_progress": {"type": "boolean", "description": "true = la está haciendo ya"},
         },
         ["task_id"],
     ),
@@ -198,6 +199,7 @@ def task_to_dict(task: Task) -> dict:
         "notes": task.notes,
         "due_date": task.due_date.isoformat() if task.due_date else None,
         "planned_date": task.planned_date.isoformat() if task.planned_date else None,
+        "in_progress": task.in_progress,
         "completed": task.completed_at is not None,
     }
 
@@ -269,8 +271,10 @@ class ToolExecutor:
         )
         return {"task": task_to_dict(task)}
 
-    def _t_update_task(self, s: Session, task_id: int, title=None, notes=None, **dates) -> dict:
-        changes: dict[str, Any] = {"title": title, "notes": notes}
+    def _t_update_task(
+        self, s: Session, task_id: int, title=None, notes=None, in_progress=None, **dates
+    ) -> dict:
+        changes: dict[str, Any] = {"title": title, "notes": notes, "in_progress": in_progress}
         for key in task_service.DATE_FIELDS:
             if key in dates:  # solo las fechas que el modelo ha mencionado
                 changes[key] = _opt_date(dates.pop(key))

@@ -56,6 +56,7 @@ export const api = {
     changes: Partial<{
       title: string;
       completed: boolean;
+      in_progress: boolean;
       due_date: string | null;
       planned_date: string | null;
       color: TaskColor;

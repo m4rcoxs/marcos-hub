@@ -22,6 +22,7 @@ class TaskUpdate(BaseModel):
     due_date: date | None = None
     planned_date: date | None = None
     color: TaskColor | None = None
+    in_progress: bool | None = None
     completed: bool | None = None
 
 
@@ -39,6 +40,7 @@ class TaskOut(BaseModel):
     due_date: date | None
     planned_date: date | None
     color: str
+    in_progress: bool
     position: float
     completed_at: datetime | None
     archived: bool

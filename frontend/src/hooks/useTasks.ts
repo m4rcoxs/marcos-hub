@@ -9,6 +9,10 @@ const ARCHIVED = ["tasks", "archived"] as const;
 export const useTasks = () => useQuery({ queryKey: ACTIVE, queryFn: () => api.listTasks(false) });
 export const useArchivedTasks = () => useQuery({ queryKey: ARCHIVED, queryFn: () => api.listTasks(true) });
 
+/** Columna del Centro de tareas en la que está una tarea. */
+export type Stage = "todo" | "doing" | "done";
+export const stageOf = (task: Task): Stage => (task.completed_at ? "done" : task.in_progress ? "doing" : "todo");
+
 /** Las entregas son tareas con fecha de entrega: el aviso las llama por su nombre. */
 const noun = (task?: Task) => (task?.due_date ? "Entrega" : "Tarea");
 
@@ -69,6 +73,7 @@ export function useTaskActions() {
   const recreate = async (task: Task, prevId: number | null, nextId: number | null) => {
     const { title, notes, planned_date, due_date, color } = task;
     const created = await api.createTask({ title, notes, planned_date, due_date, color });
+    if (task.in_progress) await api.updateTask(created.id, { in_progress: true }).catch(() => {});
     if (prevId !== null || nextId !== null) await api.moveTask(created.id, prevId, nextId).catch(() => {});
     return created;
   };
@@ -138,5 +143,45 @@ export function useTaskActions() {
     onSettled: refresh,
   });
 
-  return { add, rename, setDates, complete, remove, move, restore, removeArchived };
+  // Centro de tareas: pasar una tarea de columna. "Hecho" = completarla (y
+  // salir de Hecho = recuperarla). Cambia al instante en las dos listas.
+  type StageVars = { task: Task; to: Stage };
+  const stage = useMutation({
+    mutationFn: ({ task, to }: StageVars) =>
+      api.updateTask(
+        task.id,
+        to === "done" ? { completed: true } : { in_progress: to === "doing", ...(task.completed_at && { completed: false }) },
+      ),
+    onMutate: async ({ task, to }: StageVars) => {
+      await qc.cancelQueries({ queryKey: ["tasks"] });
+      const active = qc.getQueryData<Task[]>(ACTIVE);
+      const archived = qc.getQueryData<Task[]>(ARCHIVED);
+      const without = (list?: Task[]) => (list ?? []).filter((t) => t.id !== task.id);
+      if (to === "done") {
+        // Mismo formato que el servidor: UTC sin la "Z".
+        const moved = { ...task, in_progress: false, archived: true, completed_at: new Date().toISOString().slice(0, -1) };
+        qc.setQueryData<Task[]>(ACTIVE, without(active));
+        qc.setQueryData<Task[]>(ARCHIVED, [moved, ...without(archived)]);
+      } else {
+        const moved = { ...task, in_progress: to === "doing", archived: false, completed_at: null };
+        qc.setQueryData<Task[]>(ARCHIVED, without(archived));
+        qc.setQueryData<Task[]>(ACTIVE, [...without(active), moved].sort((a, b) => a.position - b.position));
+      }
+      return { active, archived };
+    },
+    onError: (_e, _v, ctx) => {
+      if (ctx?.active) qc.setQueryData(ACTIVE, ctx.active);
+      if (ctx?.archived) qc.setQueryData(ARCHIVED, ctx.archived);
+    },
+    onSuccess: (_saved, { task, to }) => {
+      if (to !== "done") return;
+      // Deshacer la devuelve a la columna de la que venía.
+      showToast(`${noun(task)} completada`, () => {
+        api.updateTask(task.id, { completed: false, in_progress: task.in_progress }).finally(refresh);
+      });
+    },
+    onSettled: refresh,
+  });
+
+  return { add, rename, setDates, complete, remove, move, restore, removeArchived, stage };
 }

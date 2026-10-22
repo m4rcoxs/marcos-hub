@@ -123,6 +123,7 @@ def build_context(session: Session, calendar: CalendarService) -> str:
             f"  - [id {t.id}] {t.title}"
             + (f" · planificada {human_day(t.planned_date, now.date())}" if t.planned_date else "")
             + (f" · ENTREGA {human_day(t.due_date, now.date())}" if t.due_date else "")
+            + (" · en progreso" if t.in_progress else "")
             for t in tasks
         ]
     else:

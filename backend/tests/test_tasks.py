@@ -36,3 +36,19 @@ def test_task_lifecycle(client):
     client.patch(f"/api/tasks/{b['id']}", json={"completed": False})
     assert client.delete(f"/api/tasks/{b['id']}").status_code == 204
     assert client.patch(f"/api/tasks/{b['id']}", json={"title": "x"}).status_code == 404
+
+
+def test_in_progress_column(client):
+    """Centro de tareas: "En progreso" es un estado de la tarea pendiente; al
+    completarla deja de estarlo, y si se recupera puede volver a él."""
+    task = client.post("/api/tasks", json={"title": "Resumen tema 4"}).json()
+    assert task["in_progress"] is False
+
+    task = client.patch(f"/api/tasks/{task['id']}", json={"in_progress": True}).json()
+    assert task["in_progress"] is True and task["completed_at"] is None
+
+    done = client.patch(f"/api/tasks/{task['id']}", json={"completed": True}).json()
+    assert done["archived"] and done["in_progress"] is False
+
+    back = client.patch(f"/api/tasks/{task['id']}", json={"completed": False, "in_progress": True}).json()
+    assert not back["archived"] and back["in_progress"] is True

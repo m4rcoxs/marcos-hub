@@ -52,3 +52,15 @@ def test_news_headlines_only_titles(client):
     items = [{"title": "Titular", "category": "Economía", "summary": "Largo…", "link": "https://x", "source": "M"}]
     kv_set(news_service.DIGEST_KEY, json.dumps({"date": "2026-10-14", "items": items}))
     assert run("news_headlines")["headlines"] == [{"category": "Economía", "title": "Titular"}]
+
+
+def test_agent_can_mark_a_task_in_progress(client):
+    import asyncio
+
+    from app.agent.tools import ToolExecutor
+    from app.services.calendar_service import get_calendar_service
+
+    run = lambda name, **args: asyncio.run(ToolExecutor(get_calendar_service()).execute(name, args))  # noqa: E731
+    task = run("add_task", title="Leer el tema 2")["task"]
+    updated = run("update_task", task_id=task["id"], in_progress=True)["task"]
+    assert updated["in_progress"] is True and updated["title"] == "Leer el tema 2"

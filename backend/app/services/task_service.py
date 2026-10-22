@@ -96,6 +96,7 @@ def update_task(session: Session, task_id: int, **changes) -> Task:
     if completed is True:
         task.completed_at = now_utc()
         task.archived = True
+        task.in_progress = False  # hecha: ya no está "en progreso"
     elif completed is False:
         task.completed_at = None
         task.archived = False

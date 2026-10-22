@@ -66,6 +66,17 @@ falso) sí hay bucles: polling de Telegram, sync de iCloud y SSE en vivo.
   crean con el "+" del calendario y se gestionan con un menú emergente al
   pulsarlas en el calendario; en "Próximos" llevan su barra de color y un
   círculo para completarlas, y las vencidas quedan arriba en rojo.
+- **Escolar → Centro de tareas** (`components/TaskBoard/TaskBoard.tsx`): kanban
+  con las MISMAS tareas de la tarjeta "Tareas" (sin entregas; Marcos no las
+  quiere ahí). Columnas: Tareas, En progreso (`task.in_progress`) y Hecho =
+  completadas **hoy** (filtro en el cliente con `useToday`, que cambia a las
+  00:00: no se borra nada, lo hecho sigue en "Tareas completadas"). Mover a
+  Hecho = completar (con deshacer); sacar de Hecho = recuperar. Todo pasa por
+  `stage` en `useTasks.ts`. Ordenador/iPad: tres columnas y arrastrar entre
+  ellas (dnd-kit `useDraggable`/`useDroppable` + `DragOverlay`; no se ordena
+  dentro de una columna, sigue el orden de la lista). Móvil (< 768 px): una
+  columna con `Segmented`; tocar una tarea abre su menú, deslizar como en la
+  lista. En Inicio, las tareas en progreso lo indican bajo el título.
 - **Escolar → Notas** (`subject`, `exam`): asignaturas plegables con exámenes;
   nota final por media o ponderada (pesos en %), calculada en el servidor con
   lo ya calificado ("Hasta ahora"). Si solo queda **un** examen sin nota, el
@@ -173,6 +184,10 @@ Trampas ya vividas:
 - Al editar código con barras invertidas (`\n`, expresiones regulares), usa
   la herramienta Edit: los heredocs de la terminal de este equipo convierten
   `\\` en `\` y rompen las cadenas.
+- El panel de navegador de la app de escritorio, si está oculto, pausa las
+  animaciones: la capa invisible de un menú (`Popover`) que se está cerrando
+  se queda encima y se traga el siguiente clic. No es un fallo de la web;
+  para probar menús y arrastres usa Edge headless por CDP.
 - Vite a veces se queda con una versión vieja de un archivo tras varias
   ediciones seguidas: si el navegador muestra un error que no cuadra con el
   código, toca el archivo (`LastWriteTime`) y recarga.

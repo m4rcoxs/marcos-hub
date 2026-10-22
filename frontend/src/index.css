@@ -19,6 +19,9 @@
   --color-accent: #007aff;
   --color-accent-soft: #e3f0ff;
   --color-danger: #ff3b30;
+  /* Lo hecho (Centro de tareas): el verde de sistema, sea cual sea el acento. */
+  --color-success: #34c759;
+  --color-success-soft: #e5f7ea;
   /* Los eventos del calendario de Apple: siempre azules, aunque se cambie
      el color de la app (el acento). */
   --color-event: #007aff;
@@ -115,6 +118,8 @@
   --color-accent: #0a84ff;
   --color-accent-soft: #0f2a47;
   --color-danger: #ff453a;
+  --color-success: #30d158;
+  --color-success-soft: #13291a;
   --color-event: #0a84ff;
   --color-event-soft: #0f2a47;
 }
