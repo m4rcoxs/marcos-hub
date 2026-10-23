@@ -23,6 +23,7 @@ export function useServerEvents() {
         if (type === "calendar.changed") qc.invalidateQueries({ queryKey: ["events"] });
         if (type === "school.changed") qc.invalidateQueries({ queryKey: ["school"] });
         if (type === "subscriptions.changed") qc.invalidateQueries({ queryKey: ["subscriptions"] });
+        if (type === "habits.changed") qc.invalidateQueries({ queryKey: ["habits"] });
       } catch {
         /* mensaje no válido: se ignora */
       }

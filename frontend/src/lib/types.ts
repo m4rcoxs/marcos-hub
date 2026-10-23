@@ -128,3 +128,32 @@ export interface Preferences {
   /** Vistas del menú lateral en el orden elegido; vacío = el de siempre. */
   menu_order: string[];
 }
+
+/** En qué check-in de Telegram se pregunta: el sueño, al despertar; el resto, por la noche. */
+export type HabitAsk = "morning" | "evening";
+
+export interface Habit {
+  id: number;
+  name: string;
+  color: TaskColor;
+  /** Días a la semana para cerrar el anillo (1-7). */
+  goal: number;
+  ask: HabitAsk;
+  /** Días cumplidos de la semana pedida (YYYY-MM-DD). */
+  days: string[];
+  /** Días seguidos cumplidos hasta hoy (o hasta ayer, si hoy aún no). */
+  streak: number;
+}
+
+/** Lo devuelven todas las rutas de hábitos: la semana que se está viendo. */
+export interface HabitWeek {
+  today: string;
+  /** Lunes de la semana. */
+  week_start: string;
+  habits: Habit[];
+  /** Energía de cada día: 1 = sin ganas de nada, 5 = enérgico. */
+  mood: Record<string, number>;
+  mood_average: number | null;
+}
+
+export type NewHabit = Pick<Habit, "name"> & Partial<Pick<Habit, "color" | "goal" | "ask" | "days">>;

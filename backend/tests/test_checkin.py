@@ -70,7 +70,7 @@ def test_checkin_flags_deliveries(client):
     assert facts.undated >= 1
 
     morning = checkin.fallback_text("morning", facts)
-    assert "dormido" in morning and "no se puede posponer más" in morning
+    assert "Buenos días" in morning and "no se puede posponer más" in morning
     assert "Algún día" not in morning
     assert "terminado" in checkin.fallback_text("evening", facts)
 

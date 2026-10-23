@@ -1,0 +1,512 @@
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { useEffect, useState } from "react";
+import { useHabitActions, useHabits } from "../../hooks/useHabits";
+import { useToday } from "../../hooks/useToday";
+import { cn } from "../../lib/cn";
+import { addDays, fmtRange, isoDate, sameDay, startOfWeek } from "../../lib/dates";
+import { TASK_COLORS } from "../../lib/taskDays";
+import type { Habit, HabitAsk, HabitWeek } from "../../lib/types";
+import { anchorOf, type Anchor } from "../../stores/uiStore";
+import { CheckIcon, ChevronLeft, ChevronRight, TrashIcon, XIcon } from "../icons";
+import { Popover, useConfirmDelete } from "../Popover";
+import { Segmented } from "../Segmented";
+import { SkeletonRows } from "../Splash";
+import { SwipeBackdrop, useSwipeActions } from "../Swipe";
+import { ColorDots } from "../TodoList/ColorDots";
+
+const LETTERS = ["L", "M", "X", "J", "V", "S", "D"];
+const WEEKDAYS = ["lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo"];
+const MOODS = [
+  { value: 1, emoji: "😩", label: "Sin ganas de nada" },
+  { value: 2, emoji: "😕", label: "Flojo" },
+  { value: 3, emoji: "😐", label: "Normal" },
+  { value: 4, emoji: "🙂", label: "Con energía" },
+  { value: 5, emoji: "⚡️", label: "Enérgico" },
+];
+const ASKS: { value: HabitAsk; label: string }[] = [
+  { value: "morning", label: "Mañana" },
+  { value: "evening", label: "Noche" },
+];
+const GOALS = [1, 2, 3, 4, 5, 6, 7].map((n) => ({ value: String(n), label: String(n) }));
+
+const spring = { type: "spring", bounce: 0, duration: 0.9 } as const;
+const progressOf = (h: Habit) => Math.min(h.days.length / h.goal, 1);
+const decimal = (n: number) => n.toLocaleString("es-ES", { maximumFractionDigits: 1 });
+
+/** Hábitos: cada uno es un anillo, como los de Actividad del Apple Watch, que
+ *  se cierra al cumplirlo los días de su objetivo en la semana. Debajo, la
+ *  energía de cada día (del 1 al 5) y la lista para marcar los días. Telegram
+ *  pregunta lo mismo en los check-ins, así que se rellena solo. */
+export function HabitsView() {
+  const today = useToday();
+  const [weekStart, setWeekStart] = useState(() => startOfWeek(today));
+  const week = isoDate(weekStart);
+  const { data, isLoading } = useHabits(week);
+  const actions = useHabitActions(week);
+  const confirmDelete = useConfirmDelete();
+  const [menu, setMenu] = useState<{ id: number; anchor: Anchor } | null>(null);
+  const [name, setName] = useState("");
+
+  const current = startOfWeek(today);
+  const isCurrent = sameDay(weekStart, current);
+  const weeksAgo = Math.round((current.getTime() - weekStart.getTime()) / (7 * 864e5));
+  const title = isCurrent ? "Esta semana" : weeksAgo === 1 ? "La semana pasada" : fmtRange(weekStart, addDays(weekStart, 6));
+  const habits = data?.habits ?? [];
+  const menuHabit = menu && habits.find((h) => h.id === menu.id);
+
+  const askDelete = (habit: Habit, from: Element) =>
+    confirmDelete.ask(from, {
+      title: `¿Eliminar «${habit.name}»?`,
+      message: "Se borrarán también los días que llevas marcados.",
+      onConfirm: () => actions.remove.mutate(habit.id),
+    });
+
+  return (
+    <div className="mx-auto max-w-4xl">
+      <p className="text-[13px] font-semibold uppercase tracking-wide text-muted">
+        Hábitos · {fmtRange(weekStart, addDays(weekStart, 6))}
+      </p>
+      <div className="mb-6 flex items-center justify-between gap-3">
+        <h1 className="text-[34px] font-bold leading-tight tracking-tight text-ink">{title}</h1>
+        <div className="flex shrink-0 items-center gap-1">
+          {!isCurrent && (
+            <button
+              onClick={() => setWeekStart(current)}
+              className="mr-1 rounded-full bg-fill px-3 py-1.5 text-[15px] font-medium text-accent active:opacity-60"
+            >
+              Hoy
+            </button>
+          )}
+          <button
+            onClick={() => setWeekStart(addDays(weekStart, -7))}
+            aria-label="Semana anterior"
+            className="grid size-11 place-items-center rounded-full text-accent active:bg-fill pointer-fine:hover:bg-fill/70"
+          >
+            <ChevronLeft width={22} height={22} />
+          </button>
+          <button
+            onClick={() => setWeekStart(addDays(weekStart, 7))}
+            disabled={isCurrent}
+            aria-label="Semana siguiente"
+            className="grid size-11 place-items-center rounded-full text-accent active:bg-fill disabled:text-faint pointer-fine:hover:bg-fill/70 disabled:hover:bg-transparent"
+          >
+            <ChevronRight width={22} height={22} />
+          </button>
+        </div>
+      </div>
+
+      <div className="grid items-start gap-5 lg:grid-cols-2">
+        <RingsCard habits={habits} loading={isLoading} />
+        {data && <EnergyCard data={data} today={today} onSet={(day, value) => actions.setMood.mutate({ day, value })} />}
+      </div>
+
+      <section className="card mt-5">
+        <h2 className="mb-1 text-[20px] font-bold tracking-tight text-ink">Tus hábitos</h2>
+        {isLoading && <SkeletonRows />}
+        {!isLoading && habits.length === 0 && (
+          <p className="py-6 text-center text-[15px] text-muted">Añade un hábito para empezar a cerrar anillos.</p>
+        )}
+        {habits.length > 0 && (
+          <ul className="divide-y divide-line">
+            {habits.map((habit) => (
+              <HabitRow
+                key={habit.id}
+                habit={habit}
+                weekStart={weekStart}
+                today={today}
+                current={isCurrent}
+                onToggle={(day, done) => actions.toggleDay.mutate({ id: habit.id, day, done })}
+                onOpen={(from) => setMenu({ id: habit.id, anchor: anchorOf(from) })}
+                onDelete={(from) => askDelete(habit, from)}
+              />
+            ))}
+          </ul>
+        )}
+
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (!name.trim()) return;
+            // Un color que aún no tenga ningún otro, para que cada anillo se distinga.
+            const used = new Set(habits.map((h) => h.color));
+            const color = TASK_COLORS.find((c) => !used.has(c.value))?.value ?? "green";
+            actions.add.mutate({ name: name.trim(), color, goal: 5 });
+            setName("");
+          }}
+          className={cn("flex items-center gap-3 px-1 pt-3", habits.length > 0 && "border-t border-line")}
+        >
+          <span className="grid size-[22px] shrink-0 place-items-center text-2xl font-light leading-none text-accent">
+            +
+          </span>
+          <input
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            placeholder="Añadir hábito"
+            enterKeyHint="done"
+            maxLength={120}
+            className="w-full bg-transparent py-1.5 text-[15px] text-ink outline-none placeholder:text-muted"
+          />
+          {name.trim() && (
+            <button type="submit" className="text-[15px] font-semibold text-accent active:opacity-60">
+              Añadir
+            </button>
+          )}
+        </form>
+      </section>
+
+      <AnimatePresence>
+        {menu && menuHabit && (
+          <Popover key={menu.id} anchor={menu.anchor} onClose={() => setMenu(null)} label={menuHabit.name}>
+            <HabitMenu
+              habit={menuHabit}
+              onChange={(changes) => actions.edit.mutate({ id: menuHabit.id, ...changes })}
+              onDelete={(from) => {
+                askDelete(menuHabit, from);
+                setMenu(null);
+              }}
+            />
+          </Popover>
+        )}
+      </AnimatePresence>
+      {confirmDelete.dialog}
+    </div>
+  );
+}
+
+// ── Anillos ─────────────────────────────────────────────────────────
+/** Anillos concéntricos, el primer hábito por fuera. La pista es el mismo
+ *  color, tenue; el progreso entra girando desde arriba. */
+function Rings({ habits, size, stroke: fixed }: { habits: Habit[]; size: number; stroke?: number }) {
+  const reduceMotion = useReducedMotion();
+  const R = size / 2;
+  const gap = fixed ? 0 : 2.5;
+  // Grosor para que quepan todos dejando un hueco en el centro.
+  const stroke = fixed ?? Math.max(6, Math.min(18, (R * 0.84) / Math.max(habits.length, 1) - gap));
+
+  return (
+    <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} aria-hidden className="shrink-0">
+      {habits.map((h, i) => {
+        const r = R - stroke / 2 - i * (stroke + gap);
+        if (r < stroke / 2) return null;
+        const progress = progressOf(h);
+        return (
+          <g key={h.id} data-task-color={h.color} transform={`rotate(-90 ${R} ${R})`}>
+            <circle cx={R} cy={R} r={r} fill="none" stroke="var(--tc-solid)" strokeOpacity={0.2} strokeWidth={stroke} />
+            <motion.circle
+              cx={R}
+              cy={R}
+              r={r}
+              fill="none"
+              stroke="var(--tc-solid)"
+              strokeWidth={stroke}
+              strokeLinecap="round"
+              initial={{ pathLength: 0, opacity: 0 }}
+              animate={{ pathLength: progress, opacity: progress > 0 ? 1 : 0 }}
+              transition={reduceMotion ? { duration: 0 } : spring}
+            />
+          </g>
+        );
+      })}
+    </svg>
+  );
+}
+
+function RingsCard({ habits, loading }: { habits: Habit[]; loading: boolean }) {
+  const closed = habits.filter((h) => h.days.length >= h.goal).length;
+  return (
+    <section className="card">
+      <div className="mb-3 flex items-baseline justify-between gap-3">
+        <h2 className="text-[20px] font-bold tracking-tight text-ink">Anillos</h2>
+        {habits.length > 0 && (
+          <span className="text-[13px] font-medium tabular-nums text-muted">
+            {closed} de {habits.length} cerrados
+          </span>
+        )}
+      </div>
+      {loading ? (
+        <SkeletonRows />
+      ) : habits.length === 0 ? (
+        <p className="py-6 text-center text-[15px] text-muted">Sin hábitos todavía.</p>
+      ) : (
+        <div className="flex items-center gap-5">
+          <Rings habits={habits} size={148} />
+          <ul className="min-w-0 flex-1 space-y-2.5">
+            {habits.map((h) => (
+              <li key={h.id} data-task-color={h.color} className="min-w-0">
+                <p className="text-[13px] font-medium leading-snug text-ink">{h.name}</p>
+                <p className="flex items-center gap-1 text-[15px] font-semibold tabular-nums text-[var(--tc)]">
+                  {h.days.length}/{h.goal} días
+                  {h.days.length >= h.goal && <CheckIcon width={15} height={15} aria-label="Anillo cerrado" />}
+                </p>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </section>
+  );
+}
+
+// ── Energía ─────────────────────────────────────────────────────────
+function EnergyCard({
+  data,
+  today,
+  onSet,
+}: {
+  data: HabitWeek;
+  today: Date;
+  onSet: (day: string, value: number | null) => void;
+}) {
+  const start = new Date(`${data.week_start}T00:00:00`);
+  const days = Array.from({ length: 7 }, (_, i) => addDays(start, i));
+  // Se apunta el día elegido: hoy, o el último de la semana si es una pasada.
+  const fallback = days.find((d) => sameDay(d, today)) ?? days[6];
+  const [picked, setPicked] = useState(isoDate(fallback));
+  useEffect(() => setPicked(isoDate(fallback)), [data.week_start]); // eslint-disable-line react-hooks/exhaustive-deps
+  const pickedDate = new Date(`${picked}T00:00:00`);
+  const value = data.mood[picked] ?? null;
+  const question = sameDay(pickedDate, today)
+    ? "¿Cómo vas de energía hoy?"
+    : `¿Cómo fue el ${WEEKDAYS[(pickedDate.getDay() + 6) % 7]} ${pickedDate.getDate()}?`;
+
+  return (
+    <section className="card">
+      <div className="mb-3 flex items-baseline justify-between gap-3">
+        <h2 className="text-[20px] font-bold tracking-tight text-ink">Energía</h2>
+        {data.mood_average !== null && (
+          <span className="text-[13px] font-medium tabular-nums text-muted">Media {decimal(data.mood_average)} de 5</span>
+        )}
+      </div>
+
+      {/* La semana: una barra por día. Tocar un día lo elige para apuntarlo. */}
+      <div className="grid grid-cols-7 gap-1" role="group" aria-label="Energía de la semana">
+        {days.map((day, i) => {
+          const iso = isoDate(day);
+          const v = data.mood[iso];
+          const future = day > today;
+          return (
+            <button
+              key={iso}
+              disabled={future}
+              onClick={() => setPicked(iso)}
+              aria-pressed={iso === picked}
+              aria-label={`${WEEKDAYS[i]} ${day.getDate()}: ${v ? `${v} de 5` : "sin apuntar"}`}
+              className={cn(
+                "flex flex-col items-center gap-1 rounded-xl pb-1.5 pt-2 transition-colors disabled:opacity-35",
+                iso === picked ? "bg-accent-soft" : "pointer-fine:hover:bg-fill/70",
+              )}
+            >
+              <span className="flex h-14 items-end">
+                {v ? (
+                  <motion.span
+                    className="w-3 rounded-full bg-accent"
+                    initial={false}
+                    animate={{ height: 8 + (v - 1) * 12 }}
+                    transition={{ type: "spring", bounce: 0, duration: 0.4 }}
+                  />
+                ) : (
+                  <span className="h-1 w-3 rounded-full bg-faint" />
+                )}
+              </span>
+              <span
+                className={cn(
+                  "text-[12px] tabular-nums",
+                  sameDay(day, today) ? "font-bold text-accent" : "font-medium text-muted",
+                )}
+              >
+                {LETTERS[i]}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+
+      <p className="mb-2 mt-4 text-[15px] font-semibold text-ink">{question}</p>
+      <div className="grid grid-cols-5 gap-1.5" role="radiogroup" aria-label={question}>
+        {MOODS.map((m) => {
+          const active = value === m.value;
+          return (
+            <button
+              key={m.value}
+              role="radio"
+              aria-checked={active}
+              aria-label={`${m.value}: ${m.label}`}
+              title={m.label}
+              // Tocar el elegido otra vez lo quita.
+              onClick={() => onSet(picked, active ? null : m.value)}
+              className={cn(
+                "flex min-h-12 flex-col items-center justify-center rounded-xl text-[13px] font-semibold tabular-nums transition-colors active:scale-95",
+                active ? "bg-accent text-white" : "bg-fill/70 text-ink pointer-fine:hover:bg-fill",
+              )}
+            >
+              <span className="text-[19px] leading-none">{m.emoji}</span>
+              <span className="mt-0.5">{m.value}</span>
+            </button>
+          );
+        })}
+      </div>
+      <div className="mt-1.5 flex justify-between text-[12px] text-muted">
+        <span>Sin ganas de nada</span>
+        <span>Enérgico</span>
+      </div>
+    </section>
+  );
+}
+
+// ── Lista ───────────────────────────────────────────────────────────
+function HabitRow({
+  habit,
+  weekStart,
+  today,
+  current,
+  onToggle,
+  onOpen,
+  onDelete,
+}: {
+  habit: Habit;
+  weekStart: Date;
+  today: Date;
+  /** La racha es la de hoy: en semanas pasadas no se enseña. */
+  current: boolean;
+  onToggle: (day: string, done: boolean) => void;
+  onOpen: (from: Element) => void;
+  onDelete: (from: Element) => void;
+}) {
+  // En el móvil, deslizar a la izquierda pide borrarlo (la ✕ sigue para el ordenador).
+  const swipe = useSwipeActions<HTMLDivElement>({ onLeft: onDelete });
+  const done = new Set(habit.days);
+  const days = Array.from({ length: 7 }, (_, i) => addDays(weekStart, i));
+  const details = [
+    `${habit.days.length} de ${habit.goal} días`,
+    current && habit.streak >= 2 && `🔥 ${habit.streak} días seguidos`,
+  ].filter(Boolean);
+
+  return (
+    // isolate: sin él, Safari no recorta bien la fila mientras se desliza.
+    <li className="relative isolate overflow-hidden">
+      {swipe.touch && <SwipeBackdrop x={swipe.x} remove className="" />}
+      <motion.div
+        ref={swipe.ref}
+        style={{ x: swipe.x }}
+        data-task-color={habit.color}
+        className="group relative flex flex-col gap-2.5 bg-surface py-3 sm:flex-row sm:items-center sm:gap-4"
+      >
+        <div className="flex min-w-0 flex-1 items-center gap-3">
+          <Rings habits={[habit]} size={30} stroke={5} />
+          <button onClick={(e) => onOpen(e.currentTarget)} className="min-w-0 flex-1 text-left active:opacity-60">
+            <span className="block truncate text-[15px] font-medium text-ink">{habit.name}</span>
+            <span className="block truncate text-[13px] tabular-nums text-muted">{details.join(" · ")}</span>
+          </button>
+          <button
+            onClick={(e) => onDelete(e.currentTarget)}
+            aria-label={`Borrar ${habit.name}`}
+            className="grid w-6 shrink-0 place-items-center text-faint transition hover:text-danger pointer-fine:opacity-0 pointer-fine:group-hover:opacity-100 pointer-fine:focus:opacity-100"
+          >
+            <XIcon width={16} height={16} />
+          </button>
+        </div>
+
+        {/* Los 7 días: la letra mientras no se cumple, ✓ al cumplirlo. */}
+        <div className="grid grid-cols-7 gap-1 sm:flex sm:gap-1.5">
+          {days.map((day, i) => {
+            const iso = isoDate(day);
+            const on = done.has(iso);
+            const isToday = sameDay(day, today);
+            return (
+              <button
+                key={iso}
+                disabled={day > today}
+                onClick={() => onToggle(iso, !on)}
+                aria-pressed={on}
+                aria-label={`${habit.name}, ${WEEKDAYS[i]} ${day.getDate()}`}
+                className="grid h-11 place-items-center disabled:opacity-35 sm:w-9"
+              >
+                <span
+                  className={cn(
+                    "grid size-9 place-items-center rounded-full text-[13px] font-semibold transition-colors",
+                    on
+                      ? "bg-[var(--tc-solid)] text-white"
+                      : "bg-[var(--tc-soft)] text-[var(--tc)] pointer-fine:hover:brightness-95",
+                    isToday && !on && "ring-2 ring-inset ring-[var(--tc-solid)]",
+                  )}
+                >
+                  {on ? <CheckIcon width={16} height={16} strokeWidth={3} /> : LETTERS[i]}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      </motion.div>
+    </li>
+  );
+}
+
+/** Menú del hábito, anclado a su nombre: nombre, objetivo, color, cuándo lo
+ *  pregunta Telegram y eliminar. */
+function HabitMenu({
+  habit,
+  onChange,
+  onDelete,
+}: {
+  habit: Habit;
+  onChange: (changes: Partial<Pick<Habit, "name" | "goal" | "color" | "ask">>) => void;
+  onDelete: (from: Element) => void;
+}) {
+  const [name, setName] = useState(habit.name);
+  const commitName = () => {
+    const next = name.trim();
+    if (next && next !== habit.name) onChange({ name: next });
+    else setName(habit.name);
+  };
+
+  return (
+    <div data-task-color={habit.color} className="divide-y divide-line/80">
+      <div className="flex items-center gap-2.5 px-4 py-3">
+        <span className="size-2.5 shrink-0 rounded-full bg-[var(--tc-solid)]" />
+        <input
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          onBlur={commitName}
+          onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
+          aria-label="Nombre del hábito"
+          maxLength={120}
+          className="min-w-0 flex-1 bg-transparent text-[16px] font-semibold text-ink outline-none"
+        />
+      </div>
+      <div className="space-y-2 px-4 py-3">
+        <p className="text-[16px] text-ink">
+          Objetivo <span className="text-muted">· días por semana</span>
+        </p>
+        <Segmented
+          compact
+          stretch
+          label="Días por semana para cerrar el anillo"
+          options={GOALS}
+          value={String(habit.goal)}
+          onChange={(goal) => onChange({ goal: Number(goal) })}
+        />
+      </div>
+      <div className="flex min-h-11 items-center justify-between gap-3 px-4">
+        <span className="text-[16px] text-ink">Color</span>
+        <ColorDots label="Color del anillo" value={habit.color} onChange={(color) => onChange({ color })} />
+      </div>
+      <div className="space-y-2 px-4 py-3">
+        <p className="text-[16px] text-ink">Te lo pregunto por Telegram</p>
+        <Segmented
+          stretch
+          label="Cuándo lo pregunta Telegram"
+          options={ASKS}
+          value={habit.ask}
+          onChange={(ask) => onChange({ ask })}
+        />
+      </div>
+      <button
+        onClick={(e) => onDelete(e.currentTarget)}
+        className="flex min-h-11 w-full items-center justify-between gap-3 px-4 text-left text-[16px] text-danger transition-colors active:bg-fill pointer-fine:hover:bg-fill/70"
+      >
+        Eliminar
+        <TrashIcon width={19} height={19} />
+      </button>
+    </div>
+  );
+}

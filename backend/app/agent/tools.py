@@ -16,8 +16,9 @@ from app.config import get_settings
 from app.db import engine
 from app.integrations.calendar.base import CalendarError, EventData
 from app.models import Task
-from app.services import news_service, school_service, subscription_service, task_service
+from app.services import habit_service, news_service, school_service, subscription_service, task_service
 from app.services.calendar_service import CalendarService
+from app.services.habit_service import HabitNotFound, HabitRuleError
 from app.services.school_service import SchoolNotFound
 from app.services.subscription_service import SubscriptionNotFound
 from app.services.task_service import TaskNotFound, TaskRuleError
@@ -40,6 +41,8 @@ TOOL_LABELS = {
     "list_grades": "Consultando notas",
     "add_grade": "Apuntando nota",
     "news_headlines": "Leyendo las noticias",
+    "log_habit": "Apuntando hábito",
+    "log_mood": "Apuntando energía",
 }
 
 
@@ -56,6 +59,8 @@ TOOL_DONE = {
     "update_subscription": "suscripción actualizada",
     "delete_subscription": "suscripción borrada",
     "add_grade": "nota apuntada",
+    "log_habit": "hábito apuntado",
+    "log_mood": "energía apuntada",
 }
 
 
@@ -178,6 +183,18 @@ TOOL_SCHEMAS: list[dict] = [
         ["subject", "exam", "grade"],
     ),
     _fn("news_headlines", "Titulares de las noticias del día (las de la sección Noticias).", {}, []),
+    _fn(
+        "log_habit",
+        "Marca (o desmarca con done=false) un hábito como cumplido un día. Sin date, hoy.",
+        {"habit": {"type": "string", "description": "Nombre o parte del nombre"}, "done": {"type": "boolean"}, "date": _DATE},
+        ["habit"],
+    ),
+    _fn(
+        "log_mood",
+        "Apunta su energía y ánimo del día: 1 = sin ganas de nada, 5 = enérgico. Sin date, hoy.",
+        {"value": {"type": "integer", "minimum": 1, "maximum": 5}, "date": _DATE},
+        ["value"],
+    ),
 ]
 
 
@@ -242,7 +259,10 @@ class ToolExecutor:
             return {"ok": False, "error": READ_ONLY_ERROR}
         try:
             result = await asyncio.to_thread(self._run, handler, args)
-        except (TaskNotFound, TaskRuleError, CalendarError, SchoolNotFound, SubscriptionNotFound) as exc:
+        except (
+            TaskNotFound, TaskRuleError, CalendarError, SchoolNotFound, SubscriptionNotFound,
+            HabitNotFound, HabitRuleError,
+        ) as exc:
             return {"ok": False, "error": str(exc)}
         except (TypeError, ValueError) as exc:
             return {"ok": False, "error": f"Argumentos inválidos: {exc}"}
@@ -372,6 +392,18 @@ class ToolExecutor:
             "date": digest.get("date"),
             "headlines": [{"category": i["category"], "title": i["title"]} for i in digest["items"]],
         }
+
+    # ── Hábitos ────────────────────────────────────────────────────
+    def _t_log_habit(self, s: Session, habit: str, done: bool = True, date=None) -> dict:
+        found = habit_service.find(s, habit)
+        day = _opt_date(date) or habit_service.today()
+        habit_service.set_done(s, found.id, day, bool(done))
+        return {"habit": found.name, "date": day.isoformat(), "done": bool(done)}
+
+    def _t_log_mood(self, s: Session, value: int, date=None) -> dict:
+        day = _opt_date(date) or habit_service.today()
+        habit_service.set_mood(s, day, int(value))
+        return {"date": day.isoformat(), "energy": int(value)}
 
 
 def _name(value: str) -> str:

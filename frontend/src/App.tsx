@@ -5,7 +5,7 @@ import { EntregaMenu } from "./components/Calendar/EntregaMenu";
 import { Upcoming } from "./components/Calendar/Upcoming";
 import { ChatBar } from "./components/ChatBar/ChatBar";
 import { ComingSoon } from "./components/ComingSoon";
-import { FolderIcon, RingIcon } from "./components/icons";
+import { FolderIcon } from "./components/icons";
 import { Login } from "./components/Login";
 import { MenuButton, Sidebar } from "./components/Menu/Menu";
 import { HeadlinesWidget } from "./components/News/HeadlinesWidget";
@@ -26,6 +26,7 @@ const ArchiveView = named(() => import("./components/Archive/ArchiveView"), "Arc
 const NewsView = named(() => import("./components/News/NewsView"), "NewsView");
 const Subjects = named(() => import("./components/School/Subjects"), "Subjects");
 const TaskBoard = named(() => import("./components/TaskBoard/TaskBoard"), "TaskBoard");
+const HabitsView = named(() => import("./components/Habits/HabitsView"), "HabitsView");
 const SubscriptionsView = named(() => import("./components/Subscriptions/SubscriptionsView"), "SubscriptionsView");
 const SettingsView = named(() => import("./components/Settings/SettingsView"), "SettingsView");
 
@@ -187,11 +188,7 @@ function Shell() {
                 Tus proyectos personales, con sus tareas y su progreso.
               </ComingSoon>
             )}
-            {view === "habits" && (
-              <ComingSoon title="Hábitos" icon={<RingIcon width={26} height={26} />}>
-                Seguimiento diario de hábitos y rachas.
-              </ComingSoon>
-            )}
+            {view === "habits" && <HabitsView />}
             {view === "archive" && <ArchiveView />}
             {view === "settings" && <SettingsView />}
           </Suspense>

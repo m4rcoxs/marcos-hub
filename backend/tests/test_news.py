@@ -131,18 +131,18 @@ def test_morning_checkin_ends_with_headlines(client, monkeypatch):
     _reset()
     bot, sent = make_bot()
     asyncio.run(bot.handle_update(update("/hoy")))
-    assert "Titulares" not in sent[-1][1]  # aún no hay noticias de hoy
+    assert "Titulares" not in sent[-2][1]  # aún no hay noticias de hoy (el último son los botones)
 
     items = [{"title": "Titular A", "source": "El País"}, {"title": "Titular B", "source": "Marca"}]
     kv_set(news_service.DIGEST_KEY, json.dumps({"date": now_local().date().isoformat(), "items": items}))
     asyncio.run(bot.handle_update(update("/hoy")))
-    text = sent[-1][1]
+    text = sent[-2][1]
     assert text.endswith("📰 Titulares de hoy:\n• Titular A\n• Titular B")
     # Solo los titulares: ni medio ni enlace.
     assert "El País" not in text
 
     asyncio.run(bot.handle_update(update("/resumen")))
-    assert "Titulares" not in sent[-1][1]  # el de la noche no los lleva
+    assert "Titulares" not in sent[-2][1]  # el de la noche no los lleva
 
 
 def test_noticias_command_sends_latest_headlines(client):

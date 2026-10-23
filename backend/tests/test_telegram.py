@@ -68,7 +68,7 @@ def test_ignores_other_chats(client):
 def test_checkin_without_llm_uses_fallback(client):
     bot, sent = make_bot()
     asyncio.run(bot.handle_update(update("/hoy")))
-    assert sent[0][0] == "42" and "dormido" in sent[0][1]
+    assert sent[0][0] == "42" and "Buenos días" in sent[0][1] and "energía" in sent[1][1]
 
 
 def test_unanswered_messages_do_not_break_the_history(client):
@@ -139,7 +139,7 @@ def test_buttons_run_commands_and_keyboard_is_sent(client):
     assert [b["text"] for b in KEYBOARD["keyboard"][0]] == ["☀️ Hoy", "🌙 Resumen", "📰 Noticias"]
 
     asyncio.run(bot.handle_update(update("🌙 Resumen")))
-    assert "¿Qué tal ha ido el día" in calls[-1][1]["text"]
+    assert any("¿Qué tal ha ido el día" in p.get("text", "") for _, p in calls)
 
 
 def test_command_menu_is_registered_once(client):

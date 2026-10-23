@@ -3,9 +3,17 @@ import { TASK_COLORS } from "../../lib/taskDays";
 import type { TaskColor } from "../../lib/types";
 
 /** Fila de colores para elegir cómo se pinta una entrega en el calendario. */
-export function ColorDots({ value, onChange }: { value: TaskColor; onChange: (c: TaskColor) => void }) {
+export function ColorDots({
+  value,
+  onChange,
+  label = "Color en el calendario",
+}: {
+  value: TaskColor;
+  onChange: (c: TaskColor) => void;
+  label?: string;
+}) {
   return (
-    <span role="radiogroup" aria-label="Color en el calendario" className="inline-flex items-center gap-2">
+    <span role="radiogroup" aria-label={label} className="inline-flex items-center gap-2">
       {TASK_COLORS.map((c) => (
         <button
           key={c.value}

@@ -129,11 +129,12 @@ def test_webhook_handles_message_once(client, settings, sent):
     headers = {"X-Telegram-Bot-Api-Secret-Token": "s3cret"}
 
     r = client.post("/api/telegram/webhook", json=update(101, "/hoy"), headers=headers)
-    assert r.status_code == 200 and len(sent) == 1 and "dormido" in sent[0][1]
+    # El check-in y, detrás, los botones del sueño y la energía.
+    assert r.status_code == 200 and len(sent) == 2 and "energía" in sent[1][1]
 
     # Telegram reintenta el mismo mensaje: no se contesta dos veces.
     r = client.post("/api/telegram/webhook", json=update(101, "/hoy"), headers=headers)
-    assert r.json().get("duplicate") is True and len(sent) == 1
+    assert r.json().get("duplicate") is True and len(sent) == 2
 
 
 def test_webhook_is_off_without_secret(client, settings):
@@ -159,4 +160,4 @@ def test_cron_sends_due_checkin_only_once(client, settings, sent):
     auth = {"Authorization": "Bearer cr0n"}
     assert client.post("/api/cron/tick", headers=auth).json()["sent"] == ["morning"]
     assert client.get("/api/cron/tick", headers=auth).json()["sent"] == []
-    assert len(sent) == 1 and sent[0][0] == "42"
+    assert len(sent) == 2 and sent[0][0] == "42"  # check-in + botones de hábitos

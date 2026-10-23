@@ -1,6 +1,7 @@
 from datetime import date
 
 from pydantic import NaiveDatetime
+from sqlalchemy import UniqueConstraint
 from sqlmodel import Field, SQLModel
 
 from app.timeutil import now_utc
@@ -101,3 +102,36 @@ class Subscription(SQLModel, table=True):
     period: str = "month"  # "month" | "year"
     position: float = Field(default=0.0, index=True)
     created_at: NaiveDatetime = Field(default_factory=now_utc)
+
+
+class Habit(SQLModel, table=True):
+    """Hábito de la sección Hábitos: un anillo que se cierra al cumplirlo
+    `goal` días de la semana."""
+
+    id: int | None = Field(default=None, primary_key=True)
+    name: str
+    color: str = Field(default=DEFAULT_COLOR)  # uno de TASK_COLORS
+    goal: int = 7  # días a la semana para cerrar el anillo (1-7)
+    # En qué check-in de Telegram se pregunta: "morning" (p. ej. el sueño,
+    # que se sabe al despertar) o "evening" (lo que se hace durante el día).
+    ask: str = "evening"
+    position: float = Field(default=0.0, index=True)
+    created_at: NaiveDatetime = Field(default_factory=now_utc)
+
+
+class HabitCheck(SQLModel, table=True):
+    """Un día en que se cumplió un hábito. Si no hay fila, no se cumplió."""
+
+    __table_args__ = (UniqueConstraint("habit_id", "day"),)
+
+    id: int | None = Field(default=None, primary_key=True)
+    habit_id: int = Field(foreign_key="habit.id", index=True)
+    day: date = Field(index=True)
+
+
+class Mood(SQLModel, table=True):
+    """Cómo está Marcos de energía y ánimo ese día: 1 = sin ganas de nada,
+    5 = enérgico."""
+
+    day: date = Field(primary_key=True)
+    value: int

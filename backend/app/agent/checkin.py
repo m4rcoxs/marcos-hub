@@ -14,7 +14,7 @@ from sqlmodel import Session
 
 from app.agent.prompts import human_day
 from app.models import Task
-from app.services import task_service
+from app.services import habit_service, task_service
 from app.services.calendar_service import CalendarService
 from app.timeutil import now_local, utc_naive_to_local
 
@@ -35,18 +35,19 @@ EXAM_WORDS = re.compile(r"\b(examen|examenes|parcial|parciales|recuperacion)\b")
 INSTRUCTION = {
     "morning": (
         "Es la hora del check-in de la mañana. Escribe TÚ el mensaje de buenos días para "
-        "Marcos: salúdale, pregúntale qué tal ha dormido y cómo está de energía, y "
-        "cuéntale lo que tiene hoy con los datos de abajo, avisando claramente de las "
-        "entregas que no se pueden posponer. No uses herramientas ni inventes nada que "
-        "no esté en los datos. Máximo unas 12 líneas.\n\nDatos:\n{facts}"
+        "Marcos: salúdale y cuéntale lo que tiene hoy con los datos de abajo, avisando claramente de las "
+        "entregas que no se pueden posponer. No le preguntes por el sueño ni por la "
+        "energía: justo después le llegan unos botones para marcarlo. No uses "
+        "herramientas ni inventes nada que no esté en los datos. Máximo unas 12 líneas.\n\nDatos:\n{facts}"
     ),
     "evening": (
         "Es la hora del check-in de la noche. Escribe TÚ el mensaje para Marcos: "
         "pregúntale qué tal ha ido el día; si ha completado tareas hoy, reconóceselo con "
         "naturalidad (sin exagerar) y nómbralas; pregúntale cuáles de las pendientes ha terminado, y "
         "ofrécete a mover las que no a otro día si su entrega lo permite. Avisa de las "
-        "entregas de mañana. No uses herramientas ni inventes nada que no esté en los "
-        "datos. Máximo unas 12 líneas.\n\nDatos:\n{facts}"
+        "entregas de mañana. No le preguntes por sus hábitos: justo después le llegan "
+        "unos botones para marcarlos. No uses herramientas ni inventes nada que no esté "
+        "en los datos. Máximo unas 12 líneas.\n\nDatos:\n{facts}"
     ),
     "weekly": (
         "Toca el resumen de la semana. Escribe TÚ el mensaje para Marcos: pregúntale "
@@ -54,8 +55,9 @@ INSTRUCTION = {
         "son sus entregas y exámenes, y reconóceselo con naturalidad (sin exagerar). No "
         "enumeres tareas sueltas: como mucho di cuántas más ha completado. Después "
         "cuéntale lo que tiene por delante, separado en exámenes, entregas y tareas, con "
-        "el día de cada cosa, y avisa de lo más urgente. Si un apartado está vacío, "
-        "sáltatelo. No uses herramientas ni inventes nada que no esté en los datos. "
+        "el día de cada cosa, y avisa de lo más urgente. Termina con una o dos frases "
+        "sobre sus hábitos (qué anillos ha cerrado, alguna racha que merezca la pena) y "
+        "su energía media, sin juzgarle. Si un apartado está vacío, sáltatelo. No uses herramientas ni inventes nada que no esté en los datos. "
         "Máximo unas 16 líneas.\n\nDatos:\n{facts}"
     ),
 }
@@ -136,7 +138,7 @@ def facts_text(facts: DayFacts) -> str:
 def fallback_text(kind: str, facts: DayFacts) -> str:
     """Mensaje que se envía si no hay LLM o falla."""
     if kind == "morning":
-        lines = ["☀️ Buenos días, Marcos. ¿Qué tal has dormido?"]
+        lines = ["☀️ Buenos días, Marcos."]
         if facts.events:
             lines += ["", "📅 Hoy tienes:"] + [f"  • {e}" for e in facts.events]
     else:
@@ -159,7 +161,7 @@ def fallback_text(kind: str, facts: DayFacts) -> str:
         if facts.undated:
             lines.append(f"Te quedan {facts.undated} tareas sin fecha por si quieres adelantar algo.")
     elif kind == "morning":
-        lines += ["", "¿Cómo te ves de energía para hacerlas? Si vas justo, miro qué se puede mover."]
+        lines += ["", "Si vas justo de energía, dímelo y miro qué se puede mover."]
     else:
         lines += ["", "¿Cuáles has terminado? Las que no, las muevo a otro día si la entrega lo permite."]
     return "\n".join(lines)
@@ -180,6 +182,8 @@ class WeekFacts:
     exams_next: list[str] = field(default_factory=list)
     deliveries_next: list[Task] = field(default_factory=list)
     tasks_next: list[Task] = field(default_factory=list)  # sin entrega, planificadas
+    habits: list[str] = field(default_factory=list)  # "Leer: 5 de 5 días (anillo cerrado)…"
+    mood_average: float | None = None
 
 
 def _plain(text: str) -> str:
@@ -219,6 +223,15 @@ def gather_week(session: Session, calendar: CalendarService) -> WeekFacts:
     week.deliveries_next.sort(key=lambda t: t.due_date)
     week.tasks_next.sort(key=lambda t: t.planned_date)
 
+    report, week.mood_average = habit_service.week_report(session, today)
+    for habit, count, run in report:
+        line = f"{habit.name}: {count} de {habit.goal} días"
+        if count >= habit.goal:
+            line += " (anillo cerrado)"
+        if run >= 3:
+            line += f", racha de {run} días seguidos"
+        week.habits.append(line)
+
     start = now.replace(hour=0, minute=0, second=0, microsecond=0) - timedelta(days=today.weekday())
     try:
         for _, ev in calendar.list_events(session, start, start + timedelta(days=14)):
@@ -256,7 +269,11 @@ def week_text(week: WeekFacts) -> str:
     late = "Entregas pendientes con la fecha ya pasada o de hoy:\n" + (
         _with_day(week.overdue, "due_date", week.today) or "  (ninguna)"
     )
-    return "\n\n".join([done, ahead, late])
+    habits = "Hábitos esta semana:\n" + (_bullets(week.habits) or "  (ninguno)")
+    habits += "\nEnergía media de la semana (1 = sin ganas de nada, 5 = enérgico): " + (
+        f"{week.mood_average:g}".replace(".", ",") if week.mood_average is not None else "no la ha apuntado"
+    )
+    return "\n\n".join([done, ahead, late, habits])
 
 
 def week_fallback(week: WeekFacts) -> str:
@@ -283,6 +300,10 @@ def week_fallback(week: WeekFacts) -> str:
             lines += ["✅ Tareas:", _with_day(week.tasks_next, "planned_date", week.today)]
     else:
         lines += ["", "📅 La semana que viene no tienes exámenes, entregas ni tareas con fecha."]
+    if week.habits:
+        lines += ["", "⭕️ Tus hábitos esta semana:", _bullets(week.habits)]
+    if week.mood_average is not None:
+        lines.append(f"⚡️ Energía media: {week.mood_average:g} de 5".replace(".", ","))
     return "\n".join(lines)
 
 

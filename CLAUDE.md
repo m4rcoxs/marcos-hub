@@ -92,6 +92,18 @@ falso) sí hay bucles: polling de Telegram, sync de iCloud y SSE en vivo.
 - **Suscripciones** (`subscription`): una sola lista siempre abierta; cada una
   con precio en euros por mes o por año. Arriba, el gasto total al mes y al año
   (lo calcula el servidor; cada ruta devuelve la lista entera con los totales).
+- **Hábitos** (`habit`, `habitcheck`, `mood`; `app/services/habit_service.py`,
+  `components/Habits/HabitsView.tsx`): cada hábito es un anillo estilo
+  Actividad del Apple Watch que se cierra al cumplirlo `goal` días de la
+  semana (de lunes a domingo; se navega por semanas). Un día cumplido = una
+  fila en `habitcheck`; no se marcan días futuros. Racha = días seguidos hasta
+  hoy (o hasta ayer si hoy aún no). La primera vez se crean los de `DEFAULTS`
+  (Dormir más de 8 horas, Hacer deporte, Leer, Estudiar); si Marcos los borra no
+  vuelven. **Energía/ánimo** del día del 1 (sin ganas de nada) al 5 (enérgico),
+  en `mood`: lo pidió Marcos. `ask` dice en qué check-in de Telegram se
+  pregunta cada hábito (el sueño, por la mañana). Las rutas aceptan `?week=` y
+  devuelven esa semana entera; borrar devuelve el hábito con todos sus días
+  para que "Deshacer" lo recree igual.
 - **Noticias** (`app/services/news_service.py`): a la hora del check-in de la
   mañana, el cron lee los RSS de `FEEDS` (España, Economía, Tecnología,
   Deportes; últimas 24 h, 6 por medio), Gemini elige 6 y escribe el resumen (una sola
@@ -105,7 +117,9 @@ falso) sí hay bucles: polling de Telegram, sync de iCloud y SSE en vivo.
 - **Asistente** (web y Telegram, mismas herramientas en `app/agent/tools.py`):
   tareas y entregas, consultar el calendario, suscripciones (añadir, cambiar,
   borrar), apuntar notas de exámenes (`add_grade` busca la asignatura sin
-  tildes y la crea si no existe) y titulares del día (`news_headlines`: solo
+  tildes y la crea si no existe), hábitos y energía (`log_habit` busca el
+  hábito por un trozo del nombre; `log_mood`; el contexto lleva los de hoy y,
+  con energía 1-2, la IA es más suave) y titulares del día (`news_headlines`: solo
   titulares). Tono pedido por Marcos: amigo cercano que personaliza (días que
   faltan, propone cuándo hacer las cosas), 2-4 frases, **texto plano** (la web
   y Telegram no pintan markdown) y fechas como una persona ("el sábado 18").
@@ -119,9 +133,16 @@ falso) sí hay bucles: polling de Telegram, sync de iCloud y SSE en vivo.
   (hasta el domingo siguiente), exámenes, entregas y tareas planificadas. Hay botones fijos bajo el cuadro de escribir
   (`KEYBOARD`/`BUTTONS` en `telegram.py`, van en cada mensaje a Marcos) y el
   menú "/" de Telegram (`COMMANDS`; el cron lo registra con `setMyCommands`
-  cuando cambia `COMMANDS_VERSION`).
+  cuando cambia `COMMANDS_VERSION`). Tras cada check-in (`/hoy`, `/resumen` y
+  los automáticos) llega un mensaje con **botones de hábitos** (`habit_prompt`):
+  por la mañana los de `ask=morning` y la energía 1-5; por la noche el resto.
+  Cada botón lleva `h:<id>:<día>` o `m:<1-5>:<día>`; al tocarlo se apunta, se
+  pone el ✅ (`editMessageReplyMarkup`) y queda una nota en el historial para la
+  IA; si la energía baja a 1-2, la IA le contesta. Los toques llegan como
+  `callback_query`: el cron amplía una vez el webhook (`ensure_updates`). El
+  resumen del domingo incluye anillos cerrados, rachas y energía media.
 - Menú lateral: áreas con apartados (`SECTIONS` en `components/Menu/Menu.tsx`).
-  Proyectos y Hábitos están aún como "Próximamente". Marcos reordena las
+  Proyectos sigue como "Próximamente". Marcos reordena las
   áreas en Ajustes (`Settings/MenuOrder.tsx`); Inicio arriba y General abajo
   son fijos.
 - **Preferencias compartidas** entre dispositivos (`/api/preferences`, en `kv`):

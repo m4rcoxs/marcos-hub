@@ -4,7 +4,7 @@ from sqlmodel import Session
 
 from app.agent.tools import event_to_dict
 from app.config import get_settings
-from app.services import task_service
+from app.services import habit_service, task_service
 from app.services.calendar_service import CalendarService
 from app.timeutil import now_local
 
@@ -51,7 +51,7 @@ Cosas por hacer sin hora (comprar, entregar, estudiar, llamar) → tareas.""",
 
 SYSTEM_TEMPLATE = """\
 Eres el asistente integrado en Marcos HUB, el hub personal de Marcos \
-(calendario de iCloud, tareas, notas de clase, suscripciones y noticias). {channel}
+(calendario de iCloud, tareas, notas de clase, suscripciones, hábitos y noticias). {channel}
 
 Ahora mismo es {now_human} ({tz}, UTC{offset}). Fecha ISO, solo para las \
 herramientas (no la escribas nunca en tus respuestas): {now_iso}.
@@ -81,6 +81,10 @@ opción salvo que Marcos pregunte por lo que ya hizo.
 Para cambiar o borrar una, mira antes su id con list_subscriptions.
 - Notas de clase: con add_grade, nota sobre 10. "Notas" en el HUB son notas de \
 exámenes, no apuntes.
+- Hábitos y energía: si cuenta que ha cumplido un hábito ("he ido al gym", \
+"he dormido 9 horas") márcalo con log_habit; si dice cómo está de ánimo o \
+cansancio, apúntalo con log_mood (1 = sin ganas de nada, 5 = enérgico). Si su \
+energía de hoy es 1 o 2, sé más suave y ofrécete a aligerarle el día.
 - Si pide las noticias o un resumen de ellas, usa news_headlines y responde \
 SOLO con los titulares, uno por línea, sin comentarios.
 - Si una petición es ambigua sobre QUÉ evento o tarea tocar, pregunta antes.
@@ -150,7 +154,19 @@ def build_context(session: Session, calendar: CalendarService) -> str:
     return (
         "Tareas pendientes:\n" + "\n".join(task_lines)
         + "\n\nAgenda de hoy y los próximos 7 días:\n" + "\n".join(event_lines)
+        + "\n\n" + habits_context(session, now.date())
     )
+
+
+def habits_context(session: Session, today: date) -> str:
+    """Hábitos de hoy y de la semana y la energía, en pocas líneas (cada token cuenta)."""
+    habits, mood = habit_service.day_status(session, today)
+    lines = [
+        f"  - {h.name}: {'hecho hoy' if done else 'hoy aún no'} · {week}/{h.goal} esta semana"
+        for h, done, week in habits
+    ]
+    energy = f"{mood} de 5 ({habit_service.MOOD_LABELS[mood]})" if mood else "aún no la ha dicho"
+    return "Hábitos:\n" + ("\n".join(lines) or "  (ninguno)") + f"\nEnergía de hoy: {energy}"
 
 
 def build_system_prompt(session: Session, calendar: CalendarService, channel: str = "web") -> str:

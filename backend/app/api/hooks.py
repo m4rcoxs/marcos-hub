@@ -70,6 +70,7 @@ async def cron_tick(request: Request):
     if bot:
         try:
             await bot.ensure_commands()  # menú "/" de Telegram, solo si ha cambiado
+            await bot.ensure_updates()  # que lleguen los toques en los botones de hábitos
         except Exception:  # noqa: BLE001  (no debe frenar los check-ins)
             log.exception("Telegram: no se pudo registrar el menú de comandos")
     sent = await bot.run_due_checkins() if bot else []

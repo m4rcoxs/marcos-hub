@@ -5,6 +5,8 @@ import type {
   CalEvent,
   ChatStreamEvent,
   GradeMode,
+  HabitWeek,
+  NewHabit,
   NewsDigest,
   Preferences,
   Subject,
@@ -100,6 +102,19 @@ export const api = {
     request<SubscriptionSummary>(`/api/subscriptions/${id}`, { method: "PATCH", body: json(changes) }),
   deleteSubscription: (id: number) =>
     request<SubscriptionSummary>(`/api/subscriptions/${id}`, { method: "DELETE" }),
+
+  // ── Hábitos ── (cada ruta devuelve la semana que se está viendo, ya recalculada)
+  habits: (week: string) => request<HabitWeek>(`/api/habits?week=${week}`),
+  createHabit: (habit: NewHabit, week: string) =>
+    request<HabitWeek>(`/api/habits?week=${week}`, { method: "POST", body: json(habit) }),
+  updateHabit: (id: number, changes: Partial<Omit<NewHabit, "days">>, week: string) =>
+    request<HabitWeek>(`/api/habits/${id}?week=${week}`, { method: "PATCH", body: json(changes) }),
+  deleteHabit: (id: number, week: string) =>
+    request<HabitWeek & { deleted: NewHabit }>(`/api/habits/${id}?week=${week}`, { method: "DELETE" }),
+  setHabitDay: (id: number, day: string, done: boolean, week: string) =>
+    request<HabitWeek>(`/api/habits/${id}/days/${day}?week=${week}`, { method: "PUT", body: json({ done }) }),
+  setMood: (day: string, value: number | null, week: string) =>
+    request<HabitWeek>(`/api/habits/mood/${day}?week=${week}`, { method: "PUT", body: json({ value }) }),
 
   // ── Noticias ── (si a su hora aún no está hecho, el servidor lo prepara al pedirlo)
   news: () => request<NewsDigest>("/api/news"),
