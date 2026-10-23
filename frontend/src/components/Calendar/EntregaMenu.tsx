@@ -138,6 +138,7 @@ function Existing({ task, onClose, onDelete }: { task: Task; onClose: () => void
           icon={null}
           value={task.due_date}
           // No se puede dejar vacía: sin fecha dejaría de ser una entrega.
+          required
           onChange={(due_date) => due_date && setDates.mutate({ id: task.id, due_date })}
           className={`${dateChip} text-[var(--tc)]`}
         />

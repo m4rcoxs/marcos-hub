@@ -1,5 +1,6 @@
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { anchorOf, type Anchor } from "../stores/uiStore";
 
 const MARGIN = 12;
@@ -15,6 +16,7 @@ export function Popover({
   label,
   width = 272,
   role = "dialog",
+  portal,
   children,
 }: {
   anchor: Anchor;
@@ -22,6 +24,10 @@ export function Popover({
   label: string;
   width?: number;
   role?: "dialog" | "alertdialog";
+  /** Se pinta directamente en <body>: para abrirlo desde dentro de otro menú
+   *  o de algo con `transform`, que descolocaría su posición fija. Lo pulsado
+   *  dentro no llega a quien lo abrió (que no crea que se ha pulsado él). */
+  portal?: boolean;
   children: ReactNode;
 }) {
   const reduceMotion = useReducedMotion();
@@ -51,7 +57,7 @@ export function Popover({
   const origin = `${centerX - left}px ${fitsBelow ? "0%" : "100%"}`;
   const hidden = reduceMotion ? { opacity: 0 } : { opacity: 0, scale: 0.86 };
 
-  return (
+  const content = (
     <>
       {/* Capa invisible: tocar fuera cierra el menú */}
       <div className="fixed inset-0 z-[60]" onPointerDown={onClose} />
@@ -69,6 +75,14 @@ export function Popover({
         {children}
       </motion.div>
     </>
+  );
+  if (!portal) return content;
+  const stop = (e: { stopPropagation: () => void }) => e.stopPropagation();
+  return createPortal(
+    <div onClick={stop} onPointerDown={stop} onKeyDown={stop}>
+      {content}
+    </div>,
+    document.body,
   );
 }
 

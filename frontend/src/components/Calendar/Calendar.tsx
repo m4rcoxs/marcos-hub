@@ -1,5 +1,5 @@
 import { AnimatePresence, motion, useReducedMotion, type PanInfo } from "motion/react";
-import { useMemo, useRef } from "react";
+import { useMemo, useRef, useState } from "react";
 import { useEvents } from "../../hooks/useEvents";
 import { useTasks } from "../../hooks/useTasks";
 import {
@@ -16,11 +16,14 @@ import {
   startOfMonth,
   startOfWeek,
 } from "../../lib/dates";
-import { anchorOf, useUI, type CalendarMode } from "../../stores/uiStore";
+import { cn } from "../../lib/cn";
+import { anchorOf, useUI, type Anchor, type CalendarMode } from "../../stores/uiStore";
+import { DateWheels } from "../DateWheels";
 import { ChevronLeft, ChevronRight, PlusIcon } from "../icons";
 import { DayView } from "./DayView";
 import { MonthView } from "./MonthView";
 import { WeekView } from "./WeekView";
+import { Popover } from "../Popover";
 import { Segmented } from "../Segmented";
 
 const MODES: { value: CalendarMode; label: string }[] = [
@@ -44,6 +47,8 @@ export function Calendar() {
   const reduceMotion = useReducedMotion();
   // Hacia dónde se navegó por última vez: de ahí entra el contenido nuevo.
   const direction = useRef(0);
+  // Ruedas para saltar a otra fecha, abiertas desde el título.
+  const [jump, setJump] = useState<Anchor | null>(null);
 
   const [rangeStart, rangeEnd] = useMemo(() => {
     if (mode === "day") {
@@ -103,16 +108,52 @@ export function Calendar() {
           al pasar de una vista a otra, por largo que sea el título. */}
       <header className="mb-4 space-y-3">
         <div className="flex items-center gap-2">
-          <h2 className="min-w-0 flex-1 truncate text-[17px] font-semibold text-ink">
-            {shortTitle ? (
-              <>
-                <span className="sm:hidden">{shortTitle}</span>
-                <span className="max-sm:hidden">{title}</span>
-              </>
-            ) : (
-              title
-            )}
+          {/* Pulsar el título abre las ruedas de fecha para saltar lejos de un golpe. */}
+          <h2 className="flex min-w-0 flex-1">
+            <button
+              onClick={(e) => setJump(anchorOf(e.currentTarget))}
+              aria-haspopup="dialog"
+              aria-expanded={!!jump}
+              className="-ml-1 flex min-h-8 min-w-0 items-center gap-1 rounded-lg px-1 text-left text-[17px] font-semibold text-ink active:opacity-60 pointer-fine:hover:bg-fill/70"
+            >
+              <span className="truncate">
+                {shortTitle ? (
+                  <>
+                    <span className="sm:hidden">{shortTitle}</span>
+                    <span className="max-sm:hidden">{title}</span>
+                  </>
+                ) : (
+                  title
+                )}
+              </span>
+              <ChevronRight
+                width={15}
+                height={15}
+                className={cn("shrink-0 text-accent transition-transform duration-200", jump && "rotate-90")}
+              />
+            </button>
           </h2>
+          <AnimatePresence>
+            {jump && (
+              <Popover portal anchor={jump} onClose={() => setJump(null)} label="Ir a una fecha" width={300}>
+                <DateWheels
+                  value={cursorDate}
+                  onChange={(d) => {
+                    direction.current = 0;
+                    setCursorDate(d);
+                  }}
+                />
+                <div className="flex justify-between border-t border-line/80 px-4 py-2 text-[15px]">
+                  <button onClick={goToday} disabled={isToday} className="min-h-9 text-accent active:opacity-60 disabled:text-faint">
+                    Hoy
+                  </button>
+                  <button onClick={() => setJump(null)} className="min-h-9 font-semibold text-accent active:opacity-60">
+                    Listo
+                  </button>
+                </div>
+              </Popover>
+            )}
+          </AnimatePresence>
 
           <div className="flex shrink-0 items-center text-accent">
             <button

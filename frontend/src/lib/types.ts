@@ -176,7 +176,8 @@ export interface Project {
   status: ProjectStatus;
   /** 0-100 */
   progress: number;
-  color: TaskColor;
+  /** Uno de los cinco de siempre o, solo aquí, uno elegido a mano (#rrggbb). */
+  color: TaskColor | `#${string}`;
   /** Enlace principal (vacío si no tiene). */
   url: string;
   items: ProjectItem[];

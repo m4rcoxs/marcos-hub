@@ -2,6 +2,7 @@ import { motion, useReducedMotion } from "motion/react";
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { useProjectActions, useProjects } from "../../hooks/useProjects";
 import { cn } from "../../lib/cn";
+import { colorAttrs } from "../../lib/colors";
 import { titleOf } from "../../lib/routes";
 import { TASK_COLORS } from "../../lib/taskDays";
 import type { Project, ProjectItem, ProjectItemKind, ProjectStatus } from "../../lib/types";
@@ -31,6 +32,13 @@ const STATUSES: { value: ProjectStatus; label: string }[] = [
   { value: "paused", label: "En pausa" },
   { value: "done", label: "Terminado" },
 ];
+// Etiqueta del estado en la tarjeta: en curso en azul, en pausa en gris y
+// terminado en verde (lo eligió Marcos).
+const STATUS_CHIP: Record<ProjectStatus, string> = {
+  active: "bg-event-soft text-event",
+  paused: "bg-fill text-muted",
+  done: "bg-success-soft text-success",
+};
 const STATUS_ORDER: Record<ProjectStatus, number> = { active: 0, paused: 1, done: 2 };
 const NEW_NAME = "Nuevo proyecto";
 
@@ -137,7 +145,7 @@ function ProjectCard({ project, onOpen }: { project: Project; onOpen: () => void
 
   return (
     <section
-      data-task-color={project.color}
+      {...colorAttrs(project.color)}
       className={cn(
         "card relative isolate flex min-h-40 flex-col gap-3 transition-shadow pointer-fine:hover:shadow-[0_6px_24px_rgb(0_0_0/0.08)]",
         project.status === "done" && "opacity-70",
@@ -149,11 +157,9 @@ function ProjectCard({ project, onOpen }: { project: Project; onOpen: () => void
       <div className="pointer-events-none flex items-start gap-2.5">
         <span className="mt-1.5 size-2.5 shrink-0 rounded-full bg-[var(--tc-solid)]" />
         <h2 className="line-clamp-2 min-w-0 flex-1 text-[17px] font-semibold leading-snug text-ink">{project.name}</h2>
-        {project.status !== "active" && (
-          <span className="shrink-0 rounded-full bg-fill px-2 py-0.5 text-[12px] font-semibold text-muted">
-            {status.label}
-          </span>
-        )}
+        <span className={cn("shrink-0 rounded-full px-2 py-0.5 text-[12px] font-semibold", STATUS_CHIP[project.status])}>
+          {status.label}
+        </span>
       </div>
 
       {project.description && (
@@ -260,13 +266,13 @@ function ProjectDetail({ id }: { id: number }) {
   const change = (changes: Partial<Omit<Project, "id">>) => edit.mutate({ id: project.id, ...changes });
 
   return (
-    <div data-task-color={project.color} className="mx-auto max-w-3xl">
+    <div {...colorAttrs(project.color)} className="mx-auto max-w-3xl">
       {back}
       <TitleField project={project} onCommit={(name) => change({ name })} />
 
       <div className="mb-5 mt-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
         <Segmented label="Estado del proyecto" options={STATUSES} value={project.status} onChange={(status) => change({ status })} />
-        <ColorDots label="Color del proyecto" value={project.color} onChange={(color) => change({ color })} />
+        <ColorDots custom label="Color del proyecto" value={project.color} onChange={(color) => change({ color })} />
       </div>
 
       <div className="space-y-5">

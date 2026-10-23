@@ -1,7 +1,7 @@
-from typing import Literal
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Response
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, StringConstraints
 from sqlmodel import Session
 
 from app.db import get_session
@@ -10,7 +10,8 @@ from app.services.project_service import ProjectNotFound, ProjectRuleError
 
 router = APIRouter(prefix="/api/projects", tags=["projects"])
 
-Color = Literal["orange", "green", "purple", "pink", "yellow"]
+# Los cinco de siempre o, solo en proyectos, uno elegido a mano (#rrggbb).
+Color = Annotated[str, StringConstraints(pattern=r"^(orange|green|purple|pink|yellow|#[0-9a-fA-F]{6})$")]
 Status = Literal["active", "paused", "done"]
 
 

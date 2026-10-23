@@ -158,7 +158,12 @@ falso) sí hay bucles: polling de Telegram, sync de iCloud y SSE en vivo.
   enlaces, correos, teléfonos y datos, cada uno con su botón de abrir,
   escribir, llamar o copiar). Los enlaces solo pueden ser http(s): el
   servidor añade `https://` si falta y rechaza `javascript:` y demás
-  (`safe_url`). Una línea añadida y dejada vacía se quita sola.
+  (`safe_url`). Una línea añadida y dejada vacía se quita sola. En la
+  tarjeta, el estado en una etiqueta: en curso azul, en pausa gris,
+  terminado verde (lo eligió Marcos). **Solo en proyectos** el color puede
+  ser también uno a mano (`#rrggbb`; círculo arcoíris de `ColorDots custom`
+  → `ColorPicker.tsx`): se pinta con `colorAttrs()` de `lib/colors.ts`, que
+  da las mismas `--tc*` que los cinco de siempre.
 - **Cada sección tiene su dirección** (`/habitos`, `/tareas`, `/notas`…;
   `PATHS` en `lib/routes.ts`), sin librería de rutas: `setView` de
   `uiStore.ts` hace `pushState` y cambia el título de la pestaña, y
@@ -205,6 +210,15 @@ cargan con `lazy()` en `App.tsx` (añade así las nuevas) y las librerías van
 en archivos aparte (`manualChunks` en `vite.config.ts`) para que tras cada
 despliegue el móvil solo descargue el código del HUB. La cabecera del
 calendario tiene dos filas fijas para que nada cambie de sitio entre vistas.
+
+**Fechas**: pulsar el título del calendario ("Octubre de 2026") abre las
+ruedas del iPhone (`DateWheels.tsx`: día, mes y año) para saltar lejos. Los
+botones de fecha (`DateChip`) abren el selector del sistema **solo en
+iPhone/iPad** (a Marcos le gusta el de iOS); en el resto, `DatePicker.tsx`,
+un calendario al estilo de iOS (el de Windows le parecía feísimo) cuyo título
+abre también las ruedas de mes y año. `required` quita "Borrar" (entregas).
+Un menú que se abre desde dentro de otro (o de algo con `transform`) va con
+`<Popover portal>`, pintado en `<body>`.
 
 Trampas ya vividas:
 - En pantallas táctiles `index.css` fuerza 16 px en todos los campos (si no,

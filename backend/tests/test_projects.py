@@ -25,6 +25,10 @@ def test_create_edit_and_delete(client):
     assert client.patch(f"/api/projects/{pid}", json={"progress": 101}).status_code == 422
     assert client.patch(f"/api/projects/{pid}", json={"status": "archivado"}).status_code == 422
     assert client.patch(f"/api/projects/{pid}", json={"color": "blue"}).status_code == 422
+    # Además de los cinco de siempre, un color elegido a mano.
+    assert client.patch(f"/api/projects/{pid}", json={"color": "#1A2b3C"}).json()["color"] == "#1A2b3C"
+    for bad in ("#12345", "#gggggg", "red", "#1234567"):
+        assert client.patch(f"/api/projects/{pid}", json={"color": bad}).status_code == 422
 
     assert [p["id"] for p in client.get("/api/projects").json()] == [pid]
     assert client.delete(f"/api/projects/{pid}").status_code == 204

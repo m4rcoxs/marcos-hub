@@ -106,6 +106,14 @@
   --tc-solid: #ffd60a;
   --tc-soft: #383008;
 }
+/* Color elegido a mano (solo proyectos): llega en --custom y de él salen los
+   otros dos, mezclándolo con el fondo y con el texto de cada tema. */
+[data-task-color="custom"],
+.dark [data-task-color="custom"] {
+  --tc-solid: var(--custom);
+  --tc-soft: color-mix(in srgb, var(--custom) 16%, var(--color-surface));
+  --tc: color-mix(in srgb, var(--custom) 72%, var(--color-ink));
+}
 
 .dark {
   --color-bg: #000000;
@@ -174,6 +182,13 @@ body {
 * {
   scrollbar-width: thin;
   scrollbar-color: var(--color-faint) transparent;
+}
+/* Sin barra a la vista (las ruedas de fecha se giran, no se arrastra su barra) */
+.no-scrollbar {
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
 }
 
 @layer components {

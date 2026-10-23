@@ -147,7 +147,7 @@ class Project(SQLModel, table=True):
     description: str = ""
     status: str = "active"  # "active" | "paused" | "done"
     progress: int = 0  # 0-100
-    color: str = Field(default=DEFAULT_COLOR)  # uno de TASK_COLORS
+    color: str = Field(default=DEFAULT_COLOR)  # uno de TASK_COLORS o "#rrggbb"
     url: str = ""  # enlace principal
     # [{"id", "kind": link|email|phone|text, "label", "value"}], en su orden.
     items: list[dict] = Field(default_factory=list, sa_column=Column(JSON, nullable=False))
