@@ -256,11 +256,20 @@ Trampas ya vividas:
   `rounded-*` si el contenedor no crea su propio contexto: añade `isolate`.
 - La barra del asistente es fija con un fondo opaco hasta su borde superior;
   si algo asoma por debajo, busca primero elementos desplazados o con `z-index`.
-- **Safari de iOS 26** (en el navegador, no la app instalada) pinta la página
-  también detrás de su barra flotante de abajo, más allá del borde donde se
-  pega `bottom-0`: entre la barra del asistente y el final de la pantalla
-  asomaban las tareas. Por eso `ChatBar.tsx` lleva un fondo `top-full
-  h-screen` que sigue hacia abajo; algo nuevo fijo abajo necesita lo mismo.
+- **Safari de iOS 26** (en el navegador) no pinta lo `fixed` detrás de su
+  barra flotante de abajo: la rellena con el color del elemento fijo que
+  encuentra a unos píxeles del borde (centro de la pantalla, ancho ≥ 90 %,
+  `background-color` liso; los degradados no cuentan) y **atraviesa lo que
+  tiene `pointer-events: none`**. Si no encuentra nada, se ve la página por
+  debajo (las tareas asomaban bajo el asistente). Por eso `ChatBar.tsx` lleva
+  abajo una franja `pointer-events-auto bg-bg`; no se la quites. Alargar un
+  fondo hacia abajo no sirve: Safari lo recorta.
+- **App instalada en iOS 26**: con `apple-mobile-web-app-status-bar-style`
+  `black-translucent`, iOS pone un difuminado sobre la parte de arriba que no
+  se quita con CSS. Por eso `index.html` no lleva esa etiqueta (barra de la
+  hora opaca, del color de `theme-color`, que `applyTheme` ajusta al tema).
+  iOS la lee al añadir la app: tras cambiarla hay que quitar el icono y
+  volver a añadirlo a la pantalla de inicio.
 
 ## Cómo trabajar aquí
 

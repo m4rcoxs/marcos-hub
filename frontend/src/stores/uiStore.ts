@@ -73,6 +73,10 @@ export const applyTheme = (theme: Theme) => {
   const dark =
     theme === "dark" || (theme === "system" && matchMedia("(prefers-color-scheme: dark)").matches);
   document.documentElement.classList.toggle("dark", dark);
+  // La barra de la hora (app instalada) y la de Safari toman este color:
+  // que sigan el tema elegido aunque no coincida con el del sistema.
+  for (const meta of document.querySelectorAll('meta[name="theme-color"]'))
+    meta.setAttribute("content", dark ? "#000000" : "#f2f2f7");
 };
 
 /** La sección (y el proyecto) de la dirección actual. Una dirección que no

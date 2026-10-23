@@ -14,7 +14,10 @@
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-title" content="HUB" />
-    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <!-- Sin `apple-mobile-web-app-status-bar-style`: con "black-translucent"
+         la app instalada se pinta bajo la hora y iOS 26 le pone encima un
+         difuminado que no se puede quitar. Así la barra de la hora es opaca,
+         del color de `theme-color` (lo ajusta el tema elegido: applyTheme). -->
     <meta name="theme-color" content="#f2f2f7" media="(prefers-color-scheme: light)" />
     <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)" />
 
@@ -28,6 +31,8 @@
         const t = localStorage.getItem("hub-theme") || "system";
         const dark = t === "dark" || (t === "system" && matchMedia("(prefers-color-scheme: dark)").matches);
         document.documentElement.classList.toggle("dark", dark);
+        for (const m of document.querySelectorAll('meta[name="theme-color"]'))
+          m.setAttribute("content", dark ? "#000000" : "#f2f2f7");
       } catch {}
     </script>
     <!-- Pantalla de carga: se ve desde el primer instante, antes de que llegue
