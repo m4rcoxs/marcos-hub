@@ -5,6 +5,7 @@ from pydantic import BaseModel, Field, StringConstraints
 from sqlmodel import Session
 
 from app.db import get_session
+from app.schemas import Name
 from app.services import project_service
 from app.services.project_service import ProjectNotFound, ProjectRuleError
 
@@ -36,7 +37,7 @@ class ProjectOut(BaseModel):
 
 
 class ProjectCreate(BaseModel):
-    name: str = Field(min_length=1, max_length=120)
+    name: Name
     description: str = Field(default="", max_length=5000)
     status: Status = "active"
     progress: int = Field(default=0, ge=0, le=100)
@@ -46,7 +47,7 @@ class ProjectCreate(BaseModel):
 
 
 class ProjectUpdate(BaseModel):
-    name: str | None = Field(default=None, min_length=1, max_length=120)
+    name: Name | None = None
     description: str | None = Field(default=None, max_length=5000)
     status: Status | None = None
     progress: int | None = Field(default=None, ge=0, le=100)

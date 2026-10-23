@@ -5,6 +5,7 @@ from pydantic import BaseModel, Field
 from sqlmodel import Session
 
 from app.db import get_session
+from app.schemas import Name
 from app.services import subscription_service
 from app.services.subscription_service import SubscriptionNotFound
 
@@ -27,13 +28,13 @@ class SummaryOut(BaseModel):
 
 
 class SubscriptionCreate(BaseModel):
-    name: str = Field(min_length=1, max_length=120)
+    name: Name
     amount: float = Field(default=0, ge=0, le=100_000)
     period: Period = "month"
 
 
 class SubscriptionUpdate(BaseModel):
-    name: str | None = Field(default=None, min_length=1, max_length=120)
+    name: Name | None = None
     amount: float | None = Field(default=None, ge=0, le=100_000)
     period: Period | None = None
 

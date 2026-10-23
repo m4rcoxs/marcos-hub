@@ -1,15 +1,18 @@
 from datetime import date, datetime
+from typing import Annotated, Literal
 
-from typing import Literal
+from pydantic import BaseModel, Field, StringConstraints
 
-from pydantic import BaseModel, Field
+# Nombres y títulos: sin espacios a los lados y nunca vacíos ("   " no vale).
+Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=120)]
+Title = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=500)]
 
 # Debe coincidir con models.TASK_COLORS.
 TaskColor = Literal["orange", "green", "purple", "pink", "yellow"]
 
 # ── Tareas ──────────────────────────────────────────────────────────
 class TaskCreate(BaseModel):
-    title: str = Field(min_length=1, max_length=500)
+    title: Title
     notes: str | None = None
     due_date: date | None = None
     planned_date: date | None = None
@@ -17,7 +20,7 @@ class TaskCreate(BaseModel):
 
 
 class TaskUpdate(BaseModel):
-    title: str | None = Field(default=None, min_length=1, max_length=500)
+    title: Title | None = None
     notes: str | None = None
     due_date: date | None = None
     planned_date: date | None = None
@@ -80,9 +83,10 @@ class EventOut(BaseModel):
 
 # ── Chat ────────────────────────────────────────────────────────────
 class ChatMessage(BaseModel):
-    role: str  # "user" | "assistant"
-    content: str
+    role: Literal["user", "assistant"]
+    content: str = Field(max_length=8000)
 
 
 class ChatRequest(BaseModel):
-    messages: list[ChatMessage] = Field(min_length=1)
+    # El agente solo usa los últimos (MAX_HISTORY); el resto sobra.
+    messages: list[ChatMessage] = Field(min_length=1, max_length=60)

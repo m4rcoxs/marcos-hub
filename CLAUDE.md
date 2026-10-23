@@ -44,7 +44,10 @@ falso) sí hay bucles: polling de Telegram, sync de iCloud y SSE en vivo.
 
 - `app/config.py` — variables de entorno (ver `backend/.env.example`).
 - `app/auth.py` — login de un solo usuario (`APP_PASSWORD` + cookie firmada).
-  Publicada sin contraseña, la API responde 503.
+  Publicada sin contraseña, la API responde 503. Más de 10 contraseñas
+  falsas en 15 minutos desde una IP → 429 (contadas en `kv`, no en memoria).
+- Nombres y títulos van con `Name`/`Title` de `app/schemas.py` (recortados y
+  nunca vacíos): úsalos en los modelos nuevos de la API.
 - `app/db.py` — motor SQLite (local) o Postgres (producción). `init_db()` corre
   en cada arranque en frío y se salta todo si `SCHEMA_VERSION` coincide con la
   guardada. **Si añades una tabla o columna, sube `SCHEMA_VERSION`** y, para
@@ -220,7 +223,21 @@ abre también las ruedas de mes y año. `required` quita "Borrar" (entregas).
 Un menú que se abre desde dentro de otro (o de algo con `transform`) va con
 `<Popover portal>`, pintado en `<body>`.
 
+Si un cambio no se guarda, la web avisa sola (`MutationCache` en
+`lib/queryClient.ts`): no hace falta un aviso de error en cada mutación. Sin
+conexión, TanStack deja el cambio en espera y lo manda al volver.
+
 Trampas ya vividas:
+- Tras un despliegue, una pestaña abierta pide archivos de la versión
+  anterior que ya no existen: `main.tsx` recarga sola con `vite:preloadError`
+  y `ErrorBoundary` evita la pantalla en blanco. Por eso `vercel.json` no
+  manda `/assets/` a `index.html` (un archivo que falta debe dar 404).
+- En Vercel no hay canal en vivo: lo que cambian el asistente o Telegram se
+  ve porque el chat refresca al acabar y la web repasa cada 30 s
+  (`POLLED` en `useServerEvents.ts`). Una sección nueva que puedan tocar
+  ellos va en esa lista y en `AI_TOUCHES` de `chatStore.ts`.
+- La caché del calendario cubre 45 días hacia atrás (`SYNC_PAST`): con
+  menos, la vista de mes se salía de la ventana e iba a iCloud en directo.
 - En pantallas táctiles `index.css` fuerza 16 px en todos los campos (si no,
   el iPhone hace zoom al escribir). Un campo con letra más grande (el nombre
   de un proyecto) necesita `data-large-text` o se verá pequeño en el móvil.

@@ -2,6 +2,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { lazy, Suspense, useEffect } from "react";
 import { Calendar } from "./components/Calendar/Calendar";
 import { EntregaMenu } from "./components/Calendar/EntregaMenu";
+import { ErrorBoundary } from "./components/ErrorBoundary";
 import { Upcoming } from "./components/Calendar/Upcoming";
 import { ChatBar } from "./components/ChatBar/ChatBar";
 import { Login } from "./components/Login";
@@ -136,59 +137,62 @@ function Shell() {
         </header>
 
         <main className="mx-auto max-w-6xl px-4 pb-44 sm:px-8">
-          <Suspense fallback={<SectionLoading />}>
-            {view === "dashboard" && (
-              <>
-                <p className="text-[13px] font-semibold uppercase tracking-wide text-muted">
-                  {fmtLongDate(new Date())}
-                </p>
-                <h1 className="mb-6 text-[34px] font-bold leading-tight tracking-tight text-ink">
-                  {greeting()}, Marcos
-                </h1>
-                <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
-                  <div className="order-2 lg:order-1">
+          {/* `key`: al cambiar de sección se vuelve a intentar aunque la anterior fallara. */}
+          <ErrorBoundary key={view}>
+            <Suspense fallback={<SectionLoading />}>
+              {view === "dashboard" && (
+                <>
+                  <p className="text-[13px] font-semibold uppercase tracking-wide text-muted">
+                    {fmtLongDate(new Date())}
+                  </p>
+                  <h1 className="mb-6 text-[34px] font-bold leading-tight tracking-tight text-ink">
+                    {greeting()}, Marcos
+                  </h1>
+                  <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
+                    <div className="order-2 lg:order-1">
+                      <Calendar />
+                    </div>
+                    <div className="order-1 space-y-5 lg:order-2">
+                      <Upcoming />
+                      <TodoList />
+                      <HeadlinesWidget />
+                    </div>
+                  </div>
+                </>
+              )}
+              {view === "school" && (
+                <>
+                  <h1 className="mb-6 text-[34px] font-bold leading-tight tracking-tight text-ink">Escolar</h1>
+                  {/* Sin la lista de tareas (están en Inicio y en el Centro de tareas):
+                      lo próximo arriba y el calendario debajo. */}
+                  <div className="space-y-5">
+                    <Upcoming />
                     <Calendar />
                   </div>
-                  <div className="order-1 space-y-5 lg:order-2">
-                    <Upcoming />
-                    <TodoList />
-                    <HeadlinesWidget />
-                  </div>
+                </>
+              )}
+              {view === "grades" && (
+                <div className="mx-auto max-w-3xl">
+                  <p className="text-[13px] font-semibold uppercase tracking-wide text-muted">Escolar</p>
+                  <h1 className="mb-6 text-[34px] font-bold leading-tight tracking-tight text-ink">Notas</h1>
+                  <Subjects />
                 </div>
-              </>
-            )}
-            {view === "school" && (
-              <>
-                <h1 className="mb-6 text-[34px] font-bold leading-tight tracking-tight text-ink">Escolar</h1>
-                {/* Sin la lista de tareas (están en Inicio y en el Centro de tareas):
-                    lo próximo arriba y el calendario debajo. */}
-                <div className="space-y-5">
-                  <Upcoming />
-                  <Calendar />
+              )}
+              {view === "taskboard" && (
+                <div className="mx-auto max-w-6xl">
+                  <p className="text-[13px] font-semibold uppercase tracking-wide text-muted">Escolar</p>
+                  <h1 className="mb-6 text-[34px] font-bold leading-tight tracking-tight text-ink">Centro de tareas</h1>
+                  <TaskBoard />
                 </div>
-              </>
-            )}
-            {view === "grades" && (
-              <div className="mx-auto max-w-3xl">
-                <p className="text-[13px] font-semibold uppercase tracking-wide text-muted">Escolar</p>
-                <h1 className="mb-6 text-[34px] font-bold leading-tight tracking-tight text-ink">Notas</h1>
-                <Subjects />
-              </div>
-            )}
-            {view === "taskboard" && (
-              <div className="mx-auto max-w-6xl">
-                <p className="text-[13px] font-semibold uppercase tracking-wide text-muted">Escolar</p>
-                <h1 className="mb-6 text-[34px] font-bold leading-tight tracking-tight text-ink">Centro de tareas</h1>
-                <TaskBoard />
-              </div>
-            )}
-            {view === "subscriptions" && <SubscriptionsView />}
-            {view === "news" && <NewsView />}
-            {view === "projects" && <ProjectsView />}
-            {view === "habits" && <HabitsView />}
-            {view === "archive" && <ArchiveView />}
-            {view === "settings" && <SettingsView />}
-          </Suspense>
+              )}
+              {view === "subscriptions" && <SubscriptionsView />}
+              {view === "news" && <NewsView />}
+              {view === "projects" && <ProjectsView />}
+              {view === "habits" && <HabitsView />}
+              {view === "archive" && <ArchiveView />}
+              {view === "settings" && <SettingsView />}
+            </Suspense>
+          </ErrorBoundary>
         </main>
 
         <ChatBar />

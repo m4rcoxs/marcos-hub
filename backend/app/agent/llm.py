@@ -8,6 +8,7 @@ se pasa al siguiente. El chat empieza por Groq y las noticias por Gemini.
 
 import asyncio
 import logging
+import time
 from typing import Any, Literal, Protocol
 
 import httpx
@@ -30,6 +31,9 @@ ORDER = {"chat": ("groq", "gemini", "openai"), "news": ("gemini", "groq", "opena
 
 RETRY_STATUS = {500, 502, 503, 504}
 RETRY_DELAYS = (1.5, 4.0)  # segundos antes del 2.º y 3.er intento
+# Pasado este tiempo sin respuesta no se prueba el siguiente proveedor.
+FALLBACK_DEADLINE = 30.0
+_now = time.monotonic  # aparte, para poder simularlo en las pruebas
 
 
 class LLMError(Exception):
@@ -108,7 +112,12 @@ class FallbackLLM:
 
     async def complete(self, messages: list[dict], tools: list[dict]) -> dict[str, Any]:
         error: LLMError | None = None
+        started = _now()
         for client in self.clients:
+            # Vercel corta cada petición al minuto: si el anterior ya se ha
+            # comido medio, no da tiempo a otro y es mejor decir qué ha pasado.
+            if error is not None and _now() - started > FALLBACK_DEADLINE:
+                break
             try:
                 return await client.complete(messages, tools)
             except LLMError as exc:

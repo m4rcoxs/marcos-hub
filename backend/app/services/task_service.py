@@ -84,7 +84,9 @@ def update_task(session: Session, task_id: int, **changes) -> Task:
     task = _get(session, task_id)
     completed = changes.pop("completed", None)
     if changes.get("planned_date") is not None:
-        _check_plan(changes["planned_date"], changes.get("due_date") or task.due_date)
+        # La entrega que valdrá tras el cambio (quitarla en el mismo cambio también cuenta).
+        due = changes["due_date"] if "due_date" in changes else task.due_date
+        _check_plan(changes["planned_date"], due)
     for key, value in changes.items():
         if key in DATE_FIELDS:
             setattr(task, key, value)  # None = quitar la fecha

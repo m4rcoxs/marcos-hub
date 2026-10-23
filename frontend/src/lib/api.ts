@@ -16,6 +16,16 @@ import type {
   TaskColor,
 } from "./types";
 
+/** Error del servidor con su código (401, 422, 500…), para explicarlo bien. */
+export class ApiError extends Error {
+  constructor(
+    message: string,
+    readonly status: number,
+  ) {
+    super(message);
+  }
+}
+
 /** Lo registra App: qué hacer cuando el servidor dice que la sesión ya no vale. */
 let onUnauthorized = () => {};
 export const setUnauthorizedHandler = (fn: () => void) => {
@@ -31,11 +41,14 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   if (!res.ok) {
     let detail = res.statusText;
     try {
-      detail = (await res.json()).detail ?? detail;
+      const body = (await res.json()).detail;
+      // Un 422 de validación trae una lista de fallos, no una frase.
+      if (typeof body === "string") detail = body;
+      else if (res.status === 422) detail = "algún dato no es válido";
     } catch {
       /* respuesta sin JSON */
     }
-    throw new Error(detail);
+    throw new ApiError(detail, res.status);
   }
   return (res.status === 204 ? undefined : await res.json()) as T;
 }

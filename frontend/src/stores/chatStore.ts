@@ -25,6 +25,10 @@ interface ChatState {
 }
 
 let nextId = 1;
+/** Mensajes que se mandan al servidor: el agente solo usa los últimos (MAX_HISTORY). */
+const HISTORY = 12;
+/** Lo que el asistente puede cambiar: se refresca al acabar cada respuesta. */
+const AI_TOUCHES = ["tasks", "events", "subscriptions", "school", "habits"] as const;
 let controller: AbortController | null = null;
 
 export const useChat = create<ChatState>((set, get) => ({
@@ -46,6 +50,7 @@ export const useChat = create<ChatState>((set, get) => ({
     const reply: ChatTurn = { id: nextId++, role: "assistant", content: "", steps: [] };
     const history = [...get().turns, user]
       .filter((t) => !t.error && t.content)
+      .slice(-HISTORY)
       .map(({ role, content }) => ({ role, content }));
 
     set((s) => ({ turns: [...s.turns, user, reply], pending: true, expanded: true }));
@@ -71,9 +76,9 @@ export const useChat = create<ChatState>((set, get) => ({
     } finally {
       set({ pending: false });
       controller = null;
-      // Red de seguridad por si el canal SSE estaba caído.
-      queryClient.invalidateQueries({ queryKey: ["tasks"] });
-      queryClient.invalidateQueries({ queryKey: ["events"] });
+      // En Vercel no hay canal en vivo: lo que haya cambiado el asistente
+      // (tareas, notas, suscripciones, hábitos…) se vuelve a pedir aquí.
+      for (const key of AI_TOUCHES) queryClient.invalidateQueries({ queryKey: [key] });
     }
   },
 }));

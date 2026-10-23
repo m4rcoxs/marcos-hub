@@ -6,6 +6,7 @@ from pydantic import BaseModel, Field
 from sqlmodel import Session
 
 from app.db import get_session
+from app.schemas import Name
 from app.services import habit_service
 from app.services.habit_service import HabitNotFound, HabitRuleError
 
@@ -46,7 +47,7 @@ class DeleteOut(SummaryOut):
 
 
 class HabitCreate(BaseModel):
-    name: str = Field(min_length=1, max_length=120)
+    name: Name
     color: Color = "green"
     goal: int = Field(default=7, ge=1, le=7)
     ask: Ask = "evening"
@@ -54,7 +55,7 @@ class HabitCreate(BaseModel):
 
 
 class HabitUpdate(BaseModel):
-    name: str | None = Field(default=None, min_length=1, max_length=120)
+    name: Name | None = None
     color: Color | None = None
     goal: int | None = Field(default=None, ge=1, le=7)
     ask: Ask | None = None

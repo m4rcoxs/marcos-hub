@@ -5,6 +5,7 @@ from pydantic import BaseModel, Field
 from sqlmodel import Session
 
 from app.db import get_session
+from app.schemas import Name
 from app.services import school_service
 from app.services.school_service import SchoolNotFound
 
@@ -38,11 +39,11 @@ class SubjectOut(BaseModel):
 
 
 class SubjectCreate(BaseModel):
-    name: str = Field(min_length=1, max_length=120)
+    name: Name
 
 
 class SubjectUpdate(BaseModel):
-    name: str | None = Field(default=None, min_length=1, max_length=120)
+    name: Name | None = None
     mode: Literal["average", "weighted"] | None = None
 
 

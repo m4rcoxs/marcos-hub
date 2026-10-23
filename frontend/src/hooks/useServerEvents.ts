@@ -2,6 +2,9 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
 
 const POLL_MS = 30_000;
+// Lo que puede cambiar desde fuera de la web: el asistente, Telegram (hábitos
+// y energía con sus botones) o iCloud.
+const POLLED = ["tasks", "events", "subscriptions", "school", "habits"];
 
 /** Mantiene la UI al día con lo que cambian la IA, Telegram o iCloud.
  *
@@ -33,10 +36,10 @@ export function useServerEvents() {
       hadError = true;
       // CLOSED = el navegador ha dejado de reintentar: no hay canal en vivo.
       if (source.readyState === EventSource.CLOSED && !poll) {
+        // Solo se vuelve a pedir lo que está en pantalla (TanStack ignora el resto).
         poll = setInterval(() => {
           if (document.visibilityState !== "visible") return;
-          qc.invalidateQueries({ queryKey: ["tasks"] });
-          qc.invalidateQueries({ queryKey: ["events"] });
+          for (const key of POLLED) qc.invalidateQueries({ queryKey: [key] });
         }, POLL_MS);
       }
     };

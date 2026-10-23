@@ -21,7 +21,10 @@ from app.timeutil import now_local, to_utc_naive, utc_naive_to_local
 
 log = logging.getLogger(__name__)
 
-SYNC_PAST = timedelta(days=14)
+# Hacia atrás, lo bastante para la vista de mes entera (empieza el lunes de
+# la semana del día 1, hasta ~37 días antes de hoy): con 14 días, casi todo
+# el mes se pedía a iCloud en directo en cada carga en vez de a la caché.
+SYNC_PAST = timedelta(days=45)
 SYNC_FUTURE = timedelta(days=90)
 DEFAULT_DURATION = timedelta(hours=1)
 LAST_SYNC_KEY = "calendar.last_sync"

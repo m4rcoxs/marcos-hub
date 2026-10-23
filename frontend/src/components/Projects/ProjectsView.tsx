@@ -496,20 +496,26 @@ function ItemsCard({ project, onItems }: { project: Project; onItems: (items: Pr
   // La línea recién añadida pone el foco en su valor.
   const [focusId, setFocusId] = useState<string | null>(null);
   const items = project.items;
-  // Lo último pintado, para que "Deshacer" no pise lo editado después.
+  // La lista más reciente, también la que aún no se ha pintado: dos cambios
+  // seguidos (salir de una línea vacía, que se quita, y pulsar "Añadir")
+  // deben encadenarse, no partir cada uno de la lista de antes.
   const latest = useRef(items);
   latest.current = items;
+  const commit = (next: ProjectItem[]) => {
+    latest.current = next;
+    onItems(next);
+  };
 
   const update = (id: string, changes: Partial<ProjectItem>) =>
-    onItems(items.map((i) => (i.id === id ? { ...i, ...changes } : i)));
+    commit(latest.current.map((i) => (i.id === id ? { ...i, ...changes } : i)));
   const drop = (item: ProjectItem) => {
-    const index = items.indexOf(item);
-    onItems(items.filter((i) => i !== item));
+    const index = latest.current.findIndex((i) => i.id === item.id);
+    commit(latest.current.filter((i) => i.id !== item.id));
     if (!item.value && !item.label) return; // vacía: ni aviso ni deshacer
     showToast(`${KINDS[item.kind].label} eliminado`, () => {
       // Vuelve a su sitio, con lo que haya en ese momento.
       const now = latest.current;
-      onItems([...now.slice(0, index), item, ...now.slice(index)]);
+      commit([...now.slice(0, index), item, ...now.slice(index)]);
     });
   };
 
@@ -546,7 +552,7 @@ function ItemsCard({ project, onItems }: { project: Project; onItems: (items: Pr
                 onClick={() => {
                   const item = { id: newId(), kind, label: "", value: "" };
                   setFocusId(item.id);
-                  onItems([...items, item]);
+                  commit([...latest.current, item]);
                 }}
                 className="flex min-h-10 items-center gap-2.5 text-[15px] text-accent active:opacity-60"
               >
