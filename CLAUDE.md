@@ -8,6 +8,36 @@ Marcos no es programador de oficio: escríbele en español, con pasos concretos
 (dónde pulsar, qué pegar) y sin jerga. Suele mandar capturas de pantalla.
 Nunca le pidas que pegue secretos en el chat: van en Vercel o en `backend/.env`.
 
+## Estado del proyecto (desde el 24 de octubre de 2026)
+
+**Terminado y en semanas de prueba.** Todo lo que Marcos planteó está hecho
+y le gusta tal como está: "no lo vamos a tocar". Durante unas semanas lo usa
+en el día a día **antes de hacer correcciones o implementaciones**:
+
+- No propongas secciones, mejoras ni refactorizaciones por tu cuenta. Si
+  Marcos trae algo (normalmente con una captura: algo que le molesta, le
+  falta o no usa), arréglalo con el cambio más pequeño que lo resuelva.
+- Ideas que ya rechazó: memoria de la IA sobre él, avisos proactivos,
+  fotos y audios por Telegram, buscador Ctrl+K, aviso de cobro de
+  suscripciones, copia de seguridad semanal y plan de estudio antes de
+  exámenes. No las vuelvas a ofrecer tal cual.
+- La pregunta diaria de energía (`mood`) aporta poco; Marcos la deja por
+  ahora y la quitará si le molesta o no le ve uso.
+- Lo que puede romperse solo, sin que nadie toque nada: un modelo de Groq o
+  Gemini retirado o con otros límites (el asistente deja de contestar: se
+  cambia el modelo en Vercel), un medio que cambia la dirección de su RSS
+  (ese medio deja de salir) o la contraseña de app de iCloud que deja de
+  valer (el calendario no se actualiza). En ningún caso se pierden datos.
+
+**Intención a futuro: abrirlo a unos amigos.** Hoy todo es de un solo
+usuario (una `APP_PASSWORD`, un chat de Telegram en `TELEGRAM_CHAT_ID`, un
+calendario de iCloud, datos sin dueño en cada tabla). Que lo usen otros
+pide cuentas por persona y separar sus datos, su Telegram y su
+calendario, además de cuidar los límites gratuitos de la IA con más gente.
+Es un cambio grande: no lo empieces hasta que Marcos lo pida, y entonces
+plantéaselo antes de tocar nada. Mientras tanto, no añadas nada que lo
+ponga más difícil (por ejemplo, más estado global de "el usuario").
+
 ## Producción
 
 - Web: https://marcos-hub-rho.vercel.app (proyecto de Vercel, plan Hobby).
