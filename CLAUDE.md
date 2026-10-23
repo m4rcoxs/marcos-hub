@@ -161,7 +161,10 @@ falso) sí hay bucles: polling de Telegram, sync de iCloud y SSE en vivo.
   tildes y la crea si no existe), hábitos y energía (`log_habit` busca el
   hábito por un trozo del nombre; `log_mood`; el contexto lleva los de hoy y,
   con energía 1-2, la IA es más suave) y titulares del día (`news_headlines`: solo
-  titulares). Tono pedido por Marcos: amigo cercano que personaliza (días que
+  titulares). Si Marcos **menciona** algo pendiente ("tengo que…", "tengo
+  una entrega el lunes"), la IA lo apunta sola sin que lo pida (lo pidió
+  él): con fecha de entrega → entrega (`due_date`); si no, tarea; sin
+  duplicar lo que ya está y diciéndole qué ha apuntado. Tono pedido por Marcos: amigo cercano que personaliza (días que
   faltan, propone cuándo hacer las cosas), 2-4 frases, **texto plano** (la web
   y Telegram no pintan markdown) y fechas como una persona ("el sábado 18").
   El contexto lleva fechas legibles (`human_day` en `prompts.py`) y `tidy()` en

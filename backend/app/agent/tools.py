@@ -100,7 +100,7 @@ TOOL_SCHEMAS: list[dict] = [
     ),
     _fn(
         "add_task",
-        "Añade una tarea a la lista de tareas.",
+        "Añade una tarea. Con due_date es una entrega (sale en el calendario y en Próximos).",
         {"title": _STR, "notes": _STR, "due_date": _DUE, "planned_date": _PLANNED},
         ["title"],
     ),
