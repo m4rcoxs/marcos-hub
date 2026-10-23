@@ -157,3 +157,27 @@ export interface HabitWeek {
 }
 
 export type NewHabit = Pick<Habit, "name"> & Partial<Pick<Habit, "color" | "goal" | "ask" | "days">>;
+
+export type ProjectStatus = "active" | "paused" | "done";
+export type ProjectItemKind = "link" | "email" | "phone" | "text";
+
+/** Una línea de la ficha de un proyecto: un enlace, un correo, un teléfono o un dato. */
+export interface ProjectItem {
+  id: string;
+  kind: ProjectItemKind;
+  label: string;
+  value: string;
+}
+
+export interface Project {
+  id: number;
+  name: string;
+  description: string;
+  status: ProjectStatus;
+  /** 0-100 */
+  progress: number;
+  color: TaskColor;
+  /** Enlace principal (vacío si no tiene). */
+  url: string;
+  items: ProjectItem[];
+}

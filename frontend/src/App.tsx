@@ -4,8 +4,6 @@ import { Calendar } from "./components/Calendar/Calendar";
 import { EntregaMenu } from "./components/Calendar/EntregaMenu";
 import { Upcoming } from "./components/Calendar/Upcoming";
 import { ChatBar } from "./components/ChatBar/ChatBar";
-import { ComingSoon } from "./components/ComingSoon";
-import { FolderIcon } from "./components/icons";
 import { Login } from "./components/Login";
 import { MenuButton, Sidebar } from "./components/Menu/Menu";
 import { HeadlinesWidget } from "./components/News/HeadlinesWidget";
@@ -26,6 +24,7 @@ const ArchiveView = named(() => import("./components/Archive/ArchiveView"), "Arc
 const NewsView = named(() => import("./components/News/NewsView"), "NewsView");
 const Subjects = named(() => import("./components/School/Subjects"), "Subjects");
 const TaskBoard = named(() => import("./components/TaskBoard/TaskBoard"), "TaskBoard");
+const ProjectsView = named(() => import("./components/Projects/ProjectsView"), "ProjectsView");
 const HabitsView = named(() => import("./components/Habits/HabitsView"), "HabitsView");
 const SubscriptionsView = named(() => import("./components/Subscriptions/SubscriptionsView"), "SubscriptionsView");
 const SettingsView = named(() => import("./components/Settings/SettingsView"), "SettingsView");
@@ -161,9 +160,11 @@ function Shell() {
             {view === "school" && (
               <>
                 <h1 className="mb-6 text-[34px] font-bold leading-tight tracking-tight text-ink">Escolar</h1>
-                <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
+                {/* Sin la lista de tareas (están en Inicio y en el Centro de tareas):
+                    lo próximo arriba y el calendario debajo. */}
+                <div className="space-y-5">
+                  <Upcoming />
                   <Calendar />
-                  <TodoList />
                 </div>
               </>
             )}
@@ -183,11 +184,7 @@ function Shell() {
             )}
             {view === "subscriptions" && <SubscriptionsView />}
             {view === "news" && <NewsView />}
-            {view === "projects" && (
-              <ComingSoon title="Proyectos" icon={<FolderIcon width={26} height={26} />}>
-                Tus proyectos personales, con sus tareas y su progreso.
-              </ComingSoon>
-            )}
+            {view === "projects" && <ProjectsView />}
             {view === "habits" && <HabitsView />}
             {view === "archive" && <ArchiveView />}
             {view === "settings" && <SettingsView />}

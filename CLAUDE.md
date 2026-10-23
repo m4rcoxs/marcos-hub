@@ -144,16 +144,29 @@ falso) sí hay bucles: polling de Telegram, sync de iCloud y SSE en vivo.
   `callback_query`: el cron amplía una vez el webhook (`ensure_updates`). El
   resumen del domingo incluye anillos cerrados, rachas y energía media.
 - Menú lateral: áreas con apartados (`SECTIONS` en `components/Menu/Menu.tsx`).
-  Proyectos sigue como "Próximamente". Marcos reordena las
+  Marcos reordena las
   áreas en Ajustes (`Settings/MenuOrder.tsx`); Inicio arriba y General abajo
-  son fijos.
+  son fijos. **Escolar** (la página del área) muestra solo "Próximos" arriba y
+  el calendario debajo: Marcos quitó de ahí la lista de tareas.
+- **Proyectos** (`project`; `project_service.py`,
+  `components/Projects/ProjectsView.tsx`): **solo la web**, sin Telegram ni
+  asistente (lo pidió Marcos; hay un test que lo comprueba). Cuadrícula de
+  tarjetas (en curso primero, terminados atenuados) y una ficha por proyecto
+  en `/proyectos/<id>`: nombre como título editable, estado (En curso / En
+  pausa / Terminado), color, progreso 0-100 (la barra es el deslizador),
+  enlace principal, descripción y "Enlaces y contacto" (`items` en JSON:
+  enlaces, correos, teléfonos y datos, cada uno con su botón de abrir,
+  escribir, llamar o copiar). Los enlaces solo pueden ser http(s): el
+  servidor añade `https://` si falta y rechaza `javascript:` y demás
+  (`safe_url`). Una línea añadida y dejada vacía se quita sola.
 - **Cada sección tiene su dirección** (`/habitos`, `/tareas`, `/notas`…;
   `PATHS` en `lib/routes.ts`), sin librería de rutas: `setView` de
   `uiStore.ts` hace `pushState` y cambia el título de la pestaña, y
   `popstate` sigue a atrás/adelante. Al recargar se vuelve a la misma
   sección (lo pidió Marcos); una dirección que no existe pasa a `/`. En
   `vercel.json`, todo lo que no es `/api` ni un archivo sirve `index.html`.
-  Una sección nueva necesita su entrada en `PATHS` y `TITLES`.
+  Una sección nueva necesita su entrada en `PATHS` y `TITLES`. Los proyectos
+  van en `/proyectos/<id>` (`projectId` y `openProject` en `uiStore.ts`).
 - **Preferencias compartidas** entre dispositivos (`/api/preferences`, en `kv`):
   color de la app (`accent`) y orden del menú (`menu_order`). Se copian en
   `localStorage` para pintar sin esperar al servidor (`hooks/usePreferences.ts`).
@@ -181,7 +194,7 @@ en el servidor, así que deshacer vuelve a crear lo borrado. Hazlo igual en lo n
 
 **Deslizar en el móvil** con `useSwipeActions` + `<SwipeBackdrop>` de
 `components/Swipe.tsx` (izquierda = pedir borrar con el mismo aviso; derecha
-= completar, solo en tareas). Lo usan tareas, suscripciones y asignaturas
+= completar, solo en tareas). Lo usan tareas, suscripciones, hábitos, líneas de proyectos y asignaturas
 contraídas; los botones de borrar se mantienen siempre para el ordenador.
 Pídelo igual en las listas nuevas.
 
@@ -194,6 +207,9 @@ despliegue el móvil solo descargue el código del HUB. La cabecera del
 calendario tiene dos filas fijas para que nada cambie de sitio entre vistas.
 
 Trampas ya vividas:
+- En pantallas táctiles `index.css` fuerza 16 px en todos los campos (si no,
+  el iPhone hace zoom al escribir). Un campo con letra más grande (el nombre
+  de un proyecto) necesita `data-large-text` o se verá pequeño en el móvil.
 - **No uses el `drag` de Motion en filas que también ordena dnd-kit**: se
   quedaba con el gesto vertical, la fila se movía dos veces y quedaba
   descolocada (en el iPhone, asomando bajo el asistente). El deslizamiento

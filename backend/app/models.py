@@ -1,7 +1,7 @@
 from datetime import date
 
 from pydantic import NaiveDatetime
-from sqlalchemy import UniqueConstraint
+from sqlalchemy import JSON, Column, UniqueConstraint
 from sqlmodel import Field, SQLModel
 
 from app.timeutil import now_utc
@@ -135,3 +135,22 @@ class Mood(SQLModel, table=True):
 
     day: date = Field(primary_key=True)
     value: int
+
+
+class Project(SQLModel, table=True):
+    """Proyecto personal: su ficha con progreso, enlace principal y lo que
+    haga falta tener a mano (más enlaces, correos, teléfonos, datos). No
+    lo ve el asistente ni Telegram: Marcos lo quiere solo en la web."""
+
+    id: int | None = Field(default=None, primary_key=True)
+    name: str
+    description: str = ""
+    status: str = "active"  # "active" | "paused" | "done"
+    progress: int = 0  # 0-100
+    color: str = Field(default=DEFAULT_COLOR)  # uno de TASK_COLORS
+    url: str = ""  # enlace principal
+    # [{"id", "kind": link|email|phone|text, "label", "value"}], en su orden.
+    items: list[dict] = Field(default_factory=list, sa_column=Column(JSON, nullable=False))
+    position: float = Field(default=0.0, index=True)
+    created_at: NaiveDatetime = Field(default_factory=now_utc)
+    updated_at: NaiveDatetime = Field(default_factory=now_utc)

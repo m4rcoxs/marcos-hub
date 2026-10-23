@@ -1,5 +1,5 @@
 import { create } from "zustand";
-import { PATHS, titleOf, viewFromPath } from "../lib/routes";
+import { PATHS, projectFromPath, projectPath, titleOf, viewFromPath } from "../lib/routes";
 
 /** Estado puro de interfaz. Los DATOS (tareas, eventos) viven en TanStack
  *  Query, que es quien sabe cuándo están desactualizados. */
@@ -25,6 +25,11 @@ export type CalendarMode ="day" | "week" | "month";
 interface UIState {
   view: View;
   setView: (v: View) => void;
+
+  /** Proyecto abierto (/proyectos/<id>); null = la lista de proyectos. */
+  projectId: number | null;
+  /** `replace`: sin dejar la ficha en el historial (p. ej. tras borrarlo). */
+  openProject: (id: number | null, options?: { replace?: boolean }) => void;
 
   sidebarOpen: boolean;
   setSidebarOpen: (open: boolean) => void;
@@ -70,22 +75,39 @@ export const applyTheme = (theme: Theme) => {
   document.documentElement.classList.toggle("dark", dark);
 };
 
-/** La sección de la dirección actual. Una dirección que no existe pasa a "/". */
-const initialView = (): View => {
+/** La sección (y el proyecto) de la dirección actual. Una dirección que no
+ *  existe pasa a "/". */
+const fromLocation = () => {
   const view = viewFromPath(location.pathname);
-  if (PATHS[view] !== location.pathname) history.replaceState(null, "", PATHS[view] + location.search);
-  document.title = titleOf(view);
-  return view;
+  const projectId = projectFromPath(location.pathname);
+  return { view, projectId };
 };
+const initial = (() => {
+  const state = fromLocation();
+  const path = state.projectId !== null ? projectPath(state.projectId) : PATHS[state.view];
+  if (path !== location.pathname) history.replaceState(null, "", path + location.search);
+  document.title = titleOf(state.view);
+  return state;
+})();
 
 export const useUI = create<UIState>((set, get) => ({
-  view: initialView(),
+  view: initial.view,
   // Cada sección tiene su dirección: cambiar de sección la añade al historial.
   setView: (view) => {
-    if (view === get().view) return;
+    if (view === get().view && get().projectId === null) return;
     history.pushState(null, "", PATHS[view]);
     document.title = titleOf(view);
-    set({ view });
+    set({ view, projectId: null });
+  },
+
+  projectId: initial.projectId,
+  openProject: (projectId, { replace = false } = {}) => {
+    const path = projectId === null ? PATHS.projects : projectPath(projectId);
+    if (replace) history.replaceState(null, "", path);
+    else history.pushState(null, "", path);
+    document.title = titleOf("projects"); // la ficha pone el nombre del proyecto
+    set({ view: "projects", projectId });
+    window.scrollTo(0, 0);
   },
 
   sidebarOpen: isWide(),
@@ -122,7 +144,7 @@ export const useUI = create<UIState>((set, get) => ({
 
 // Atrás y adelante del navegador (o el gesto de volver en el móvil).
 window.addEventListener("popstate", () => {
-  const view = viewFromPath(location.pathname);
-  document.title = titleOf(view);
-  useUI.setState({ view });
+  const state = fromLocation();
+  document.title = titleOf(state.view);
+  useUI.setState(state);
 });

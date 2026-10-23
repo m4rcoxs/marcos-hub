@@ -156,10 +156,11 @@ body {
   -webkit-text-size-adjust: 100%;
 }
 
-/* iOS amplía la página al enfocar campos con letra < 16 px. */
+/* iOS amplía la página al enfocar campos con letra < 16 px. Los que ya son
+   más grandes (p. ej. el nombre de un proyecto) llevan data-large-text. */
 @media (pointer: coarse) {
-  input,
-  textarea,
+  input:not([data-large-text]),
+  textarea:not([data-large-text]),
   select {
     font-size: 16px !important;
   }

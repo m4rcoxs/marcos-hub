@@ -6,7 +6,7 @@ from fastapi import Depends, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app import auth
-from app.api import calendar, chat, events, habits, hooks, news, preferences, school, subscriptions, tasks
+from app.api import calendar, chat, events, habits, hooks, news, preferences, projects, school, subscriptions, tasks
 from app.auth import require_login
 from app.config import get_settings
 from app.db import init_db
@@ -62,6 +62,7 @@ app.include_router(calendar.router, dependencies=private)
 app.include_router(school.router, dependencies=private)
 app.include_router(subscriptions.router, dependencies=private)
 app.include_router(habits.router, dependencies=private)
+app.include_router(projects.router, dependencies=private)
 app.include_router(news.router, dependencies=private)
 app.include_router(preferences.router, dependencies=private)
 app.include_router(chat.router, dependencies=private)

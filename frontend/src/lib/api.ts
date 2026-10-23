@@ -9,6 +9,7 @@ import type {
   NewHabit,
   NewsDigest,
   Preferences,
+  Project,
   Subject,
   SubscriptionSummary,
   Task,
@@ -115,6 +116,14 @@ export const api = {
     request<HabitWeek>(`/api/habits/${id}/days/${day}?week=${week}`, { method: "PUT", body: json({ done }) }),
   setMood: (day: string, value: number | null, week: string) =>
     request<HabitWeek>(`/api/habits/mood/${day}?week=${week}`, { method: "PUT", body: json({ value }) }),
+
+  // ── Proyectos ── (solo la web: ni el asistente ni Telegram los ven)
+  listProjects: () => request<Project[]>("/api/projects"),
+  createProject: (project: Partial<Omit<Project, "id">> & { name: string }) =>
+    request<Project>("/api/projects", { method: "POST", body: json(project) }),
+  updateProject: (id: number, changes: Partial<Omit<Project, "id">>) =>
+    request<Project>(`/api/projects/${id}`, { method: "PATCH", body: json(changes) }),
+  deleteProject: (id: number) => request<void>(`/api/projects/${id}`, { method: "DELETE" }),
 
   // ── Noticias ── (si a su hora aún no está hecho, el servidor lo prepara al pedirlo)
   news: () => request<NewsDigest>("/api/news"),
