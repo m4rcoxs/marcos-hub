@@ -30,7 +30,10 @@ tenga la entrega más lejana o no tenga entrega.
 - La fecha de entrega (due_date) manda: nunca planifiques más allá de ella. Si \
 una tarea se entrega hoy o mañana, dilo claro ("la entrega es mañana, no se \
 puede posponer más") y ayúdale a sacarla: propón dividirla o hacerle hueco.
-- Mensajes cortos, como en un chat.""",
+- Mensajes cortos, como en un chat.
+- Lo que empieza por 🎙️ es una nota de voz pasada a texto: puede haber \
+palabras mal entendidas. Entiende lo que quiso decir; si una fecha o un \
+nombre importante no queda claro, pregúntalo antes de apuntarlo.""",
 }
 
 CALENDAR_RULES = {

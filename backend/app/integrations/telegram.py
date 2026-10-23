@@ -23,6 +23,7 @@ from app.agent.runner import MAX_HISTORY, run_agent
 from app.agent.tools import ToolExecutor
 from app.config import Settings
 from app.db import engine
+from app.integrations import speech
 from app.kv import kv_get, kv_set
 from app.models import ChatLog, Habit
 from app.services import habit_service, news_service
@@ -40,8 +41,8 @@ CHECKIN_GRACE = timedelta(hours=2)
 
 NO_LLM = "La IA no está configurada todavía: falta LLM_API_KEY en la configuración del servidor."
 HELP = (
-    "Soy el asistente de tu HUB. Escríbeme con normalidad para gestionar tareas, "
-    "suscripciones y notas, o usa los botones de abajo:\n\n"
+    "Soy el asistente de tu HUB. Escríbeme o mándame una nota de voz para gestionar "
+    "tareas, suscripciones y notas, o usa los botones de abajo:\n\n"
     "☀️ Hoy – check-in de la mañana ahora\n🌙 Resumen – check-in de la noche ahora\n"
     "📰 Noticias – los titulares de hoy\n\n"
     "Los domingos por la noche te mando el resumen de la semana; pídelo cuando "
@@ -74,6 +75,13 @@ COMMANDS_KEY = "telegram.commands_version"
 # (los de hábitos y energía). Si cambia, el cron vuelve a configurar el webhook.
 ALLOWED_UPDATES = ["message", "callback_query"]
 UPDATES_KEY = "telegram.allowed_updates"
+
+# Notas de voz: se pasan a texto (Whisper de Groq) y se contestan como un
+# mensaje escrito. En el historial van con la marca, para que la IA sepa que
+# puede haber palabras mal entendidas.
+MAX_VOICE_SECONDS = 300
+VOICE_MARK = "🎙️ "
+HEARD_LIMIT = 300  # lo entendido que se le enseña antes de la respuesta
 
 # Botones de energía bajo el check-in de la mañana: 1 = sin ganas de nada, 5 = enérgico.
 MOOD_EMOJI = {1: "😩", 2: "😕", 3: "😐", 4: "🙂", 5: "⚡️"}
@@ -235,8 +243,9 @@ class TelegramBot:
             return
         message = update.get("message") or {}
         text = (message.get("text") or "").strip()
+        voice = message.get("voice") or message.get("audio")  # nota de voz o archivo de audio
         sender = str((message.get("chat") or {}).get("id", ""))
-        if not text or not sender:
+        if not (text or voice) or not sender:
             return
 
         if not self.chat_id:
@@ -249,6 +258,9 @@ class TelegramBot:
             return
         if sender != self.chat_id:
             log.warning("Telegram: mensaje ignorado de un chat no autorizado (%s)", sender)
+            return
+        if voice:
+            await self.handle_voice(voice)
             return
 
         text = BUTTONS.get(text, text)  # un botón equivale a su comando
@@ -322,20 +334,67 @@ class TelegramBot:
             else:
                 await self.send(LOW_MOOD)
 
-    async def _reply(self, history: list[dict]) -> None:
+    async def handle_voice(self, voice: dict) -> None:
+        """Una nota de voz: se pasa a texto y se contesta como si la hubiera
+        escrito. La respuesta empieza por lo que se ha entendido, para que
+        Marcos vea si algo se oyó mal."""
         if self._llm is None:
             await self.send(NO_LLM)
             return
+        if (voice.get("duration") or 0) > MAX_VOICE_SECONDS:
+            await self.send(f"Ese audio es muy largo: mándame uno de menos de {MAX_VOICE_SECONDS // 60} minutos.")
+            return
+        await self._typing()
+        try:
+            audio, filename = await self._download(voice)
+            text = await speech.transcribe(self._settings, audio, filename)
+        except (TelegramError, speech.SpeechError) as exc:
+            log.error("Telegram: no se pudo pasar a texto un audio: %s", exc)
+            await self.send(f"⚠️ No he podido escuchar el audio ({exc}). ¿Me lo escribes?")
+            return
+        if not text:
+            await self.send("No he entendido nada en el audio. ¿Me lo repites o me lo escribes?")
+            return
+        await asyncio.to_thread(_log_add, "user", VOICE_MARK + text)
+        await self._reply(await asyncio.to_thread(_log_recent), heard=text)
+
+    async def _download(self, voice: dict) -> tuple[bytes, str]:
+        """(contenido, nombre con su extensión) de un audio que ha mandado Marcos."""
+        info = await self._call("getFile", file_id=voice.get("file_id"))
+        path = info.get("file_path") or ""
+        try:
+            async with httpx.AsyncClient(timeout=httpx.Timeout(30.0, connect=10.0)) as client:
+                response = await client.get(f"https://api.telegram.org/file/bot{self._token}/{path}")
+            response.raise_for_status()
+        except httpx.HTTPError as exc:
+            raise TelegramError(str(exc).replace(self._token, "<token>")) from None
+        # Las notas de voz llegan como .oga (Ogg/Opus), que Groq solo reconoce como .ogg.
+        name = voice.get("file_name") or path.rsplit("/", 1)[-1] or "audio.ogg"
+        if name.endswith(".oga") or "." not in name:
+            name = name.rsplit(".", 1)[0] + ".ogg"
+        return response.content, name
+
+    async def _typing(self) -> None:
         try:
             await self._call("sendChatAction", chat_id=self.chat_id, action="typing")
         except TelegramError:
             pass
+
+    async def _reply(self, history: list[dict], heard: str | None = None) -> None:
+        """`heard` = lo entendido en una nota de voz: va delante de la respuesta."""
+        if self._llm is None:
+            await self.send(NO_LLM)
+            return
+        await self._typing()
         text = await self._ask(history)
         if text is None:
             # El fallo no se guarda en el historial: no es parte de la conversación.
             await self.send(f"⚠️ {self.last_error or 'No he podido responder ahora mismo.'}")
             return
         await asyncio.to_thread(_log_add, "assistant", text)
+        if heard:
+            shown = heard if len(heard) <= HEARD_LIMIT else heard[:HEARD_LIMIT].rsplit(" ", 1)[0] + "…"
+            text = f"🎙️ «{shown}»\n\n{text}"
         await self.send(text)
 
     async def _ask(self, history: list[dict]) -> str | None:

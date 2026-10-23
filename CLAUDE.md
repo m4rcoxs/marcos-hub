@@ -18,14 +18,14 @@ en el día a día **antes de hacer correcciones o implementaciones**:
   Marcos trae algo (normalmente con una captura: algo que le molesta, le
   falta o no usa), arréglalo con el cambio más pequeño que lo resuelva.
 - Ideas que ya rechazó: memoria de la IA sobre él, avisos proactivos,
-  fotos y audios por Telegram, buscador Ctrl+K, aviso de cobro de
+  fotos por Telegram, buscador Ctrl+K, aviso de cobro de
   suscripciones, copia de seguridad semanal y plan de estudio antes de
   exámenes. No las vuelvas a ofrecer tal cual.
 - La pregunta diaria de energía (`mood`) aporta poco; Marcos la deja por
   ahora y la quitará si le molesta o no le ve uso.
 - Lo que puede romperse solo, sin que nadie toque nada: un modelo de Groq o
-  Gemini retirado o con otros límites (el asistente deja de contestar: se
-  cambia el modelo en Vercel), un medio que cambia la dirección de su RSS
+  Gemini retirado o con otros límites (el asistente deja de contestar, o los
+  audios dan error: se cambia `GROQ_MODEL` o `GROQ_TRANSCRIBE_MODEL` en Vercel), un medio que cambia la dirección de su RSS
   (ese medio deja de salir) o la contraseña de app de iCloud que deja de
   valer (el calendario no se actualiza). En ningún caso se pierden datos.
 
@@ -167,7 +167,14 @@ falso) sí hay bucles: polling de Telegram, sync de iCloud y SSE en vivo.
   El contexto lleva fechas legibles (`human_day` en `prompts.py`) y `tidy()` en
   `runner.py` limpia negritas y fechas ISO por si el modelo se las salta.
 - **Telegram**: `/hoy` (check-in de mañana), `/resumen` (de noche),
-  `/semana` y `/noticias`. El de la mañana termina con el enlace a la web
+  `/semana` y `/noticias`. **Notas de voz** (las pidió Marcos tras dar el
+  proyecto por terminado): `handle_voice` descarga el audio, Whisper de Groq
+  lo pasa a texto (`app/integrations/speech.py`, misma `GROQ_API_KEY`, en
+  español, hasta 5 minutos) y se contesta como un mensaje escrito. En el
+  historial va con "🎙️ " delante (el prompt de Telegram avisa a la IA de que
+  puede haber palabras mal entendidas) y la respuesta empieza por
+  «lo entendido», para que Marcos vea si algo se oyó mal. Telegram manda las
+  notas como `.oga` y Groq solo acepta `.ogg`: `_download` las renombra. El de la mañana termina con el enlace a la web
   (`APP_URL`, por defecto la de producción) y `/noticias` también lo lleva tras
   los titulares; el de la noche no (Marcos: "ya es más largo"). El de la
   noche reconoce lo completado ese día. **El domingo por la noche** el check-in

@@ -40,6 +40,8 @@ class Settings(BaseSettings):
     gemini_model: str = ""
     groq_api_key: str = ""
     groq_model: str = ""
+    # Modelo de Groq que pasa a texto las notas de voz de Telegram. Vacío = el de siempre.
+    groq_transcribe_model: str = ""
 
     icloud_user: str = ""
     icloud_app_password: str = ""
