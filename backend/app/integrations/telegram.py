@@ -262,7 +262,7 @@ class TelegramBot:
         elif command == "/semana":
             await self.send_checkin("weekly")
         elif command == "/noticias":
-            await self.send(await asyncio.to_thread(_news_reply))
+            await self.send(await asyncio.to_thread(_news_reply) + self._web_link())
         else:
             await asyncio.to_thread(_log_add, "user", text)
             await self._reply(await asyncio.to_thread(_log_recent))
@@ -278,7 +278,8 @@ class TelegramBot:
             text = await self._ask([{"role": "user", "content": instruction}])
         text = text or fallback
         if kind == "morning":
-            text += await asyncio.to_thread(_headlines)
+            # Solo el de la mañana: el de la noche ya es largo de por sí.
+            text += self._web_link()
         await self.send(text)
         await asyncio.to_thread(_log_add, "user", checkin.TRIGGER[kind])
         await asyncio.to_thread(_log_add, "assistant", text)
@@ -349,6 +350,10 @@ class TelegramBot:
                 log.error("Telegram: el agente falló: %s", event["message"])
                 return None
         return None
+
+    def _web_link(self) -> str:
+        url = self._settings.app_url.strip()
+        return f"\n\n🔗 Abre el HUB: {url}" if url else ""
 
     def _system_prompt(self) -> str:
         with Session(engine) as session:
@@ -453,15 +458,6 @@ def _news_reply() -> str:
         return "Aún no hay noticias: se preparan cada mañana a la hora del check-in."
     when = "de hoy" if digest.get("date") == now_local().date().isoformat() else "más recientes"
     return f"📰 Titulares {when}:\n" + "\n".join(f"• {item['title']}" for item in items)
-
-
-def _headlines() -> str:
-    """Los titulares de hoy, para el final del check-in de la mañana (solo
-    los titulares: el resumen y el enlace están en la web)."""
-    items = news_service.todays_headlines()
-    if not items:
-        return ""
-    return "\n\n📰 Titulares de hoy:\n" + "\n".join(f"• {item['title']}" for item in items)
 
 
 # ── Persistencia ───────────────────────────────────────────────────

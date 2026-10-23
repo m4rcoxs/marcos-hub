@@ -273,11 +273,3 @@ async def refresh_if_due(llm: LLMClient | None) -> bool:
     if not await asyncio.to_thread(is_due):
         return False
     return await refresh(llm) is not None
-
-
-def todays_headlines() -> list[dict]:
-    """Las noticias de hoy (para el check-in de la mañana); vacío si aún no están."""
-    digest = load_digest()
-    if not digest or digest.get("date") != now_local().date().isoformat():
-        return []
-    return digest.get("items", [])

@@ -56,6 +56,8 @@ class Settings(BaseSettings):
     # Con secreto, Telegram entra por webhook (/api/telegram/webhook) y no se
     # hace polling. Telegram lo reenvía en cada llamada y así se sabe que es él.
     telegram_webhook_secret: str = ""
+    # Dirección de la web: va al final del check-in de la mañana y de /noticias.
+    app_url: str = "https://marcos-hub-rho.vercel.app"
     # Horas locales HH:MM de los check-ins diarios. Vacío = desactivado.
     checkin_morning: str = "08:30"
     checkin_evening: str = "21:00"

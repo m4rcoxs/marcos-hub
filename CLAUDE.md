@@ -109,8 +109,8 @@ falso) sí hay bucles: polling de Telegram, sync de iCloud y SSE en vivo.
   Deportes; últimas 24 h, 6 por medio), Gemini elige 6 y escribe el resumen (una sola
   llamada al día) y se guarda en `kv` (`news.digest`). Titular, enlace y medio
   salen siempre del periódico, nunca de la IA; sin IA se eligen las más
-  recientes de cada tema. El check-in de la mañana termina con **solo los
-  titulares**. Si el cron falla, `GET /api/news` lo prepara al abrir la sección.
+  recientes de cada tema. En Telegram los titulares salen **solo** con el botón
+  "📰 Noticias" (`/noticias`), no en el check-in. Si el cron falla, `GET /api/news` lo prepara al abrir la sección.
   En Inicio, el widget "Titulares de hoy" (`News/HeadlinesWidget.tsx`) enseña 3
   titulares de temas distintos, sin resumen, y "Ver todas" lleva a Noticias.
   Marcos decidió no "reestructurar" más: Noticias sigue como sección propia.
@@ -126,7 +126,9 @@ falso) sí hay bucles: polling de Telegram, sync de iCloud y SSE en vivo.
   El contexto lleva fechas legibles (`human_day` en `prompts.py`) y `tidy()` en
   `runner.py` limpia negritas y fechas ISO por si el modelo se las salta.
 - **Telegram**: `/hoy` (check-in de mañana), `/resumen` (de noche),
-  `/semana` y `/noticias`. El de la mañana termina con los titulares; el de la
+  `/semana` y `/noticias`. El de la mañana termina con el enlace a la web
+  (`APP_URL`, por defecto la de producción) y `/noticias` también lo lleva tras
+  los titulares; el de la noche no (Marcos: "ya es más largo"). El de la
   noche reconoce lo completado ese día. **El domingo por la noche** el check-in
   automático es el resumen semanal (`gather_week` en `checkin.py`): de lo hecho,
   solo entregas y exámenes (las demás tareas solo se cuentan); de lo que viene

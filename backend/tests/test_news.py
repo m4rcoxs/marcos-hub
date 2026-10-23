@@ -1,5 +1,5 @@
 """Noticias: lectura de los RSS, selección (con y sin IA), cuándo se
-preparan y los titulares del check-in. Nada sale a internet."""
+preparan y los titulares del botón de Noticias. Nada sale a internet."""
 
 import asyncio
 import json
@@ -125,24 +125,21 @@ def test_without_any_feed_keeps_yesterday_and_waits_to_retry(client, monkeypatch
     assert not news_service.is_due()  # y no se reintenta hasta pasados unos minutos
 
 
-def test_morning_checkin_ends_with_headlines(client, monkeypatch):
+def test_morning_checkin_ends_with_the_web_link_not_headlines(client, monkeypatch):
     from tests.test_telegram import make_bot, update
 
     _reset()
     bot, sent = make_bot()
-    asyncio.run(bot.handle_update(update("/hoy")))
-    assert "Titulares" not in sent[-2][1]  # aún no hay noticias de hoy (el último son los botones)
-
     items = [{"title": "Titular A", "source": "El País"}, {"title": "Titular B", "source": "Marca"}]
     kv_set(news_service.DIGEST_KEY, json.dumps({"date": now_local().date().isoformat(), "items": items}))
     asyncio.run(bot.handle_update(update("/hoy")))
-    text = sent[-2][1]
-    assert text.endswith("📰 Titulares de hoy:\n• Titular A\n• Titular B")
-    # Solo los titulares: ni medio ni enlace.
-    assert "El País" not in text
+    text = sent[-2][1]  # el último mensaje son los botones de hábitos
+    # Los titulares van solo en el botón de Noticias; la mañana acaba con el enlace.
+    assert "Titular A" not in text
+    assert text.endswith("🔗 Abre el HUB: https://marcos-hub-rho.vercel.app")
 
     asyncio.run(bot.handle_update(update("/resumen")))
-    assert "Titulares" not in sent[-2][1]  # el de la noche no los lleva
+    assert "Abre el HUB" not in sent[-2][1]  # el de la noche no lo lleva, que ya es largo
 
 
 def test_noticias_command_sends_latest_headlines(client):
@@ -156,7 +153,9 @@ def test_noticias_command_sends_latest_headlines(client):
     items = [{"title": "Titular A", "source": "El País"}, {"title": "Titular B", "source": "Marca"}]
     kv_set(news_service.DIGEST_KEY, json.dumps({"date": now_local().date().isoformat(), "items": items}))
     asyncio.run(bot.handle_update(update("/noticias")))
-    assert sent[-1][1] == "📰 Titulares de hoy:\n• Titular A\n• Titular B"
+    assert sent[-1][1] == (
+        "📰 Titulares de hoy:\n• Titular A\n• Titular B\n\n🔗 Abre el HUB: https://marcos-hub-rho.vercel.app"
+    )
 
     # Si el último resumen es de otro día, se dice.
     kv_set(news_service.DIGEST_KEY, json.dumps({"date": "2000-01-01", "items": items}))

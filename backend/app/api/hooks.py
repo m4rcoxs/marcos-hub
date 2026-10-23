@@ -60,7 +60,7 @@ async def cron_tick(request: Request):
     # De paso se refresca el calendario: así los check-ins y el asistente
     # trabajan con datos recientes aunque nadie haya abierto la web.
     await asyncio.to_thread(get_calendar_service().refresh)
-    # Las noticias, antes que el check-in de la mañana: así lleva los titulares.
+    # Las noticias, a la hora del check-in de la mañana: así están listas al abrir el día.
     try:
         news = await news_service.refresh_if_due(get_news_llm())
     except Exception:  # noqa: BLE001  (el check-in sale aunque fallen las noticias)
