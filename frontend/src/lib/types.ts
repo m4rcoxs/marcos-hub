@@ -100,7 +100,7 @@ export interface SubscriptionSummary {
   yearly_total: number;
 }
 
-export type NewsCategory = "España" | "Economía" | "Tecnología" | "Deportes";
+export type NewsCategory = "España" | "Economía" | "Tecnología" | "Deportes" | "Ciberseguridad" | "IA";
 
 export interface NewsItem {
   /** Titular, enlace y medio son los del periódico; el resumen lo escribe la IA. */
@@ -117,6 +117,8 @@ export interface NewsDigest {
   date: string | null;
   generated_at: string | null;
   items: NewsItem[];
+  /** Ciberseguridad e IA, aparte: una de cada medio. */
+  field: NewsItem[];
 }
 
 /** Color de la app (el azul de siempre u otro color de sistema de Apple). */

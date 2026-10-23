@@ -457,7 +457,12 @@ def _news_reply() -> str:
     if not items:
         return "Aún no hay noticias: se preparan cada mañana a la hora del check-in."
     when = "de hoy" if digest.get("date") == now_local().date().isoformat() else "más recientes"
-    return f"📰 Titulares {when}:\n" + "\n".join(f"• {item['title']}" for item in items)
+    text = f"📰 Titulares {when}:\n" + "\n".join(f"• {item['title']}" for item in items)
+    if digest.get("field"):
+        text += "\n\n🛡️ Ciberseguridad e IA:\n" + "\n".join(
+            f"• {item['title']} ({item['source']})" for item in digest["field"]
+        )
+    return text
 
 
 # ── Persistencia ───────────────────────────────────────────────────

@@ -112,7 +112,15 @@ falso) sí hay bucles: polling de Telegram, sync de iCloud y SSE en vivo.
   Deportes; últimas 24 h, 6 por medio), Gemini elige 6 y escribe el resumen (una sola
   llamada al día) y se guarda en `kv` (`news.digest`). Titular, enlace y medio
   salen siempre del periódico, nunca de la IA; sin IA se eligen las más
-  recientes de cada tema. En Telegram los titulares salen **solo** con el botón
+  recientes de cada tema. **Aparte**, un bloque "Ciberseguridad e IA" (su
+  campo; lo pidió Marcos), en `field` del resumen: una noticia de cada medio
+  de `FIELD_FEEDS`, en la misma llamada a la IA y con resumen en español:
+  la última de Una al Día (de Hispasec; si es de los últimos 3 días), una de
+  The Hacker News y una de The Decoder (IA; la elegí yo porque Marcos lo dejó
+  a mi elección). Los dos últimos están en inglés y su titular se queda en
+  inglés. En la web va en su propio grupo, debajo de "Actualidad"; en
+  `/noticias`, tras los titulares; el widget de Inicio no lo enseña.
+  En Telegram los titulares salen **solo** con el botón
   "📰 Noticias" (`/noticias`), no en el check-in. Si el cron falla, `GET /api/news` lo prepara al abrir la sección.
   En Inicio, el widget "Titulares de hoy" (`News/HeadlinesWidget.tsx`) enseña 3
   titulares de temas distintos, sin resumen, y "Ver todas" lleva a Noticias.
@@ -277,8 +285,10 @@ Trampas ya vividas:
 - Frontend: `npm --prefix frontend run build` (incluye el typecheck).
 - Servidores de desarrollo: `.claude/launch.json` (backend :8000, frontend :5173).
   El `backend/.env` local tiene `APP_PASSWORD`, así que la API local pide login:
-  para probar la interfaz arranca un backend aparte con una BD temporal y las
-  variables secretas vacías, y ciérralo al acabar.
+  para probar la interfaz arranca `backend-prueba` (mismo puerto; se lanza
+  desde la raíz para no leer el `.env`, con una BD temporal nueva, sin
+  contraseña, IA, iCloud ni Telegram) y ciérralo al acabar. Ojo: en
+  PowerShell, poner una variable a `''` la borra, no la deja vacía.
 - Para ver la interfaz de verdad: Edge en modo headless controlado por
   CDP (`--remote-debugging-port`) con un script de Python en el scratchpad
   (capturas, clics y `Input.dispatchTouchEvent` para gestos táctiles a

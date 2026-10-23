@@ -20,6 +20,12 @@ RSS = """<?xml version="1.0" encoding="UTF-8"?>
     <pubDate>{recent}</pubDate>
   </item>
   <item>
+    <title>Canva launches Craft</title>
+    <link>https://example.com/canva</link>
+    <description>Canva has released Craft. The article Canva launches Craft appeared first on THE DECODER.</description>
+    <pubDate>{recent}</pubDate>
+  </item>
+  <item>
     <title>Sin fecha, se descarta</title>
     <link>https://example.com/sin-fecha</link>
   </item>
@@ -32,6 +38,7 @@ def _article(i: int, category: str, hours_ago: float = 1) -> Article:
 
 
 ARTICLES = [_article(i, c, hours_ago=i) for i, c in enumerate(news_service.CATEGORIES * 3)]
+REAL_FETCH = news_service.fetch_articles  # conftest la cambia en cada test para no salir a internet
 
 
 class FakeLLM:
@@ -52,9 +59,10 @@ def _reset():
 def test_parse_feed_cleans_html_and_skips_undated():
     recent = format_datetime(datetime.now(timezone.utc))
     articles = news_service.parse_feed(RSS.format(recent=recent).encode(), "El País", "Deportes")
-    assert len(articles) == 1
+    assert len(articles) == 2
     assert articles[0].title == "El Atlético gana en Old Trafford"
     assert articles[0].summary == "El conjunto de Simeone se impone con dos goles."
+    assert articles[1].summary == "Canva has released Craft."
     assert (articles[0].source, articles[0].category) == ("El País", "Deportes")
 
 
@@ -71,9 +79,10 @@ def test_ai_choice_keeps_real_titles_and_links():
         }
     )
     llm = FakeLLM(f"```json\n{reply}\n```")
-    picked, curated = asyncio.run(news_service.choose(ARTICLES, llm))
+    picked, field, curated = asyncio.run(news_service.choose(ARTICLES, llm))
 
     assert curated and "Titular 1" in llm.prompts[0]
+    assert field == [] and "campo" not in llm.prompts[0]  # sin medios de su campo, no se pide
     # Ordenadas por tema; titular y enlace son los del periódico.
     assert [(a.title, a.category) for a in picked] == [
         ("Titular 0", "España"),
@@ -84,12 +93,71 @@ def test_ai_choice_keeps_real_titles_and_links():
 
 
 def test_without_ai_mixes_topics():
-    picked, curated = asyncio.run(news_service.choose(ARTICLES, None))
+    picked, _, curated = asyncio.run(news_service.choose(ARTICLES, None))
     assert not curated and len(picked) == news_service.HOW_MANY
     assert {a.category for a in picked} == set(news_service.CATEGORIES)
     # Si la IA responde algo inservible, se hace igual que sin IA.
-    picked_bad, curated_bad = asyncio.run(news_service.choose(ARTICLES, FakeLLM("no sé")))
+    picked_bad, _, curated_bad = asyncio.run(news_service.choose(ARTICLES, FakeLLM("no sé")))
     assert not curated_bad and [a.link for a in picked_bad] == [a.link for a in picked]
+
+
+def _field(i: int, source: str, category: str, hours_ago: float) -> Article:
+    published = datetime.now(timezone.utc) - timedelta(hours=hours_ago)
+    return Article(f"Field {i}", f"https://field.example/{i}", source, category, f"Lead {i}", published)
+
+
+# 0-11: las de siempre; 12: Una al Día; 13-14: The Hacker News; 15-16: The Decoder.
+FIELD_ARTICLES = [
+    _field(12, "Una al Día", "Ciberseguridad", 30),
+    _field(13, "The Hacker News", "Ciberseguridad", 2),
+    _field(14, "The Hacker News", "Ciberseguridad", 5),
+    _field(15, "The Decoder", "IA", 1),
+    _field(16, "The Decoder", "IA", 3),
+]
+
+
+def test_field_block_is_one_per_source_apart_from_the_six():
+    reply = json.dumps(
+        {
+            "noticias": [{"id": i, "resumen": "R"} for i in (0, 1, 2, 3)] + [{"id": 13, "resumen": "Va aparte"}],
+            "campo": [
+                {"id": 14, "resumen": "Resumen en español."},
+                {"id": 13, "resumen": "Segunda del mismo medio: se ignora."},
+                {"id": 0, "resumen": "No es de su campo: se ignora."},
+                {"id": 12, "resumen": "La de Una al Día."},
+            ],
+        }
+    )
+    llm = FakeLLM(reply)
+    picked, field, curated = asyncio.run(news_service.choose(ARTICLES + FIELD_ARTICLES, llm))
+
+    assert curated and "The Hacker News, The Decoder" in llm.prompts[0]
+    assert all(a.category in news_service.CATEGORIES for a in picked)  # su campo no se mezcla
+    # Una de cada medio, en su orden; la que la IA no eligió, la más reciente.
+    assert [(a.source, a.title, a.summary) for a in field] == [
+        ("Una al Día", "Field 12", "La de Una al Día."),
+        ("The Hacker News", "Field 14", "Resumen en español."),
+        ("The Decoder", "Field 15", "Lead 15"),
+    ]
+
+    # Sin IA, la más reciente de cada medio.
+    _, field, _ = asyncio.run(news_service.choose(ARTICLES + FIELD_ARTICLES, None))
+    assert [a.title for a in field] == ["Field 12", "Field 13", "Field 15"]
+
+
+def test_una_al_dia_brings_only_its_latest_from_these_days(monkeypatch):
+    feeds = {
+        "Una al Día": [_field(1, "Una al Día", "Ciberseguridad", 50), _field(2, "Una al Día", "Ciberseguridad", 70),
+                       _field(3, "Una al Día", "Ciberseguridad", 100)],
+        "The Hacker News": [_field(4, "The Hacker News", "Ciberseguridad", 30)],
+    }
+    async def fake_fetch(client, source, category, url):
+        return feeds.get(source, [])
+    monkeypatch.setattr(news_service, "_fetch", fake_fetch)
+
+    titles = [a.title for a in asyncio.run(REAL_FETCH())]
+    # La última de los tres últimos días; de los demás, solo las de 24 horas.
+    assert titles == ["Field 1"]
 
 
 def test_digest_is_made_once_a_day_after_its_time(client, monkeypatch):
@@ -112,6 +180,14 @@ def test_digest_is_made_once_a_day_after_its_time(client, monkeypatch):
     body = client.get("/api/news").json()
     assert body["date"] == now.date().isoformat() and len(body["items"]) == news_service.HOW_MANY
     assert {"title", "link", "source", "category", "summary", "published"} <= set(body["items"][0])
+    assert body["field"] == []
+
+    # Uno de hoy hecho antes de que hubiera bloque de Ciberseguridad e IA se rehace.
+    old = news_service.load_digest()
+    del old["field"]
+    kv_set(news_service.DIGEST_KEY, json.dumps(old))
+    kv_set(news_service.ATTEMPT_KEY, "")
+    assert news_service.is_due()
 
 
 def test_without_any_feed_keeps_yesterday_and_waits_to_retry(client, monkeypatch):
@@ -156,6 +232,12 @@ def test_noticias_command_sends_latest_headlines(client):
     assert sent[-1][1] == (
         "📰 Titulares de hoy:\n• Titular A\n• Titular B\n\n🔗 Abre el HUB: https://marcos-hub-rho.vercel.app"
     )
+
+    # Con bloque de Ciberseguridad e IA, va detrás, con su medio.
+    field = [{"title": "PHP patches", "source": "The Hacker News"}]
+    kv_set(news_service.DIGEST_KEY, json.dumps({"date": now_local().date().isoformat(), "items": items, "field": field}))
+    asyncio.run(bot.handle_update(update("/noticias")))
+    assert "• Titular B\n\n🛡️ Ciberseguridad e IA:\n• PHP patches (The Hacker News)\n\n🔗" in sent[-1][1]
 
     # Si el último resumen es de otro día, se dice.
     kv_set(news_service.DIGEST_KEY, json.dumps({"date": "2000-01-01", "items": items}))

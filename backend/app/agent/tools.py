@@ -182,7 +182,13 @@ TOOL_SCHEMAS: list[dict] = [
         },
         ["subject", "exam", "grade"],
     ),
-    _fn("news_headlines", "Titulares de las noticias del día (las de la sección Noticias).", {}, []),
+    _fn(
+        "news_headlines",
+        "Titulares de las noticias del día (las de la sección Noticias) y, aparte, los de ciberseguridad e IA, "
+        "su campo (algunos en inglés: cuéntaselos en español).",
+        {},
+        [],
+    ),
     _fn(
         "log_habit",
         "Marca (o desmarca con done=false) un hábito como cumplido un día. Sin date, hoy.",
@@ -391,6 +397,7 @@ class ToolExecutor:
         return {
             "date": digest.get("date"),
             "headlines": [{"category": i["category"], "title": i["title"]} for i in digest["items"]],
+            "cybersecurity_and_ai": [{"source": i["source"], "title": i["title"]} for i in digest.get("field", [])],
         }
 
     # ── Hábitos ────────────────────────────────────────────────────

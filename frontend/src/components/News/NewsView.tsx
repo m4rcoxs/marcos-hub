@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { useNews } from "../../hooks/useNews";
 import { fmtShortDate, fmtTime, sameDay } from "../../lib/dates";
 import type { NewsItem } from "../../lib/types";
@@ -12,10 +13,12 @@ const updatedLabel = (iso: string | null) => {
 };
 
 /** Noticias: las más relevantes de las últimas 24 horas, elegidas cada
- *  mañana a la hora del check-in. Cada una abre el artículo en su medio. */
+ *  mañana a la hora del check-in, y aparte las de Ciberseguridad e IA (una
+ *  de cada medio). Cada una abre el artículo en su medio. */
 export function NewsView() {
   const { data, isLoading, isError } = useNews();
   const items = data?.items ?? [];
+  const field = data?.field ?? [];
   const updated = updatedLabel(data?.generated_at ?? null);
 
   return (
@@ -26,7 +29,7 @@ export function NewsView() {
         {updated ? `${updated} · se renueva cada mañana` : "Se renueva cada mañana"}
       </p>
 
-      <section className="card">
+      <Group title="Actualidad">
         {isLoading && <SkeletonRows />}
         {!isLoading && items.length === 0 && (
           <p className="py-6 text-center text-[15px] text-muted">
@@ -35,13 +38,36 @@ export function NewsView() {
               : "Las noticias del día llegan cada mañana a las 8:30."}
           </p>
         )}
-        <ul className="-my-1 divide-y divide-line">
-          {items.map((item) => (
-            <NewsRow key={item.link} item={item} />
-          ))}
-        </ul>
-      </section>
+        <NewsList items={items} />
+      </Group>
+
+      {/* Su campo, aparte. Hasta que haya alguna, no ocupa sitio. */}
+      {field.length > 0 && (
+        <Group title="Ciberseguridad e IA" className="mt-7">
+          <NewsList items={field} />
+        </Group>
+      )}
     </div>
+  );
+}
+
+/** Un bloque con su título encima, como las listas agrupadas de Ajustes en iOS. */
+function Group({ title, className = "", children }: { title: string; className?: string; children: ReactNode }) {
+  return (
+    <section className={className}>
+      <h2 className="mb-2 px-4 text-[13px] font-semibold uppercase tracking-wide text-muted">{title}</h2>
+      <div className="card">{children}</div>
+    </section>
+  );
+}
+
+function NewsList({ items }: { items: NewsItem[] }) {
+  return (
+    <ul className="-my-1 divide-y divide-line">
+      {items.map((item) => (
+        <NewsRow key={item.link} item={item} />
+      ))}
+    </ul>
   );
 }
 
@@ -56,7 +82,7 @@ function NewsRow({ item }: { item: NewsItem }) {
       >
         <div className="min-w-0 flex-1">
           <p className="text-[12px] font-semibold uppercase tracking-wide text-accent">{item.category}</p>
-          <h2 className="mt-0.5 text-[17px] font-semibold leading-snug text-ink">{item.title}</h2>
+          <h3 className="mt-0.5 text-[17px] font-semibold leading-snug text-ink">{item.title}</h3>
           {item.summary && <p className="mt-1 text-[15px] leading-snug text-muted">{item.summary}</p>}
           <p className="mt-1.5 text-[13px] font-medium text-muted">{item.source}</p>
         </div>

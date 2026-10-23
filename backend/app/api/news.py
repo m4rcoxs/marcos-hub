@@ -20,6 +20,7 @@ class DigestOut(BaseModel):
     date: str | None
     generated_at: str | None
     items: list[NewsItemOut]
+    field: list[NewsItemOut]  # Ciberseguridad e IA, aparte
 
 
 @router.get("", response_model=DigestOut)
@@ -29,4 +30,9 @@ async def todays_news():
     se prepara aquí mismo la primera vez que se abre la sección."""
     await news_service.refresh_if_due(get_news_llm())
     digest = news_service.load_digest() or {}
-    return {"date": digest.get("date"), "generated_at": digest.get("generated_at"), "items": digest.get("items", [])}
+    return {
+        "date": digest.get("date"),
+        "generated_at": digest.get("generated_at"),
+        "items": digest.get("items", []),
+        "field": digest.get("field", []),
+    }

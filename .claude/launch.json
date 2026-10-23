@@ -12,6 +12,16 @@
       "port": 8000
     },
     {
+      "name": "backend-prueba",
+      "runtimeExecutable": "powershell",
+      "runtimeArgs": [
+        "-NoProfile",
+        "-Command",
+        "$db = Join-Path $env:TEMP 'marcos-hub-prueba.db'; Remove-Item $db -ErrorAction SilentlyContinue; $env:DATABASE_URL = 'sqlite:///' + ($db -replace '\\\\', '/'); .\\backend\\.venv\\Scripts\\python -m uvicorn app.main:app --app-dir backend --port 8000"
+      ],
+      "port": 8000
+    },
+    {
       "name": "frontend",
       "runtimeExecutable": "npm",
       "runtimeArgs": ["--prefix", "frontend", "run", "dev"],
