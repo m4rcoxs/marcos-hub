@@ -52,6 +52,11 @@ export function ChatBar() {
       {/* Fondo opaco hasta el borde superior de la barra y fundido solo por
           encima: así el contenido no se transparenta ni asoma por debajo. */}
       <div className="absolute inset-x-0 bottom-0 h-[calc(max(1rem,env(safe-area-inset-bottom))+5.75rem)] bg-linear-to-t from-bg from-[72%] to-transparent" />
+      {/* Safari de iOS 26 pinta la página también detrás de su barra flotante,
+          por debajo del borde donde se pega `bottom-0`: este fondo sigue hacia
+          abajo para tapar esa franja. Fuera de la pantalla no se ve ni se
+          puede desplazar hasta él (es `fixed`). */}
+      <div className="absolute inset-x-0 top-full h-screen bg-bg" />
 
       <div className="pointer-events-auto relative mx-auto max-w-2xl">
         <AnimatePresence>

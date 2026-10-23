@@ -256,6 +256,11 @@ Trampas ya vividas:
   `rounded-*` si el contenedor no crea su propio contexto: añade `isolate`.
 - La barra del asistente es fija con un fondo opaco hasta su borde superior;
   si algo asoma por debajo, busca primero elementos desplazados o con `z-index`.
+- **Safari de iOS 26** (en el navegador, no la app instalada) pinta la página
+  también detrás de su barra flotante de abajo, más allá del borde donde se
+  pega `bottom-0`: entre la barra del asistente y el final de la pantalla
+  asomaban las tareas. Por eso `ChatBar.tsx` lleva un fondo `top-full
+  h-screen` que sigue hacia abajo; algo nuevo fijo abajo necesita lo mismo.
 
 ## Cómo trabajar aquí
 
