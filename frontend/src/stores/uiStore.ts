@@ -1,4 +1,5 @@
 import { create } from "zustand";
+import { PATHS, titleOf, viewFromPath } from "../lib/routes";
 
 /** Estado puro de interfaz. Los DATOS (tareas, eventos) viven en TanStack
  *  Query, que es quien sabe cuándo están desactualizados. */
@@ -69,9 +70,23 @@ export const applyTheme = (theme: Theme) => {
   document.documentElement.classList.toggle("dark", dark);
 };
 
-export const useUI = create<UIState>((set) => ({
-  view: "dashboard",
-  setView: (view) => set({ view }),
+/** La sección de la dirección actual. Una dirección que no existe pasa a "/". */
+const initialView = (): View => {
+  const view = viewFromPath(location.pathname);
+  if (PATHS[view] !== location.pathname) history.replaceState(null, "", PATHS[view] + location.search);
+  document.title = titleOf(view);
+  return view;
+};
+
+export const useUI = create<UIState>((set, get) => ({
+  view: initialView(),
+  // Cada sección tiene su dirección: cambiar de sección la añade al historial.
+  setView: (view) => {
+    if (view === get().view) return;
+    history.pushState(null, "", PATHS[view]);
+    document.title = titleOf(view);
+    set({ view });
+  },
 
   sidebarOpen: isWide(),
   setSidebarOpen: (sidebarOpen) => set({ sidebarOpen }),
@@ -104,3 +119,10 @@ export const useUI = create<UIState>((set) => ({
   openEntrega: (entrega) => set({ entrega }),
   closeEntrega: () => set({ entrega: null }),
 }));
+
+// Atrás y adelante del navegador (o el gesto de volver en el móvil).
+window.addEventListener("popstate", () => {
+  const view = viewFromPath(location.pathname);
+  document.title = titleOf(view);
+  useUI.setState({ view });
+});

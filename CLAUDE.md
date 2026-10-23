@@ -147,6 +147,13 @@ falso) sí hay bucles: polling de Telegram, sync de iCloud y SSE en vivo.
   Proyectos sigue como "Próximamente". Marcos reordena las
   áreas en Ajustes (`Settings/MenuOrder.tsx`); Inicio arriba y General abajo
   son fijos.
+- **Cada sección tiene su dirección** (`/habitos`, `/tareas`, `/notas`…;
+  `PATHS` en `lib/routes.ts`), sin librería de rutas: `setView` de
+  `uiStore.ts` hace `pushState` y cambia el título de la pestaña, y
+  `popstate` sigue a atrás/adelante. Al recargar se vuelve a la misma
+  sección (lo pidió Marcos); una dirección que no existe pasa a `/`. En
+  `vercel.json`, todo lo que no es `/api` ni un archivo sirve `index.html`.
+  Una sección nueva necesita su entrada en `PATHS` y `TITLES`.
 - **Preferencias compartidas** entre dispositivos (`/api/preferences`, en `kv`):
   color de la app (`accent`) y orden del menú (`menu_order`). Se copian en
   `localStorage` para pintar sin esperar al servidor (`hooks/usePreferences.ts`).
