@@ -172,7 +172,10 @@ falso) sí hay bucles: polling de Telegram, sync de iCloud y SSE en vivo.
   El contexto lleva fechas legibles (`human_day` en `prompts.py`) y `tidy()` en
   `runner.py` limpia negritas y fechas ISO por si el modelo se las salta.
 - **Telegram**: `/hoy` (check-in de mañana), `/resumen` (de noche),
-  `/semana` y `/noticias`. **Notas de voz** (las pidió Marcos tras dar el
+  `/semana`, `/noticias` y `/tareas` (lo pendiente tal cual, entregas
+  primero y vencidas en rojo; sin IA, así que no gasta cuota: `_tasks_reply`).
+  La conversación guardada (`chatlog`) de hace más de 30 días se borra sola
+  tras cada check-in automático (`prune_log`). **Notas de voz** (las pidió Marcos tras dar el
   proyecto por terminado): `handle_voice` descarga el audio, Whisper de Groq
   lo pasa a texto (`app/integrations/speech.py`, misma `GROQ_API_KEY`, en
   español, hasta 5 minutos) y se contesta como un mensaje escrito. En el
@@ -288,6 +291,11 @@ Trampas ya vividas:
   ellos va en esa lista y en `AI_TOUCHES` de `chatStore.ts`.
 - La caché del calendario cubre 45 días hacia atrás (`SYNC_PAST`): con
   menos, la vista de mes se salía de la ventana e iba a iCloud en directo.
+  La huella de lo descargado va en `kv` (`calendar.signature`, con sha256:
+  el `hash()` de Python cambia en cada proceso): si no ha cambiado nada, no
+  se reescribe la caché ni se le dice a la web que recargue.
+- La app del iPhone puede seguir abierta de un día para otro: lo que dependa
+  de "hoy" usa `useToday()` (cambia a las 00:00), no un `new Date()` guardado.
 - En pantallas táctiles `index.css` fuerza 16 px en todos los campos (si no,
   el iPhone hace zoom al escribir). Un campo con letra más grande (el nombre
   de un proyecto) necesita `data-large-text` o se verá pequeño en el móvil.

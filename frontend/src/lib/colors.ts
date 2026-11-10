@@ -1,8 +1,4 @@
 import type { CSSProperties } from "react";
-import type { TaskColor } from "./types";
-
-/** Un color de los cinco de siempre o, solo en proyectos, uno elegido a mano. */
-export type AnyColor = TaskColor | `#${string}`;
 
 export const isCustomColor = (color: string): color is `#${string}` => color.startsWith("#");
 

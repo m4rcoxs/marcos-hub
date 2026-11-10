@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { lazy, Suspense, useEffect } from "react";
+import { lazy, Suspense, useEffect, useRef } from "react";
 import { Calendar } from "./components/Calendar/Calendar";
 import { EntregaMenu } from "./components/Calendar/EntregaMenu";
 import { ErrorBoundary } from "./components/ErrorBoundary";
@@ -13,8 +13,9 @@ import { ToastHost } from "./components/Toast";
 import { TodoList } from "./components/TodoList/TodoList";
 import { usePreferenceSync } from "./hooks/usePreferences";
 import { useServerEvents } from "./hooks/useServerEvents";
+import { useToday } from "./hooks/useToday";
 import { api, setUnauthorizedHandler } from "./lib/api";
-import { fmtLongDate } from "./lib/dates";
+import { fmtLongDate, sameDay } from "./lib/dates";
 import { applyTheme, useUI } from "./stores/uiStore";
 
 // Las secciones se descargan al entrar en ellas: así la app abre antes, con
@@ -108,6 +109,18 @@ function Shell() {
   const qc = useQueryClient();
   const { view, sidebarOpen } = useUI();
 
+  // Con la app abierta de un día para otro, la fecha de Inicio avanza sola y
+  // el calendario, si estaba en "hoy", pasa al nuevo hoy.
+  const today = useToday();
+  const lastDay = useRef(today);
+  useEffect(() => {
+    const previous = lastDay.current;
+    lastDay.current = today;
+    if (previous === today) return;
+    const { cursorDate, setCursorDate } = useUI.getState();
+    if (sameDay(cursorDate, previous)) setCursorDate(today);
+  }, [today]);
+
   // El calendario se pinta al instante con lo último que se guardó; al abrir
   // la app (o volver a ella) se pide ponerlo al día con iCloud en segundo plano.
   useEffect(() => {
@@ -143,7 +156,7 @@ function Shell() {
               {view === "dashboard" && (
                 <>
                   <p className="text-[13px] font-semibold uppercase tracking-wide text-muted">
-                    {fmtLongDate(new Date())}
+                    {fmtLongDate(today)}
                   </p>
                   <h1 className="mb-6 text-[34px] font-bold leading-tight tracking-tight text-ink">
                     {greeting()}, Marcos

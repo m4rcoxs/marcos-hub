@@ -2,7 +2,8 @@ import { useMemo, useState } from "react";
 import { useEvents } from "../../hooks/useEvents";
 import { useTaskActions, useTasks } from "../../hooks/useTasks";
 import { cn } from "../../lib/cn";
-import { addDays, fmtShortDate, fmtTime, fmtWeekday, isoDate, sameDay, startOfDay } from "../../lib/dates";
+import { useToday } from "../../hooks/useToday";
+import { addDays, fmtShortDate, fmtTime, fmtWeekday, isoDate, sameDay } from "../../lib/dates";
 import type { TaskColor } from "../../lib/types";
 import { anchorOf, useUI } from "../../stores/uiStore";
 import { CheckIcon } from "../icons";
@@ -48,10 +49,10 @@ export function Upcoming() {
     setTimeout(() => complete.mutate(id), COMPLETE_DELAY_MS);
   };
 
-  const [start, end] = useMemo(() => {
-    const s = startOfDay(new Date());
-    return [s, addDays(s, DAYS_AHEAD)];
-  }, []);
+  // Con la app abierta de un día para otro (en el móvil pasa a menudo), "hoy"
+  // tiene que avanzar solo: si no, lo vencido y lo próximo salían del día anterior.
+  const start = useToday();
+  const end = useMemo(() => addDays(start, DAYS_AHEAD), [start]);
   const { data: events = [], isLoading } = useEvents(start, end);
   const { data: tasks = [] } = useTasks();
 

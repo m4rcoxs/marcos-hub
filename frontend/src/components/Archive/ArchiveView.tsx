@@ -1,10 +1,17 @@
+import { useState } from "react";
 import { useArchivedTasks, useTaskActions } from "../../hooks/useTasks";
 import { fmtShortDate } from "../../lib/dates";
 import { RotateIcon, XIcon } from "../icons";
 import { useConfirmDelete } from "../Popover";
 
+/** Cuántas se pintan de entrada (y con cada "Ver más"): el historial solo
+ *  crece, y dibujarlo entero cada vez haría lenta la sección. */
+const PAGE = 100;
+
 export function ArchiveView() {
-  const { data: tasks = [], isLoading } = useArchivedTasks();
+  const { data: all = [], isLoading } = useArchivedTasks();
+  const [shown, setShown] = useState(PAGE);
+  const tasks = all.slice(0, shown);
   const { restore, removeArchived } = useTaskActions();
   const confirmDelete = useConfirmDelete();
 
@@ -43,6 +50,14 @@ export function ArchiveView() {
           </li>
         ))}
       </ul>
+      {all.length > shown && (
+        <button
+          onClick={() => setShown(shown + PAGE)}
+          className="mt-3 w-full py-2 text-center text-[15px] text-accent active:opacity-60"
+        >
+          Ver más ({all.length - shown})
+        </button>
+      )}
       {confirmDelete.dialog}
     </section>
   );

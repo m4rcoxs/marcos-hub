@@ -13,9 +13,6 @@ const base = (props: SVGProps<SVGSVGElement>) => ({
   ...props,
 });
 
-export const MenuIcon = (p: SVGProps<SVGSVGElement>) => (
-  <svg {...base(p)}><path d="M4 7h16M4 12h10M4 17h16" /></svg>
-);
 export const SidebarIcon = (p: SVGProps<SVGSVGElement>) => (
   <svg {...base(p)}><rect x="3" y="4" width="18" height="16" rx="3.5" /><path d="M9 4v16" /></svg>
 );
@@ -39,9 +36,6 @@ export const GearIcon = (p: SVGProps<SVGSVGElement>) => (
 );
 export const CalendarIcon = (p: SVGProps<SVGSVGElement>) => (
   <svg {...base(p)}><rect x="3.5" y="5" width="17" height="15.5" rx="3" /><path d="M3.5 10h17M8 3v4M16 3v4" /></svg>
-);
-export const FlagIcon = (p: SVGProps<SVGSVGElement>) => (
-  <svg {...base(p)}><path d="M5 21V4M5 4.5c5-2.500 8 2.500 14 0v9c-6 2.500-9-2.500-14 0" /></svg>
 );
 export const GradeIcon = (p: SVGProps<SVGSVGElement>) => (
   <svg {...base(p)}><rect x="4" y="3.5" width="16" height="17" rx="3" /><path d="m8.500 12.500 2.200 2.200 4.800-5.200" /></svg>
