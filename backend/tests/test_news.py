@@ -150,14 +150,26 @@ def test_una_al_dia_brings_only_its_latest_from_these_days(monkeypatch):
         "Una al Día": [_field(1, "Una al Día", "Ciberseguridad", 50), _field(2, "Una al Día", "Ciberseguridad", 70),
                        _field(3, "Una al Día", "Ciberseguridad", 100)],
         "The Hacker News": [_field(4, "The Hacker News", "Ciberseguridad", 30)],
+        "The Decoder": [_field(5, "The Decoder", "IA", 10), _field(6, "The Decoder", "IA", 20)],
     }
     async def fake_fetch(client, source, category, url):
         return feeds.get(source, [])
     monkeypatch.setattr(news_service, "_fetch", fake_fetch)
 
     titles = [a.title for a in asyncio.run(REAL_FETCH())]
-    # La última de los tres últimos días; de los demás, solo las de 24 horas.
-    assert titles == ["Field 1"]
+    # De Una al Día, la última de los tres últimos días; de los demás, las de
+    # 24 horas, o las de 3 días si en 24 horas no han publicado (fin de semana).
+    assert titles == ["Field 1", "Field 4", "Field 5", "Field 6"]
+
+
+def test_field_feed_keeps_to_24_hours_when_it_has_news(monkeypatch):
+    feeds = {"The Hacker News": [_field(1, "The Hacker News", "Ciberseguridad", 2),
+                                 _field(2, "The Hacker News", "Ciberseguridad", 30)]}
+    async def fake_fetch(client, source, category, url):
+        return feeds.get(source, [])
+    monkeypatch.setattr(news_service, "_fetch", fake_fetch)
+
+    assert [a.title for a in asyncio.run(REAL_FETCH())] == ["Field 1"]
 
 
 def test_digest_is_made_once_a_day_after_its_time(client, monkeypatch):

@@ -135,10 +135,16 @@ async def fetch_articles() -> list[Article]:
     now = datetime.now(timezone.utc)
     seen: set[str] = set()
     articles = []
+    field_sources = {source for source, _, _ in FIELD_FEEDS}
     for (source, _, _), feed_articles in zip(feeds, results):
         daily = source == DAILY
         since = now - (DAILY_WINDOW if daily else WINDOW)
-        recent = sorted((a for a in feed_articles if a.published >= since), key=lambda a: a.published, reverse=True)
+        newest = sorted(feed_articles, key=lambda a: a.published, reverse=True)
+        recent = [a for a in newest if a.published >= since]
+        if not recent and source in field_sources:
+            # Los fines de semana The Hacker News y The Decoder publican poco y
+            # en 24 horas podían no tener nada: entonces valen las de 3 días.
+            recent = [a for a in newest if a.published >= now - DAILY_WINDOW]
         for article in recent[: 1 if daily else PER_FEED]:
             if article.link not in seen:
                 seen.add(article.link)

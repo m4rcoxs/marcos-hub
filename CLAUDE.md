@@ -147,7 +147,9 @@ falso) sí hay bucles: polling de Telegram, sync de iCloud y SSE en vivo.
   de `FIELD_FEEDS`, en la misma llamada a la IA y con resumen en español:
   la última de Una al Día (de Hispasec; si es de los últimos 3 días), una de
   The Hacker News y una de The Decoder (IA; la elegí yo porque Marcos lo dejó
-  a mi elección). Los dos últimos están en inglés y su titular se queda en
+  a mi elección). Si uno de estos dos no tiene nada en 24 h (pasa los fines
+  de semana), valen las de 3 días. Una al Día a veces pasa semanas sin
+  publicar: entonces el bloque sale sin ella, no es un fallo. Los dos últimos están en inglés y su titular se queda en
   inglés. En la web va en su propio grupo, debajo de "Actualidad"; en
   `/noticias`, tras los titulares; el widget de Inicio no lo enseña.
   En Telegram los titulares salen **solo** con el botón
