@@ -4,6 +4,7 @@ el acto para que el cambio se vea sin esperar a la siguiente sincronización.
 """
 
 import asyncio
+import hashlib
 import logging
 from datetime import datetime, timedelta
 
@@ -28,6 +29,17 @@ SYNC_PAST = timedelta(days=45)
 SYNC_FUTURE = timedelta(days=90)
 DEFAULT_DURATION = timedelta(hours=1)
 LAST_SYNC_KEY = "calendar.last_sync"
+SIGNATURE_KEY = "calendar.signature"
+
+
+def _signature(events: list[EventData]) -> str:
+    """Huella de lo descargado, igual en cualquier proceso (el `hash()` de
+    Python cambia en cada arranque)."""
+    rows = sorted(
+        (e.uid, e.start.isoformat(), e.end.isoformat(), e.title, e.all_day, e.calendar, e.location or "", e.notes or "")
+        for e in events
+    )
+    return hashlib.sha256(repr(rows).encode()).hexdigest()
 
 
 def _row_id(uid: str, start: datetime) -> str:
@@ -69,7 +81,7 @@ def _to_event(row: CalendarEvent) -> EventData:
 class CalendarService:
     def __init__(self, provider: CalendarProvider) -> None:
         self.provider = provider
-        self._last_signature: int | None = None
+        self._last_signature: str | None = None
         self.last_sync: datetime | None = None
         self.last_error: str | None = None
 
@@ -190,24 +202,23 @@ class CalendarService:
             return False
         win_start, win_end = self._sync_window()
         events = self.provider.fetch(win_start, win_end)
-        signature = hash(
-            tuple(sorted((e.uid, e.start, e.end, e.title, e.location, e.notes) for e in events))
-        )
+        signature = _signature(events)
         self.last_sync = now_local()
         self.last_error = None
-        if signature == self._last_signature:
+        # La huella se guarda en la base de datos: en serverless cada instancia
+        # nueva volvía a escribir todos los eventos aunque no hubiera cambiado nada.
+        if signature == (self._last_signature or kv_get(SIGNATURE_KEY)):
+            self._last_signature = signature
             return False
 
+        # La caché es justo lo descargado: se sustituye entera, de una vez
+        # (también se van los eventos que ya quedaron fuera de la ventana).
+        rows = {row.id: row for row in (_to_row(ev, self.provider.source) for ev in events)}
         with Session(engine) as session:
-            session.execute(
-                delete(CalendarEvent)
-                .where(CalendarEvent.source == self.provider.source)
-                .where(CalendarEvent.start < to_utc_naive(win_end))
-                .where(CalendarEvent.end > to_utc_naive(win_start))
-            )
-            for ev in events:
-                session.merge(_to_row(ev, self.provider.source))
+            session.execute(delete(CalendarEvent).where(col(CalendarEvent.source) == self.provider.source))
+            session.add_all(rows.values())
             session.commit()
+        kv_set(SIGNATURE_KEY, signature)
         self._last_signature = signature
         bus.publish("calendar.changed")
         log.info("Calendario sincronizado: %d eventos", len(events))

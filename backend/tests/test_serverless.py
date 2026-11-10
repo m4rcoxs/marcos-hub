@@ -161,3 +161,34 @@ def test_cron_sends_due_checkin_only_once(client, settings, sent):
     assert client.post("/api/cron/tick", headers=auth).json()["sent"] == ["morning"]
     assert client.get("/api/cron/tick", headers=auth).json()["sent"] == []
     assert len(sent) == 2 and sent[0][0] == "42"  # check-in + botones de hábitos
+
+
+def test_calendar_cache_is_not_rewritten_when_nothing_changed(client):
+    """La huella de lo descargado va en la base de datos: otra instancia (otro
+    servicio recién creado) no vuelve a escribir los mismos eventos."""
+    from datetime import datetime, timedelta
+
+    from app.config import get_settings
+    from app.integrations.calendar.base import EventData
+    from app.services.calendar_service import CalendarService
+
+    start = datetime.now(get_settings().tz).replace(microsecond=0) + timedelta(days=1)
+    event = EventData(uid="u1", calendar="Casa", title="Dentista", start=start, end=start + timedelta(hours=1))
+
+    class Remote:
+        source = "icloud"
+        remote = True
+
+        def __init__(self):
+            self.events = [event, event]  # repetido: no debe romper la escritura
+
+        def fetch(self, start, end):
+            return list(self.events)
+
+    provider = Remote()
+    assert CalendarService(provider).sync_now() is True
+    assert CalendarService(provider).sync_now() is False  # instancia nueva, mismos eventos
+    provider.events = [event.with_changes(title="Dentista (cambiado)")]
+    assert CalendarService(provider).sync_now() is True
+    provider.events = []
+    assert CalendarService(provider).sync_now() is True  # limpia para los demás tests
