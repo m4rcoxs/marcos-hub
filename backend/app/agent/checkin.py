@@ -16,7 +16,7 @@ from app.agent.prompts import human_day
 from app.models import Task
 from app.services import habit_service, task_service
 from app.services.calendar_service import CalendarService
-from app.timeutil import now_local, utc_naive_to_local
+from app.timeutil import now_local, to_utc_naive
 
 KINDS = ("morning", "evening")  # los que salen solos cada día (el domingo, el de
 # la noche se convierte en el resumen semanal: ver ``kind_for``)
@@ -98,12 +98,8 @@ def gather(session: Session, calendar: CalendarService) -> DayFacts:
         elif not task.due_date and not task.planned_date:
             facts.undated += 1
 
-    for task in task_service.list_tasks(session, archived=True):
-        if task.completed_at is None:
-            continue
-        if utc_naive_to_local(task.completed_at).date() != today:
-            break  # vienen de la más reciente a la más antigua
-        facts.completed_today.append(task)
+    # Solo las de hoy: el historial entero crece sin parar y aquí no hace falta.
+    facts.completed_today = task_service.list_tasks(session, archived=True, completed_since=to_utc_naive(today))
 
     start = now.replace(hour=0, minute=0, second=0, microsecond=0)
     try:
@@ -202,11 +198,7 @@ def gather_week(session: Session, calendar: CalendarService) -> WeekFacts:
     tomorrow = today + timedelta(days=1)
     week = WeekFacts(today=today, until=monday + timedelta(days=13))
 
-    for task in task_service.list_tasks(session, archived=True):
-        if task.completed_at is None:
-            continue
-        if utc_naive_to_local(task.completed_at).date() < monday:
-            break  # vienen de la más reciente a la más antigua
+    for task in task_service.list_tasks(session, archived=True, completed_since=to_utc_naive(monday)):
         if task.due_date:
             week.deliveries_done.append(task)
         else:

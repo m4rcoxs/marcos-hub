@@ -14,6 +14,7 @@ import logging
 from datetime import date, datetime, timedelta
 
 import httpx
+from sqlalchemy import delete
 from sqlmodel import Session, col, select
 
 from app.agent import checkin
@@ -26,10 +27,10 @@ from app.db import engine
 from app.integrations import speech
 from app.kv import kv_get, kv_set
 from app.models import ChatLog, Habit
-from app.services import habit_service, news_service
+from app.services import habit_service, news_service, task_service
 from app.services.calendar_service import CalendarService
 from app.services.habit_service import HabitNotFound, HabitRuleError
-from app.timeutil import now_local
+from app.timeutil import now_local, now_utc
 
 log = logging.getLogger(__name__)
 
@@ -46,7 +47,7 @@ HELP = (
     "☀️ Hoy – check-in de la mañana ahora\n🌙 Resumen – check-in de la noche ahora\n"
     "📰 Noticias – los titulares de hoy\n\n"
     "Los domingos por la noche te mando el resumen de la semana; pídelo cuando "
-    "quieras con /semana."
+    "quieras con /semana. Con /tareas ves de un vistazo todo lo pendiente."
 )
 
 # Botones fijos bajo el cuadro de escribir: un toque y se ejecuta el comando.
@@ -65,10 +66,11 @@ COMMANDS = [
     {"command": "hoy", "description": "Check-in de la mañana: lo que tienes hoy"},
     {"command": "resumen", "description": "Check-in de la noche: cómo ha ido el día"},
     {"command": "semana", "description": "Resumen de la semana y lo que viene"},
+    {"command": "tareas", "description": "Tus tareas y entregas pendientes"},
     {"command": "noticias", "description": "Los titulares de hoy"},
     {"command": "ayuda", "description": "Qué puedo hacer"},
 ]
-COMMANDS_VERSION = "2"
+COMMANDS_VERSION = "3"
 COMMANDS_KEY = "telegram.commands_version"
 
 # Lo que Telegram envía al bot: mensajes y los toques en botones de un mensaje
@@ -221,6 +223,7 @@ class TelegramBot:
                 await self.send_checkin(checkin.kind_for(kind, now.date()), habits=kind)
                 await asyncio.to_thread(kv_set, key, today)
                 sent.append(kind)
+                await asyncio.to_thread(prune_log)
             except Exception as exc:  # noqa: BLE001  (se reintenta en la siguiente vuelta)
                 log.error("Telegram: no se pudo enviar el check-in (%s): %s", kind, exc)
         return sent
@@ -275,6 +278,8 @@ class TelegramBot:
             await self.send_checkin("weekly")
         elif command == "/noticias":
             await self.send(await asyncio.to_thread(_news_reply) + self._web_link())
+        elif command == "/tareas":
+            await self.send(await asyncio.to_thread(_tasks_reply))
         else:
             await asyncio.to_thread(_log_add, "user", text)
             await self._reply(await asyncio.to_thread(_log_recent))
@@ -296,9 +301,14 @@ class TelegramBot:
         await asyncio.to_thread(_log_add, "user", checkin.TRIGGER[kind])
         await asyncio.to_thread(_log_add, "assistant", text)
         if habits:
-            prompt = await asyncio.to_thread(habit_prompt, habits, now_local().date())
-            if prompt:
-                await self.send(prompt[0], markup=prompt[1])
+            # El check-in ya ha salido: si fallan los botones, que no se dé por
+            # no enviado (el cron lo repetiría entero a los diez minutos).
+            try:
+                prompt = await asyncio.to_thread(habit_prompt, habits, now_local().date())
+                if prompt:
+                    await self.send(prompt[0], markup=prompt[1])
+            except Exception:  # noqa: BLE001
+                log.exception("Telegram: no se pudieron enviar los botones de hábitos")
 
     async def handle_button(self, query: dict) -> None:
         """Un toque en los botones de hábitos o de energía: lo apunta, pone el
@@ -319,6 +329,9 @@ class TelegramBot:
         try:
             # Sin esto Telegram deja el botón "cargando" unos segundos.
             await self._call("answerCallbackQuery", callback_query_id=query.get("id"), text=notice)
+        except TelegramError:
+            pass  # el toque llegó tarde ("query is too old"): el ✅ se pone igual
+        try:
             markup = await asyncio.to_thread(refresh_markup, message.get("reply_markup") or {})
             await self._call(
                 "editMessageReplyMarkup", chat_id=sender, message_id=message.get("message_id"), reply_markup=markup
@@ -524,10 +537,48 @@ def _news_reply() -> str:
     return text
 
 
+def _tasks_reply() -> str:
+    """Respuesta a /tareas: lo pendiente tal cual está apuntado, sin pasar por
+    la IA (sale al momento y no gasta su cuota). Primero las entregas, por
+    fecha, con las vencidas marcadas; luego las tareas en su orden."""
+    today = now_local().date()
+    with Session(engine) as session:
+        tasks = task_service.list_tasks(session)
+    if not tasks:
+        return "No tienes nada pendiente. 🎉"
+    lines: list[str] = []
+    deliveries = sorted((t for t in tasks if t.due_date), key=lambda t: t.due_date)
+    if deliveries:
+        lines.append("📦 Entregas:")
+        for task in deliveries:
+            mark = "🔴" if task.due_date < today else "•"
+            lines.append(f"{mark} {task.title} — {human_day(task.due_date, today)}")
+    others = [t for t in tasks if not t.due_date]
+    if others:
+        lines += ([""] if lines else []) + ["✅ Tareas:"]
+        for task in others:
+            extra = [human_day(task.planned_date, today)] if task.planned_date else []
+            if task.in_progress:
+                extra.append("en progreso")
+            lines.append(f"• {task.title}" + (f" — {', '.join(extra)}" if extra else ""))
+    return "\n".join(lines)
+
+
 # ── Persistencia ───────────────────────────────────────────────────
+LOG_KEEP = timedelta(days=30)  # la IA solo lee los últimos mensajes: lo viejo sobra
+
+
 def _log_add(role: str, content: str) -> None:
     with Session(engine) as session:
         session.add(ChatLog(channel=CHANNEL, role=role, content=content))
+        session.commit()
+
+
+def prune_log() -> None:
+    """Borra la conversación de hace más de un mes, para que la tabla no
+    crezca sin fin. Se llama tras cada check-in automático."""
+    with Session(engine) as session:
+        session.execute(delete(ChatLog).where(col(ChatLog.created_at) < now_utc() - LOG_KEEP))
         session.commit()
 
 

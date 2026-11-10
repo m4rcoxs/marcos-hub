@@ -285,7 +285,7 @@ class ToolExecutor:
         # cuente como pendiente una tarea que ya está hecha.
         result = {"pending_tasks": [task_to_dict(t) for t in task_service.list_tasks(s)]}
         if include_completed:
-            done = task_service.list_tasks(s, archived=True)[:20]
+            done = task_service.list_tasks(s, archived=True, limit=20)
             result["completed_tasks"] = [task_to_dict(t) for t in done]
         return result
 

@@ -165,3 +165,59 @@ def test_semana_command_sends_the_weekly_summary(client):
     bot, sent = make_bot()
     asyncio.run(bot.handle_update(update("/semana")))
     assert "¿Qué tal ha ido la semana" in sent[-1][1]
+
+
+def test_tareas_lists_what_is_pending_without_the_ai(client):
+    from datetime import date, timedelta
+
+    for task in client.get("/api/tasks").json():
+        client.delete(f"/api/tasks/{task['id']}")
+    bot, sent = make_bot()
+    asyncio.run(bot.handle_update(update("/tareas")))
+    assert "nada pendiente" in sent[-1][1]
+
+    today = date.today()
+    client.post("/api/tasks", json={"title": "Comprar cartulina"})
+    client.post("/api/tasks", json={"title": "Práctica de redes", "due_date": (today + timedelta(days=3)).isoformat()})
+    client.post("/api/tasks", json={"title": "Trabajo atrasado", "due_date": (today - timedelta(days=2)).isoformat()})
+    asyncio.run(bot.handle_update(update("/tareas")))
+    text = sent[-1][1]
+    # Las entregas primero y por fecha (la vencida, marcada); luego las tareas.
+    assert text.index("🔴 Trabajo atrasado") < text.index("• Práctica de redes") < text.index("• Comprar cartulina")
+    assert "(en 3 días)" in text
+
+
+def test_checkin_is_not_repeated_if_the_habit_buttons_fail(client, monkeypatch):
+    from app.integrations import telegram
+
+    def broken(*_args):
+        raise RuntimeError("sin botones")
+
+    monkeypatch.setattr(telegram, "habit_prompt", broken)
+    bot, sent = make_bot()
+    asyncio.run(bot.send_checkin("morning", habits="morning"))  # no lanza: el check-in ya salió
+    assert len(sent) == 1 and "Buenos días" in sent[0][1]
+
+
+def test_old_conversation_is_pruned(client):
+    from datetime import timedelta
+
+    from sqlmodel import Session, select
+
+    from app.db import engine
+    from app.integrations.telegram import prune_log
+    from app.models import ChatLog
+    from app.timeutil import now_utc
+
+    with Session(engine) as session:
+        session.add(ChatLog(channel="telegram", role="user", content="viejo", created_at=now_utc() - timedelta(days=40)))
+        session.add(ChatLog(channel="telegram", role="user", content="reciente"))
+        session.commit()
+    prune_log()
+    with Session(engine) as session:
+        rows = session.exec(select(ChatLog).where(ChatLog.content.in_(["viejo", "reciente"]))).all()
+        contents = [row.content for row in rows]
+        for row in rows:  # que no quede en la conversación de otros tests
+            session.delete(row)
+        session.commit()
+    assert contents == ["reciente"]

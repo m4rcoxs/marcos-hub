@@ -1,7 +1,7 @@
 """Lógica de tareas. La usan tanto la API REST como el agente IA, así que
 las dos vías se comportan igual y ambas notifican al frontend."""
 
-from datetime import date
+from datetime import date, datetime
 
 from sqlmodel import Session, col, func, select
 
@@ -42,12 +42,24 @@ def _get(session: Session, task_id: int) -> Task:
     return task
 
 
-def list_tasks(session: Session, archived: bool = False) -> list[Task]:
+def list_tasks(
+    session: Session,
+    archived: bool = False,
+    completed_since: datetime | None = None,
+    limit: int | None = None,
+) -> list[Task]:
+    """`completed_since` (UTC sin zona): de las completadas, solo las hechas
+    desde entonces; así los check-ins no cargan todo el historial. `limit`:
+    como mucho esas (de las completadas, las más recientes)."""
     query = select(Task).where(Task.archived == archived)
+    if completed_since is not None:
+        query = query.where(col(Task.completed_at) >= completed_since)
     if archived:
         query = query.order_by(col(Task.completed_at).desc())
     else:
         query = query.order_by(col(Task.position))
+    if limit is not None:
+        query = query.limit(limit)
     return list(session.exec(query))
 
 
@@ -59,6 +71,8 @@ def create_task(
     planned_date: date | None = None,
     color: str | None = None,
 ) -> Task:
+    if not title.strip():
+        raise TaskRuleError("La tarea necesita un título")
     _check_plan(planned_date, due_date)
     # Las tareas nuevas entran arriba del todo.
     min_pos = session.exec(
@@ -91,7 +105,10 @@ def update_task(session: Session, task_id: int, **changes) -> Task:
         if key in DATE_FIELDS:
             setattr(task, key, value)  # None = quitar la fecha
         elif value is not None:
-            setattr(task, key, value.strip() if isinstance(value, str) else value)
+            value = value.strip() if isinstance(value, str) else value
+            if key == "title" and not value:
+                continue  # un título vacío (p. ej. de la IA) no borra el que hay
+            setattr(task, key, value)
     # Si la entrega se adelanta, el plan no puede quedarse por detrás.
     if task.planned_date and task.due_date and task.planned_date > task.due_date:
         task.planned_date = task.due_date

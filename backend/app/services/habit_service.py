@@ -7,6 +7,7 @@ Telegram, que preguntan cada hábito en su momento (`ask`)."""
 import unicodedata
 from datetime import date, timedelta
 
+from sqlalchemy.exc import IntegrityError
 from sqlmodel import Session, col, func, select
 
 from app.event_bus import bus
@@ -260,7 +261,11 @@ def set_done(session: Session, habit_id: int, day: date, done: bool) -> None:
         session.delete(existing)
     else:
         return
-    session.commit()
+    try:
+        session.commit()
+    except IntegrityError:
+        # Dos toques a la vez (web y Telegram): el otro ya lo ha marcado.
+        session.rollback()
     _notify()
 
 
