@@ -13,6 +13,7 @@ from datetime import date, timedelta
 
 from sqlalchemy.exc import IntegrityError
 from sqlmodel import Session, col, func, select
+from sqlmodel import delete as sql_delete
 
 from app.event_bus import bus
 from app.kv import kv_get, kv_set
@@ -232,8 +233,10 @@ def delete(session: Session, habit_id: int) -> dict:
         "ask": habit.ask,
         "days": [d.isoformat() for d in days],
     }
-    for check in session.exec(select(HabitCheck).where(HabitCheck.habit_id == habit_id)):
-        session.delete(check)
+    # Primero sus días, con una orden aparte: borrados con session.delete(),
+    # SQLAlchemy mandaba antes el DELETE del hábito y Postgres lo rechazaba
+    # (los días apuntan a él). Igual que delete_subject con los exámenes.
+    session.execute(sql_delete(HabitCheck).where(col(HabitCheck.habit_id) == habit_id))
     session.delete(habit)
     session.commit()
     _notify()

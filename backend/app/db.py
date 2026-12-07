@@ -1,7 +1,7 @@
 from collections.abc import Iterator
 from pathlib import Path
 
-from sqlalchemy import inspect
+from sqlalchemy import event, inspect
 from sqlalchemy.exc import DBAPIError
 from sqlmodel import Session, SQLModel, create_engine
 
@@ -19,6 +19,12 @@ if _url.startswith("sqlite"):
     if _url.startswith("sqlite:///./"):
         Path(_url.removeprefix("sqlite:///")).parent.mkdir(parents=True, exist_ok=True)
     engine = create_engine(_url, connect_args={"check_same_thread": False})
+
+    # Que SQLite compruebe las claves ajenas como Postgres: si no, un borrado
+    # en mal orden pasa los tests y falla en producción (pasó al borrar hábitos).
+    @event.listens_for(engine, "connect")
+    def _foreign_keys(dbapi_connection, _record) -> None:
+        dbapi_connection.execute("PRAGMA foreign_keys=ON")
 else:
     # Postgres tras un pooler en modo transacción (Supabase): sin sentencias
     # preparadas, y conexiones que se comprueban porque la instancia puede
