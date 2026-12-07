@@ -56,6 +56,10 @@ ponga más difícil (por ejemplo, más estado global de "el usuario").
 ## Producción
 
 - Web: https://marcos-hub-rho.vercel.app (proyecto de Vercel, plan Hobby).
+  La función del servidor corre en Dublín (`"regions": ["dub1"]` en
+  `vercel.json`), junto a la base de datos (Supabase en `eu-west-1`,
+  Irlanda): antes iba en Washington y cada consulta cruzaba el Atlántico.
+  Si algún día se mueve la base de datos, mueve también esto.
 - Repo público (portfolio, desde el 7 de diciembre de 2026): github.com/m4rcoxs/marcos-hub. Rama `main` = producción:
   cada push despliega. **Marcos hace él los `git push`**; tú dejas commits
   locales y le das el comando.
