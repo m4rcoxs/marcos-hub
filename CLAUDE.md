@@ -405,8 +405,10 @@ Trampas ya vividas:
   el botón del menú y la campana): busca, igual que Safari abajo (ver más
   abajo), un elemento **fijo, opaco y de ≥ 90 % del ancho** pegado arriba, y
   la cabecera no vale porque la barra lateral la parte. Por eso `App.tsx`
-  lleva una franja `fixed inset-x-0 top-0 bg-bg` del alto de la barra de
-  estado (z-[45]: bajo el menú abierto); no se la quites.
+  lleva una franja `fixed inset-x-0 top-0 bg-bg` (z-[45]: bajo el menú
+  abierto); no se la quites. Debe medir **más de 10 px**: en la app
+  instalada mide al menos 12 (la barra de estado suele medir 0 para la web y,
+  con solo eso, la franja no existía y seguía borroso).
 - En pantallas táctiles `index.css` fuerza 16 px en todos los campos (si no,
   el iPhone hace zoom al escribir). Un campo con letra más grande (el nombre
   de un proyecto) necesita `data-large-text` o se verá pequeño en el móvil.

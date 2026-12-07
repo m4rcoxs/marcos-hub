@@ -147,9 +147,14 @@ function Shell() {
           instalada en el iPad difumina la parte de arriba salvo que encuentre
           algo así pegado al borde (fijo, ≥ 90 % del ancho, fondo liso, sin
           pointer-events: none). La cabecera no vale: la barra lateral la
-          parte. Mide lo que la barra de estado (0 en el iPhone y el ordenador).
-          Por debajo del menú abierto (z-50) y por encima de la cabecera. */}
-      <div aria-hidden className="fixed inset-x-0 top-0 z-[45] h-[env(safe-area-inset-top)] bg-bg" />
+          parte. Tiene que medir más de 10 px: en la app instalada, al menos 12
+          (la barra de estado suele medir 0 para la web, y entonces no servía);
+          en el navegador, lo que la barra de estado (casi siempre 0). Por
+          debajo del menú abierto (z-50) y por encima de la cabecera. */}
+      <div
+        aria-hidden
+        className="fixed inset-x-0 top-0 z-[45] h-[env(safe-area-inset-top)] bg-bg [@media(display-mode:standalone)]:h-[max(env(safe-area-inset-top),12px)]"
+      />
       <Sidebar />
 
       <div className="min-w-0 flex-1">
