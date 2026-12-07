@@ -30,8 +30,11 @@ en el día a día **antes de hacer correcciones o implementaciones**:
   botón: no quiere alargar el mensaje). Se cambió: **un solo mensaje al
   día** (el de la mañana, con un plan; por la noche solo el resumen del
   domingo), fuera la energía, y de hábitos solo el sueño (a mano: no tiene
-  nada que se lo registre) y 10.000 pasos (automático desde Salud). Si
-  vuelve a decir que no lo usa, menos es más: quita antes de añadir.
+  nada que se lo registre) y 10.000 pasos (automático desde Salud). Ese
+  mismo día pidió además que los avisos vengan de la propia web (con un
+  panel donde estén todos) en vez de Telegram, un anillo con los pasos de
+  cada día y un historial de las semanas de hábitos. Si vuelve a decir que
+  no lo usa, menos es más: quita antes de añadir.
 - Lo que puede romperse solo, sin que nadie toque nada: un modelo de Groq o
   Gemini retirado o con otros límites (el asistente deja de contestar, o los
   audios dan error: se cambia `GROQ_MODEL` o `GROQ_TRANSCRIBE_MODEL` en Vercel), un medio que cambia la dirección de su RSS
@@ -158,7 +161,29 @@ falso) sí hay bucles: polling de Telegram, sync de iCloud y SSE en vivo.
   energía (`mood`) se quitó en diciembre de 2026 porque Marcos no la marcaba:
   la tabla sigue con sus datos, pero nada la pregunta ni la enseña. Las
   rutas aceptan `?week=` y devuelven esa semana entera; borrar devuelve el
-  hábito con todos sus días para que "Deshacer" lo recree igual.
+  hábito con todos sus días para que "Deshacer" lo recree igual. Debajo de
+  la lista, el **Historial** (`HistoryCard`, `GET /api/habits/history`):
+  una fila por semana, de la actual hacia atrás hasta la primera con algo
+  apuntado (como mucho 26), con un anillo pequeño por hábito y la media de
+  pasos; tocarla abre esa semana arriba. Nada se borra al cambiar de semana:
+  las flechas de arriba también navegan.
+- **Avisos** (`notice`, `pushsubscription`; `app/services/notify_service.py`,
+  `components/Notices/NoticeBell.tsx`): el plan de la mañana y el resumen
+  del domingo (`run_due` en `checkin.py`, que llama el cron) se guardan
+  como avisos y llegan al móvil como **notificación de la web** (Web Push,
+  con `pywebpush`; en el iPhone solo con el HUB añadido a la pantalla de
+  inicio). Una campana en la cabecera con los sin leer abre el panel con
+  todos (90 días); bajo el plan de hoy van los botones de los hábitos de
+  la mañana (el sueño). Cada dispositivo se activa desde ese panel (pedir
+  permiso exige un toque); al activarlo llega un primer aviso de prueba.
+  Las claves VAPID se crean solas y se guardan en `kv` (`push.vapid`): no
+  hay nada que configurar en Vercel. Un dispositivo que responde 404/410 se
+  olvida. Tocar la notificación abre la app con `?avisos` (o, si ya está
+  abierta, el service worker le manda `open-notices`) y se abre el panel.
+  `public/sw.js` **solo** atiende los avisos: no le añadas caché ni
+  `fetch`, o los despliegues dejarían versiones viejas en el móvil.
+  Mientras ningún dispositivo tenga los avisos activados, el aviso sale
+  también por Telegram (como antes), para que no se pierda.
 - **Noticias** (`app/services/news_service.py`): a la hora del check-in de la
   mañana, el cron lee los RSS de `FEEDS` (España, Economía, Tecnología,
   Deportes; últimas 24 h, 6 por medio), Gemini elige 6 y escribe el resumen (una sola
@@ -192,9 +217,12 @@ falso) sí hay bucles: polling de Telegram, sync de iCloud y SSE en vivo.
   y Telegram no pintan markdown) y fechas como una persona ("el sábado 18").
   El contexto lleva fechas legibles (`human_day` en `prompts.py`) y `tidy()` en
   `runner.py` limpia negritas y fechas ISO por si el modelo se las salta.
-- **Telegram**: **un solo mensaje automático al día** (Marcos se agobiaba
-  con más): el de la mañana. Por la noche solo sale algo el domingo, el
-  resumen semanal (`kind_for` devuelve None las demás noches). El de la
+- **Telegram**: ya **no manda nada por su cuenta** (los automáticos son
+  Avisos, ver arriba; solo salen también por aquí si ningún dispositivo los
+  ha activado). Queda para hablar con el asistente, audios y los comandos.
+  **Un solo aviso automático al día** (Marcos se agobiaba con más): el de
+  la mañana. Por la noche solo sale algo el domingo, el resumen semanal
+  (`kind_for` devuelve None las demás noches). El de la
   mañana es un **plan del día** (`gather` e `INSTRUCTION["morning"]` en
   `checkin.py`): además de lo de hoy y mañana, ve los exámenes (del
   calendario) y entregas de los próximos `AHEAD_DAYS` (14), cómo va en cada

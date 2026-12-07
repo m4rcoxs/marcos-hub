@@ -129,6 +129,29 @@ class HabitCheck(SQLModel, table=True):
     day: date = Field(index=True)
 
 
+class Notice(SQLModel, table=True):
+    """Un aviso del HUB (el plan de la mañana, el resumen del domingo): sale
+    en el panel de avisos de la web y llega al móvil como notificación."""
+
+    id: int | None = Field(default=None, primary_key=True)
+    kind: str  # "morning" | "weekly"
+    title: str
+    body: str
+    day: date  # el día al que se refiere (para los botones de hábitos de ese día)
+    read: bool = False
+    created_at: NaiveDatetime = Field(default_factory=now_utc, index=True)
+
+
+class PushSubscription(SQLModel, table=True):
+    """Un dispositivo (navegador o app instalada) que ha activado los avisos."""
+
+    id: int | None = Field(default=None, primary_key=True)
+    endpoint: str = Field(unique=True)
+    p256dh: str
+    auth: str
+    created_at: NaiveDatetime = Field(default_factory=now_utc)
+
+
 class StepDay(SQLModel, table=True):
     """Los pasos de un día según la app Salud del iPhone (los manda un atajo,
     varias veces al día: se guarda el mayor)."""

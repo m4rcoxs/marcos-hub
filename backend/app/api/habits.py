@@ -1,7 +1,7 @@
 from datetime import date
 from typing import Literal
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 from sqlmodel import Session
 
@@ -74,6 +74,24 @@ def _error(exc: Exception) -> HTTPException:
 @router.get("", response_model=SummaryOut)
 def get_habits(week: date | None = None, session: Session = Depends(get_session)):
     return habit_service.summary(session, week)
+
+
+class HistoryHabit(BaseModel):
+    id: int
+    done: int  # días cumplidos esa semana
+    goal: int
+
+
+class HistoryWeek(BaseModel):
+    week_start: date
+    habits: list[HistoryHabit]
+    steps_average: int | None  # media de pasos de los días con datos
+
+
+@router.get("/history", response_model=list[HistoryWeek])
+def habits_history(weeks: int = Query(default=26, ge=1, le=104), session: Session = Depends(get_session)):
+    """Cada semana (de la actual hacia atrás) en una línea: el historial de Hábitos."""
+    return habit_service.history(session, weeks)
 
 
 @router.post("", response_model=SummaryOut, status_code=201)

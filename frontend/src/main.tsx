@@ -4,6 +4,7 @@ import { createRoot } from "react-dom/client";
 import App from "./App";
 import { applyCachedAccent } from "./hooks/usePreferences";
 import "./index.css";
+import { registerServiceWorker } from "./lib/push";
 import { queryClient } from "./lib/queryClient";
 
 // El color de la app elegido en Ajustes, antes del primer pintado.
@@ -24,6 +25,9 @@ window.addEventListener("vite:preloadError", (event) => {
   event.preventDefault();
   location.reload();
 });
+
+// Recibe los avisos del HUB en el móvil (no guarda nada en caché).
+registerServiceWorker();
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>

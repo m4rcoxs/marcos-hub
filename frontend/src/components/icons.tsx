@@ -61,6 +61,9 @@ export const ChevronLeft = (p: SVGProps<SVGSVGElement>) => (
 export const ChevronRight = (p: SVGProps<SVGSVGElement>) => (
   <svg {...base(p)}><path d="m9 18 6-6-6-6" /></svg>
 );
+export const BellIcon = (p: SVGProps<SVGSVGElement>) => (
+  <svg {...base(p)}><path d="M6 9a6 6 0 0 1 12 0c0 5 2 6.5 2 6.5H4S6 14 6 9" /><path d="M10 19.5a2.2 2.2 0 0 0 4 0" /></svg>
+);
 export const XIcon = (p: SVGProps<SVGSVGElement>) => (
   <svg {...base(p)}><path d="M18 6 6 18M6 6l12 12" /></svg>
 );

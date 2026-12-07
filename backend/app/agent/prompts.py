@@ -37,6 +37,14 @@ palabras mal entendidas. Entiende lo que quiso decir; si una fecha o un \
 nombre importante no queda claro, pregúntalo antes de apuntarlo.""",
 }
 
+# Los avisos del HUB (plan de la mañana, resumen del domingo): le llegan al
+# móvil como notificación y se quedan en el panel de avisos de la web.
+CHANNELS["notice"] = """\
+Escribes los avisos del HUB de Marcos: le llegan al móvil como notificación y \
+se quedan en el panel de avisos de la web. Él no puede contestar al aviso, así \
+que no le hagas preguntas que esperen respuesta. Tono de compañero cercano, \
+frases cortas, como en un chat."""
+
 CALENDAR_RULES = {
     # El calendario solo refleja iCloud: se consulta, no se toca.
     True: """\

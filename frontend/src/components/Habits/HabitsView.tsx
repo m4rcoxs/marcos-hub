@@ -1,6 +1,6 @@
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { useState } from "react";
-import { useHabitActions, useHabits } from "../../hooks/useHabits";
+import { useHabitActions, useHabitHistory, useHabits } from "../../hooks/useHabits";
 import { useToday } from "../../hooks/useToday";
 import { cn } from "../../lib/cn";
 import { addDays, fmtRange, isoDate, sameDay, startOfWeek } from "../../lib/dates";
@@ -158,6 +158,16 @@ export function HabitsView() {
           )}
         </form>
       </section>
+
+      <HistoryCard
+        habits={habits}
+        weekStart={weekStart}
+        today={today}
+        onPick={(start) => {
+          setWeekStart(start);
+          window.scrollTo({ top: 0, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+        }}
+      />
 
       <AnimatePresence>
         {menu && menuHabit && (
@@ -349,6 +359,86 @@ function StepsCard({
           );
         })}
       </div>
+    </section>
+  );
+}
+
+// ── Historial ───────────────────────────────────────────────────────
+const HISTORY_SHOWN = 8;
+
+/** Todas las semanas con algo apuntado, de la actual hacia atrás: un anillo
+ *  pequeño por hábito (cuánto lo cumplió) y la media de pasos. Tocar una
+ *  semana la abre arriba, con sus días. */
+function HistoryCard({
+  habits,
+  weekStart,
+  today,
+  onPick,
+}: {
+  habits: Habit[];
+  weekStart: Date;
+  today: Date;
+  onPick: (start: Date) => void;
+}) {
+  const { data } = useHabitHistory();
+  const [all, setAll] = useState(false);
+  const weeks = data ?? [];
+  if (weeks.length <= 1 && !weeks[0]?.habits.some((h) => h.done) && weeks[0]?.steps_average == null) return null;
+  const byId = new Map(habits.map((h) => [h.id, h]));
+  const current = startOfWeek(today);
+  const shown = all ? weeks : weeks.slice(0, HISTORY_SHOWN);
+
+  return (
+    <section className="card mt-5">
+      <h2 className="mb-1 text-[20px] font-bold tracking-tight text-ink">Historial</h2>
+      <ul className="divide-y divide-line">
+        {shown.map((week) => {
+          const start = new Date(`${week.week_start}T00:00:00`);
+          const ago = Math.round((current.getTime() - start.getTime()) / (7 * 864e5));
+          const label = ago === 0 ? "Esta semana" : ago === 1 ? "La semana pasada" : fmtRange(start, addDays(start, 6));
+          const closed = week.habits.filter((h) => h.done >= h.goal).length;
+          return (
+            <li key={week.week_start}>
+              <button
+                onClick={() => onPick(start)}
+                aria-current={sameDay(start, weekStart) ? "true" : undefined}
+                className={cn(
+                  "flex min-h-14 w-full items-center gap-3 rounded-xl px-2 py-2 text-left transition-colors",
+                  sameDay(start, weekStart) ? "bg-fill" : "pointer-fine:hover:bg-fill/70 active:bg-fill",
+                )}
+              >
+                <span className="min-w-0 flex-1">
+                  <span className="block text-[15px] font-medium text-ink">{label}</span>
+                  <span className="block text-[13px] tabular-nums text-muted">
+                    {closed} de {week.habits.length} anillos
+                    {week.steps_average != null && ` · ${thousands(week.steps_average)} pasos/día`}
+                  </span>
+                </span>
+                <span className="flex shrink-0 items-center gap-1">
+                  {week.habits.map((h) => (
+                    <span
+                      key={h.id}
+                      data-task-color={byId.get(h.id)?.color ?? "green"}
+                      title={`${byId.get(h.id)?.name ?? ""}: ${h.done}/${h.goal}`}
+                    >
+                      <ProgressRing size={24} stroke={4} progress={Math.min(h.done / h.goal, 1)} />
+                    </span>
+                  ))}
+                </span>
+                <ChevronRight width={16} height={16} className="shrink-0 text-faint" />
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+      {weeks.length > HISTORY_SHOWN && (
+        <button
+          onClick={() => setAll(!all)}
+          className="mt-1 w-full rounded-xl py-2 text-[15px] font-medium text-accent active:bg-fill pointer-fine:hover:bg-fill/70"
+        >
+          {all ? "Ver menos" : `Ver las ${weeks.length} semanas`}
+        </button>
+      )}
     </section>
   );
 }

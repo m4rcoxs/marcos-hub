@@ -1,25 +1,49 @@
-"""Check-ins diarios: el asistente escribe primero (mañana y noche).
+"""Check-ins: el asistente escribe primero (el plan de la mañana y, el
+domingo por la noche, el resumen de la semana).
 
 Aquí se reúnen los HECHOS del día (qué toca, qué vence) de forma
 determinista; el LLM solo les da voz. Sin LLM se envía el texto base, así
 que el check-in llega igualmente.
+
+Los automáticos (`run_due`, cada vuelta del cron) son AVISOS del HUB: se
+guardan en el panel de avisos de la web y llegan al móvil como
+notificación (`notify_service`). Por Telegram solo salen si ningún
+dispositivo ha activado los avisos, para que no se pierdan. `/hoy` y
+compañía en Telegram siguen contestando allí mismo.
 """
 
+import asyncio
+import logging
 import re
 import unicodedata
 from dataclasses import dataclass, field
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
+from typing import TYPE_CHECKING
 
 from sqlmodel import Session
 
-from app.agent.prompts import human_day
+from app.agent.llm import LLMClient
+from app.agent.prompts import build_system_prompt, human_day
+from app.agent.runner import run_agent
+from app.agent.tools import ToolExecutor
+from app.config import get_settings
+from app.db import engine
+from app.kv import kv_get, kv_set
 from app.models import Task
-from app.services import habit_service, school_service, task_service
+from app.services import habit_service, notify_service, school_service, task_service
 from app.services.calendar_service import CalendarService
 from app.timeutil import now_local, to_utc_naive
 
+if TYPE_CHECKING:
+    from app.integrations.telegram import TelegramBot
+
+log = logging.getLogger(__name__)
+
 KINDS = ("morning", "evening")  # los que salen solos: el de la mañana cada día y
 # el de la noche solo el domingo, como resumen semanal (ver ``kind_for``)
+# Si el cron se retrasa, el check-in aún sale dentro de este margen.
+GRACE = timedelta(hours=2)
+TITLES = {"morning": "☀️ Tu plan de hoy", "evening": "🌙 ¿Qué tal el día?", "weekly": "📊 Tu semana"}
 
 AHEAD_DAYS = 14  # cuánto mira hacia delante el de la mañana para proponer qué adelantar
 
@@ -48,7 +72,7 @@ INSTRUCTION = {
         "por qué lo ves así. Si hoy ya va cargado, el plan es sacar lo de hoy. Si no hay "
         "nada próximo, puedes proponerle una de sus tareas sin fecha; si tampoco hay, no "
         "rellenes.\n"
-        "No le preguntes por el sueño: debajo del mensaje va un botón para marcarlo. No uses "
+        "No le preguntes por el sueño: lo marca aparte con un botón. No uses "
         "herramientas ni inventes nada que no esté en los datos.\n\nDatos:\n{facts}"
     ),
     "evening": (
@@ -61,8 +85,8 @@ INSTRUCTION = {
         "en los datos. Máximo unas 10 líneas.\n\nDatos:\n{facts}"
     ),
     "weekly": (
-        "Toca el resumen de la semana. Escribe TÚ el mensaje para Marcos: pregúntale "
-        "en una frase qué tal la semana; luego destaca lo más grande que ha hecho, que "
+        "Toca el resumen de la semana. Escribe TÚ el mensaje para Marcos: empieza con "
+        "una frase sobre cómo ha ido la semana; luego destaca lo más grande que ha hecho, que "
         "son sus entregas y exámenes, y reconóceselo con naturalidad (sin exagerar). No "
         "enumeres tareas sueltas: como mucho di cuántas más ha completado. Después "
         "cuéntale lo que tiene por delante, separado en exámenes, entregas y tareas, con "
@@ -363,3 +387,86 @@ def compose(kind: str, session: Session, calendar: CalendarService) -> tuple[str
         return week_text(week), week_fallback(week)
     facts = gather(session, calendar)
     return facts_text(facts), fallback_text(kind, facts)
+
+
+# ── Escribirlos y enviarlos ─────────────────────────────────────────
+def _compose(kind: str, calendar: CalendarService) -> tuple[str, str]:
+    with Session(engine) as session:
+        return compose(kind, session, calendar)
+
+
+def _system_prompt(calendar: CalendarService, channel: str) -> str:
+    with Session(engine) as session:
+        return build_system_prompt(session, calendar, channel=channel)
+
+
+async def write(kind: str, llm: LLMClient | None, calendar: CalendarService, channel: str = "notice") -> str:
+    """El texto del check-in `kind`: la IA lo escribe con los hechos; si no
+    hay IA o falla, el texto base."""
+    facts, fallback = await asyncio.to_thread(_compose, kind, calendar)
+    if llm is None:
+        return fallback
+    system_prompt = await asyncio.to_thread(_system_prompt, calendar, channel)
+    history = [{"role": "user", "content": INSTRUCTION[kind].format(facts=facts)}]
+    async for event in run_agent(llm, ToolExecutor(calendar), system_prompt, history):
+        if event["type"] == "message":
+            return event["content"] or fallback
+        if event["type"] == "error":
+            log.error("Check-in (%s): la IA falló: %s", kind, event["message"])
+            break
+    return fallback
+
+
+def _scheduled(kind: str, now: datetime) -> datetime | None:
+    raw = getattr(get_settings(), f"checkin_{kind}").strip()
+    if not raw:
+        return None
+    try:
+        hour, minute = (int(part) for part in raw.split(":"))
+        return now.replace(hour=hour, minute=minute, second=0, microsecond=0)
+    except ValueError:
+        log.error("Hora de check-in inválida (%s): usa HH:MM", raw)
+        return None
+
+
+def _publish(kind: str, text: str, day: date) -> int:
+    """Guarda y envía el aviso. Devuelve cuántos dispositivos tenían los avisos activados."""
+    with Session(engine) as session:
+        devices = notify_service.device_count(session)
+        notify_service.publish(session, kind, TITLES[kind], text, day)
+    return devices
+
+
+async def run_due(
+    llm: LLMClient | None, calendar: CalendarService, telegram: "TelegramBot | None" = None
+) -> list[str]:
+    """Envía los check-ins cuya hora ha llegado y aún no han salido hoy. Es
+    idempotente: el cron lo llama cada diez minutos."""
+    sent: list[str] = []
+    now = now_local()
+    today = now.date()
+    for kind in KINDS:
+        scheduled = _scheduled(kind, now)
+        if scheduled is None or not (scheduled <= now < scheduled + GRACE):
+            continue
+        actual = kind_for(kind, today)
+        if actual is None:  # entre semana no sale nada por la noche
+            continue
+        key = f"checkin.{kind}"
+        if await asyncio.to_thread(kv_get, key) == today.isoformat():
+            continue
+        try:
+            text = await write(actual, llm, calendar)
+            devices = await asyncio.to_thread(_publish, actual, text, today)
+            await asyncio.to_thread(kv_set, key, today.isoformat())
+            sent.append(kind)
+        except Exception as exc:  # noqa: BLE001  (se reintenta en la siguiente vuelta)
+            log.error("No se pudo enviar el check-in (%s): %s", kind, exc)
+            continue
+        # Nadie ha activado los avisos todavía: que llegue también por Telegram, como antes.
+        if devices == 0 and telegram is not None and telegram.chat_id:
+            try:
+                await telegram.deliver(actual, text, habits=kind)
+            except Exception as exc:  # noqa: BLE001  (el aviso ya está en el panel: no se repite)
+                log.error("Telegram: no se pudo enviar el check-in (%s): %s", kind, exc)
+    return sent

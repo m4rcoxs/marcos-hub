@@ -15,7 +15,9 @@ from app.auth import bearer_ok
 from app.config import get_settings
 from app.db import engine
 from app.kv import kv_get, kv_set
-from app.runtime import get_news_llm, get_telegram
+from app.agent import checkin
+from app.integrations.telegram import prune_log
+from app.runtime import get_llm, get_news_llm, get_telegram
 from app.services import habit_service, news_service
 from app.services.habit_service import HabitRuleError
 from app.services.calendar_service import get_calendar_service
@@ -79,7 +81,11 @@ async def cron_tick(request: Request):
             await bot.ensure_updates()  # que lleguen los toques en los botones de hábitos
         except Exception:  # noqa: BLE001  (no debe frenar los check-ins)
             log.exception("Telegram: no se pudo registrar el menú de comandos")
-    sent = await bot.run_due_checkins() if bot else []
+    # El plan de la mañana y el resumen del domingo: al panel de avisos y al móvil
+    # (por Telegram solo si ningún dispositivo ha activado los avisos).
+    sent = await checkin.run_due(get_llm(), get_calendar_service(), telegram=bot)
+    if sent and bot:
+        await asyncio.to_thread(prune_log)
     return {"ok": True, "sent": sent, "news": news}
 
 

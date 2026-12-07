@@ -11,7 +11,7 @@ Solo obedece y escribe al chat configurado en TELEGRAM_CHAT_ID.
 
 import asyncio
 import logging
-from datetime import date, datetime, timedelta
+from datetime import date, timedelta
 
 import httpx
 from sqlalchemy import delete
@@ -37,8 +37,6 @@ log = logging.getLogger(__name__)
 CHANNEL = "telegram"
 POLL_SECONDS = 30
 MESSAGE_LIMIT = 4000  # Telegram corta en 4096
-# Si el servidor arranca tarde, el check-in aún se envía dentro de este margen.
-CHECKIN_GRACE = timedelta(hours=2)
 
 NO_LLM = "La IA no está configurada todavía: falta LLM_API_KEY en la configuración del servidor."
 HELP = (
@@ -198,47 +196,11 @@ class TelegramBot:
                     log.exception("Telegram: error procesando un mensaje")
 
     async def _checkin_loop(self) -> None:
+        """Solo en local: lo que en producción hace el cron."""
         while True:
             await asyncio.sleep(30)
-            await self.run_due_checkins()
-
-    async def run_due_checkins(self) -> list[str]:
-        """Envía los check-ins cuya hora ha llegado y aún no han salido hoy.
-        Es idempotente: se puede llamar cada pocos minutos."""
-        sent: list[str] = []
-        if not self.chat_id:
-            return sent
-        now = now_local()
-        for kind in checkin.KINDS:
-            scheduled = self._scheduled(kind, now)
-            if scheduled is None or not (scheduled <= now < scheduled + CHECKIN_GRACE):
-                continue
-            key = f"checkin.{kind}"
-            today = now.date().isoformat()
-            if await asyncio.to_thread(kv_get, key) == today:
-                continue
-            actual = checkin.kind_for(kind, now.date())
-            if actual is None:  # entre semana no sale nada por la noche
-                continue
-            try:
-                await self.send_checkin(actual, habits=kind)
-                await asyncio.to_thread(kv_set, key, today)
-                sent.append(kind)
+            if await checkin.run_due(self._llm, self._calendar, telegram=self):
                 await asyncio.to_thread(prune_log)
-            except Exception as exc:  # noqa: BLE001  (se reintenta en la siguiente vuelta)
-                log.error("Telegram: no se pudo enviar el check-in (%s): %s", kind, exc)
-        return sent
-
-    def _scheduled(self, kind: str, now: datetime) -> datetime | None:
-        raw = getattr(self._settings, f"checkin_{kind}").strip()
-        if not raw:
-            return None
-        try:
-            hour, minute = (int(part) for part in raw.split(":"))
-            return now.replace(hour=hour, minute=minute, second=0, microsecond=0)
-        except ValueError:
-            log.error("Hora de check-in inválida (%s): usa HH:MM", raw)
-            return None
 
     # ── Mensajes ───────────────────────────────────────────────────
     async def handle_update(self, update: dict) -> None:
@@ -286,15 +248,18 @@ class TelegramBot:
             await self._reply(await asyncio.to_thread(_log_recent))
 
     async def send_checkin(self, kind: str, habits: str | None = None) -> None:
-        """`habits` = "morning" o "evening": los botones de los hábitos de ese
-        momento van pegados al mismo mensaje (Marcos no quiere recibirlos
-        aparte: dos mensajes seguidos le abrumaban)."""
+        """El check-in que Marcos pide con /hoy, /resumen o /semana."""
         facts, fallback = await asyncio.to_thread(self._compose, kind)
         text = None
         if self._llm is not None:
             instruction = checkin.INSTRUCTION[kind].format(facts=facts)
             text = await self._ask([{"role": "user", "content": instruction}])
-        text = text or fallback
+        await self.deliver(kind, text or fallback, habits)
+
+    async def deliver(self, kind: str, text: str, habits: str | None = None) -> None:
+        """Manda un check-in ya escrito. `habits` = "morning" o "evening": los
+        botones de los hábitos de ese momento van pegados al mismo mensaje
+        (Marcos no quiere recibirlos aparte: dos mensajes seguidos le abrumaban)."""
         prompt = None
         if habits:
             try:  # sin botones, el check-in sale igual

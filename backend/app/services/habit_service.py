@@ -128,6 +128,36 @@ def summary(session: Session, week: date | None = None) -> dict:
     }
 
 
+def history(session: Session, weeks: int = 26) -> list[dict]:
+    """Resumen de cada semana, de la actual hacia atrás (como mucho `weeks`,
+    y sin pasar de la primera semana con algo apuntado): cuántos días cumplió
+    cada hábito y la media de pasos de los días que mandó el iPhone."""
+    current = monday_of(today())
+    days = _days_by_habit(session)
+    steps = {s.day: s.steps for s in session.exec(select(StepDay))}
+    marked = [d for ds in days.values() for d in ds] + list(steps)
+    first = monday_of(min(marked)) if marked else current
+    start = max(first, current - timedelta(weeks=weeks - 1))
+    habits = list_habits(session)
+    out = []
+    week = current
+    while week >= start:
+        end = week + timedelta(days=6)
+        values = [v for d, v in steps.items() if week <= d <= end]
+        out.append(
+            {
+                "week_start": week.isoformat(),
+                "habits": [
+                    {"id": h.id, "done": sum(1 for d in days.get(h.id, set()) if week <= d <= end), "goal": h.goal}
+                    for h in habits
+                ],
+                "steps_average": round(sum(values) / len(values)) if values else None,
+            }
+        )
+        week -= timedelta(days=7)
+    return out
+
+
 def day_status(session: Session, day: date) -> list[tuple[Habit, bool, int]]:
     """[(hábito, cumplido ese día, días cumplidos esa semana)] para el
     contexto del asistente."""

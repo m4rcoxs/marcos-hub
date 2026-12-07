@@ -8,6 +8,7 @@ import { ChatBar } from "./components/ChatBar/ChatBar";
 import { Login } from "./components/Login";
 import { MenuButton, Sidebar } from "./components/Menu/Menu";
 import { HeadlinesWidget } from "./components/News/HeadlinesWidget";
+import { NoticeBell } from "./components/Notices/NoticeBell";
 import { SkeletonRows, Splash } from "./components/Splash";
 import { ToastHost } from "./components/Toast";
 import { TodoList } from "./components/TodoList/TodoList";
@@ -146,7 +147,12 @@ function Shell() {
 
       <div className="min-w-0 flex-1">
         <header className="sticky top-0 z-20 bg-bg/80 pt-[env(safe-area-inset-top)] backdrop-blur-xl">
-          <div className="flex h-14 items-center px-3 sm:px-5">{!sidebarOpen && <MenuButton />}</div>
+          <div className="flex h-14 items-center px-3 sm:px-5">
+            {!sidebarOpen && <MenuButton />}
+            <div className="ml-auto">
+              <NoticeBell />
+            </div>
+          </div>
         </header>
 
         <main className="mx-auto max-w-6xl px-4 pb-44 sm:px-8">

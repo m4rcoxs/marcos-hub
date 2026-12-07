@@ -4,7 +4,7 @@ import { useEffect } from "react";
 const POLL_MS = 30_000;
 // Lo que puede cambiar desde fuera de la web: el asistente, Telegram (hábitos
 // con sus botones), el atajo de pasos del iPhone o iCloud.
-const POLLED = ["tasks", "events", "subscriptions", "school", "habits"];
+const POLLED = ["tasks", "events", "subscriptions", "school", "habits", "notices"];
 
 /** Mantiene la UI al día con lo que cambian la IA, Telegram o iCloud.
  *
@@ -28,6 +28,7 @@ export function useServerEvents() {
         if (type === "subscriptions.changed") qc.invalidateQueries({ queryKey: ["subscriptions"] });
         if (type === "habits.changed") qc.invalidateQueries({ queryKey: ["habits"] });
         if (type === "projects.changed") qc.invalidateQueries({ queryKey: ["projects"] });
+        if (type === "notices.changed") qc.invalidateQueries({ queryKey: ["notices"] });
       } catch {
         /* mensaje no válido: se ignora */
       }
