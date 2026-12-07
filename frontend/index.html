@@ -27,87 +27,40 @@
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400..700&display=swap" rel="stylesheet" />
     <!-- Tema y color antes de pintar (archivo aparte: la política de seguridad no deja código dentro del HTML). -->
     <script src="/theme.js"></script>
-    <!-- Pantalla de carga: se ve desde el primer instante, antes de que llegue
-         el código de la app. Va FUERA de #root (React no la toca, así no se
-         reinicia al arrancar) y la quita `hideSplash()` (lib/splash.ts)
-         cuando la sección abierta ya tiene sus datos. Sobre una aurora con
-         los colores del logo: llega la "M", después cada punto de uno en uno,
-         giran un poco y, al acabar, frenan en su sitio, aparece el cuadrado
-         azul (el icono queda formado) y se abre la app. -->
+    <!-- Pantalla de carga «Estrellas»: se ve desde el primer instante, antes
+         de que llegue el código de la app. Va FUERA de #root (React no la
+         toca, así no se reinicia al arrancar). La mueve /splash.js (aparte:
+         la política de seguridad no deja código dentro del HTML): puntitos
+         de colores esparcidos que giran mientras carga y, cuando la sección
+         abierta ya tiene sus datos (`hideSplash()`, lib/splash.ts), se
+         juntan en el icono y se abre la app. -->
     <style>
       html { background: #f2f2f7; }
       html.dark { background: #000; }
       html:has(#splash) { scrollbar-width: none; }
       #splash {
-        --sp-bg: #f2f2f7; --sp-spoke: rgb(60 60 67 / 0.22); --sp-glow: 0.55;
         position: fixed; inset: 0; z-index: 1000; display: grid; place-items: center;
-        background: var(--sp-bg); overflow: hidden;
+        background: #f2f2f7; overflow: hidden;
       }
-      html.dark #splash { --sp-bg: #000; --sp-spoke: rgb(255 255 255 / 0.28); --sp-glow: 0.42; }
-      .sp-aurora { position: absolute; inset: 0; }
-      .sp-aurora i {
-        position: absolute; width: 96vmax; height: 96vmax; margin: -48vmax; border-radius: 50%;
-        background: radial-gradient(closest-side, var(--c), transparent); opacity: var(--sp-glow);
-        will-change: transform;
+      html.dark #splash { background: #000; }
+      .sp-sky { position: absolute; inset: 0; width: 100%; height: 100%; }
+      .sp-logo {
+        position: relative; width: 124px; height: 124px; opacity: 0; transform: scale(0.9);
+        transition: opacity 0.6s ease, transform 0.6s cubic-bezier(0.2, 0.9, 0.25, 1);
       }
-      .sp-aurora i:nth-child(1) { --c: #ff9f0a; left: 0; top: 0; animation: sp-a 13s ease-in-out infinite alternate; }
-      .sp-aurora i:nth-child(2) { --c: #30d158; left: 100%; top: 0; animation: sp-b 16s ease-in-out infinite alternate; }
-      .sp-aurora i:nth-child(3) { --c: #ffd60a; left: 0; top: 100%; animation: sp-b 15s ease-in-out infinite alternate-reverse; }
-      .sp-aurora i:nth-child(4) { --c: #ff375f; left: 100%; top: 100%; animation: sp-a 17s ease-in-out infinite alternate-reverse; }
-      .sp-aurora i:nth-child(5) { --c: #0a84ff; left: 50%; top: 50%; animation: sp-c 9s ease-in-out infinite alternate; }
-      @keyframes sp-a { to { transform: translate(16vmin, 12vmin) scale(1.15); } }
-      @keyframes sp-b { to { transform: translate(-14vmin, 16vmin) scale(0.9); } }
-      @keyframes sp-c { from { transform: scale(0.5); } to { transform: translate(5vmin, -6vmin) scale(0.72); } }
-
-      .sp-logo { position: relative; width: 124px; height: 124px; overflow: visible; }
-      .sp-logo g { transform-box: view-box; transform-origin: 50% 50%; }
-      .sp-logo circle { transform-box: fill-box; transform-origin: center; }
-
-      /* 1. Entrada: la "M" aparece y, de uno en uno (como las agujas del
-            reloj), cada punto llega desde fuera mientras su varilla se
-            estira desde el centro hasta él. */
-      .sp-core { animation: sp-pop 0.55s cubic-bezier(0.2, 0.9, 0.3, 1) 0.1s both, sp-breathe 0.9s ease-in-out 2.2s infinite alternate; }
-      .sp-shade { animation: sp-fade 0.55s ease 0.1s both; }
-      .sp-spokes line { stroke-dasharray: 49; animation: sp-reach 0.5s cubic-bezier(0.3, 0.7, 0.3, 1) both; }
-      .sp-dot { animation: sp-arrive 0.65s cubic-bezier(0.2, 0.9, 0.3, 1) both; }
-      .sp-logo .sp-a { --dx: -46px; --dy: -46px; animation-delay: 0.5s; }
-      .sp-logo .sp-b { --dx: 46px; --dy: -46px; animation-delay: 0.85s; }
-      .sp-logo .sp-c { --dx: 46px; --dy: 46px; animation-delay: 1.2s; }
-      .sp-logo .sp-d { --dx: -46px; --dy: 46px; animation-delay: 1.55s; }
-      @keyframes sp-pop { from { transform: scale(0.4); opacity: 0; } }
-      @keyframes sp-fade { from { opacity: 0; } }
-      @keyframes sp-reach { from { stroke-dashoffset: 49; } to { stroke-dashoffset: 0; } }
-      @keyframes sp-arrive { from { transform: translate(var(--dx), var(--dy)) scale(0.3); opacity: 0; } }
-
-      /* 2. Con los cuatro ya en su sitio, arrancan a girar poco a poco
-            (la primera vuelta acelera hasta la velocidad de las demás). */
-      .sp-orbit { animation: sp-spin 2.1s cubic-bezier(0.4, 0, 0.7, 0.55) 2.2s, sp-spin 1.4s linear 4.3s infinite; }
-      .sp-spokes { stroke: var(--sp-spoke); transition: stroke 0.6s; }
-      @keyframes sp-spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
-      @keyframes sp-breathe { from { transform: scale(1); } to { transform: scale(0.9); } }
-
-      /* 3. Al acabar (lib/splash.ts): frenan en su esquina, aparece el
-            cuadrado azul, el icono se queda un momento y se abre la app. */
-      .sp-tile { opacity: 0; transform: scale(0.5); transition: opacity 0.45s ease, transform 0.8s cubic-bezier(0.2, 0.9, 0.25, 1); }
-      .sp-done .sp-tile { opacity: 1; transform: none; }
-      .sp-done .sp-spokes { stroke: rgb(255 255 255 / 0.4); }
+      .sp-in .sp-logo { opacity: 1; transform: none; }
       #splash.sp-out { opacity: 0; pointer-events: none; transition: opacity 0.55s ease; }
-      .sp-out .sp-logo { transform: scale(1.18); transition: transform 0.6s cubic-bezier(0.4, 0, 0.6, 1); }
-
-      /* Sin movimiento: el logo ya formado, que se ilumina despacio. */
-      @media (prefers-reduced-motion: reduce) {
-        .sp-aurora i, .sp-orbit, .sp-core, .sp-shade, .sp-spokes line, .sp-dot { animation: none; }
-        .sp-tile { opacity: 1; transform: none; }
-        .sp-spokes { stroke: rgb(255 255 255 / 0.4); }
-        .sp-logo { animation: sp-glow 1.2s ease-in-out infinite alternate; }
-        .sp-out .sp-logo { transform: none; }
-        @keyframes sp-glow { to { opacity: 0.6; } }
-      }
+      #splash.sp-out .sp-logo { opacity: 1; transform: scale(1.15); transition: transform 0.6s cubic-bezier(0.4, 0, 0.6, 1); }
+      /* Sin movimiento: solo el icono, que se ilumina despacio. */
+      .sp-calm .sp-sky { display: none; }
+      .sp-calm .sp-logo { opacity: 1; transform: none; transition: none; animation: sp-glow 1.2s ease-in-out infinite alternate; }
+      #splash.sp-calm.sp-out .sp-logo { transform: none; }
+      @keyframes sp-glow { to { opacity: 0.6; } }
     </style>
   </head>
   <body>
     <div id="splash" role="status" aria-label="Cargando">
-      <div class="sp-aurora" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+      <canvas class="sp-sky" aria-hidden="true"></canvas>
       <svg class="sp-logo" viewBox="0 0 140 140" aria-hidden="true">
         <defs>
           <linearGradient id="sp-bg" x1="0" y1="0" x2="0" y2="1">
@@ -115,30 +68,25 @@
             <stop offset="1" stop-color="#0062E0" />
           </linearGradient>
         </defs>
-        <g class="sp-tile">
-          <rect width="140" height="140" rx="32" fill="url(#sp-bg)" />
-          <g fill="#002E7A" fill-opacity="0.35">
-            <circle cx="36" cy="39" r="12.5" /><circle cx="104" cy="39" r="12.5" />
-            <circle cx="36" cy="107" r="12.5" /><circle cx="104" cy="107" r="12.5" />
-          </g>
+        <rect width="140" height="140" rx="32" fill="url(#sp-bg)" />
+        <g stroke="#FFFFFF" stroke-opacity="0.4" stroke-width="5" stroke-linecap="round">
+          <line x1="70" y1="70" x2="36" y2="36" /><line x1="70" y1="70" x2="104" y2="36" />
+          <line x1="70" y1="70" x2="36" y2="104" /><line x1="70" y1="70" x2="104" y2="104" />
         </g>
-        <circle class="sp-shade" cx="70" cy="74" r="28" fill="#002E7A" fill-opacity="0.3" />
-        <g class="sp-orbit">
-          <g class="sp-spokes" stroke-width="5" stroke-linecap="round">
-            <line class="sp-a" x1="70" y1="70" x2="36" y2="36" /><line class="sp-b" x1="70" y1="70" x2="104" y2="36" />
-            <line class="sp-d" x1="70" y1="70" x2="36" y2="104" /><line class="sp-c" x1="70" y1="70" x2="104" y2="104" />
-          </g>
-          <circle class="sp-dot sp-a" cx="36" cy="36" r="12" fill="#FF9F0A" />
-          <circle class="sp-dot sp-b" cx="104" cy="36" r="12" fill="#30D158" />
-          <circle class="sp-dot sp-d" cx="36" cy="104" r="12" fill="#FFD60A" />
-          <circle class="sp-dot sp-c" cx="104" cy="104" r="12" fill="#FF375F" />
+        <g fill="#002E7A" fill-opacity="0.35">
+          <circle cx="36" cy="39" r="12.5" /><circle cx="104" cy="39" r="12.5" />
+          <circle cx="36" cy="107" r="12.5" /><circle cx="104" cy="107" r="12.5" />
+          <circle cx="70" cy="74" r="28" />
         </g>
-        <g class="sp-core">
-          <circle cx="70" cy="70" r="27" fill="#FFFFFF" />
-          <path d="M49 89 V51 H58 L70 79 L82 51 H91 V89 H83 V64 L74 89 H66 L57 64 V89 Z" fill="#0A84FF" transform="translate(70 70) scale(0.62) translate(-70 -70)" />
-        </g>
+        <circle cx="36" cy="36" r="12" fill="#FF9F0A" />
+        <circle cx="104" cy="36" r="12" fill="#30D158" />
+        <circle cx="36" cy="104" r="12" fill="#FFD60A" />
+        <circle cx="104" cy="104" r="12" fill="#FF375F" />
+        <circle cx="70" cy="70" r="27" fill="#FFFFFF" />
+        <path d="M49 89 V51 H58 L70 79 L82 51 H91 V89 H83 V64 L74 89 H66 L57 64 V89 Z" fill="#0A84FF" transform="translate(70 70) scale(0.62) translate(-70 -70)" />
       </svg>
     </div>
+    <script src="/splash.js" defer></script>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

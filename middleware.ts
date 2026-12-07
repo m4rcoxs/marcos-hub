@@ -17,7 +17,7 @@
 declare const process: { env: Record<string, string | undefined> };
 
 export const config = {
-  matcher: ["/((?!api/|assets/|icons/|login\\.|theme\\.js|sw\\.js|manifest\\.webmanifest|favicon|robots\\.txt).*)"],
+  matcher: ["/((?!api/|assets/|icons/|login\\.|theme\\.js|splash\\.js|sw\\.js|manifest\\.webmanifest|favicon|robots\\.txt).*)"],
 };
 
 const COOKIE = "hub_session";
