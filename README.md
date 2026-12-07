@@ -132,4 +132,9 @@ product rules and every pitfall found along the way.
 
 ## License
 
-[MIT](LICENSE)
+Copyright © 2026 [@m4rcoxs](https://github.com/m4rcoxs).
+
+Released under the [GNU Affero General Public License v3.0](LICENSE)
+(AGPL-3.0). You're free to use, study and modify it; if you publish a
+modified version, or run one as a web service for others, you must release
+its source code under the same license and keep the credit.

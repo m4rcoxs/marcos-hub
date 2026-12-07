@@ -139,4 +139,9 @@ el camino.
 
 ## Licencia
 
-[MIT](LICENSE)
+Copyright © 2026 [@m4rcoxs](https://github.com/m4rcoxs).
+
+Publicado con la [GNU Affero General Public License v3.0](LICENSE)
+(AGPL-3.0). Puedes usarlo, estudiarlo y modificarlo; si publicas una versión
+modificada, o la ofreces como servicio web a otros, tienes que publicar su
+código con la misma licencia y mantener la autoría.
