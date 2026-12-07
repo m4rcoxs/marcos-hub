@@ -56,7 +56,7 @@ ponga más difícil (por ejemplo, más estado global de "el usuario").
 ## Producción
 
 - Web: https://marcos-hub-rho.vercel.app (proyecto de Vercel, plan Hobby).
-- Repo privado: github.com/logical-way/marcos-hub. Rama `main` = producción:
+- Repo público (portfolio, desde el 7 de diciembre de 2026): github.com/m4rcoxs/marcos-hub. Rama `main` = producción:
   cada push despliega. **Marcos hace él los `git push`**; tú dejas commits
   locales y le das el comando.
 - Base de datos: Postgres de Supabase (proyecto "Personal HUB"), vía pooler en
