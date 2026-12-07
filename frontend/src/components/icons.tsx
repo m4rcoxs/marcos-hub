@@ -28,9 +28,6 @@ export const FolderIcon = (p: SVGProps<SVGSVGElement>) => (
 export const RingIcon = (p: SVGProps<SVGSVGElement>) => (
   <svg {...base(p)}><circle cx="12" cy="12" r="8.500" /><path d="m8.500 12 2.500 2.500 4.500-5" /></svg>
 );
-export const ArchiveIcon = (p: SVGProps<SVGSVGElement>) => (
-  <svg {...base(p)}><rect x="3" y="4.500" width="18" height="4.500" rx="1.500" /><path d="M5 9v8.500a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V9M10 13h4" /></svg>
-);
 export const GearIcon = (p: SVGProps<SVGSVGElement>) => (
   <svg {...base(p)}><circle cx="12" cy="12" r="3" /><path d="M12 2.500v3M12 18.500v3M2.500 12h3M18.500 12h3M5.300 5.300l2.100 2.100M16.600 16.600l2.100 2.100M5.300 18.700l2.100-2.100M16.600 7.400l2.100-2.100" /></svg>
 );

@@ -53,8 +53,8 @@ const isColumn = (id: UniqueIdentifier): id is Stage => typeof id === "string";
 /** Centro de tareas: un kanban con las mismas tareas de la lista "Tareas"
  *  (las que no son entregas) y con su mismo aspecto: filas limpias que se
  *  ordenan arrastrando, también de una columna a otra. "Hecho" son las
- *  completadas HOY: a las 00:00 se vacía sola, y lo hecho sigue en
- *  "Tareas completadas". */
+ *  completadas HOY: a las 00:00 se vacía sola (no se borra nada: siguen
+ *  guardadas como completadas). */
 export function TaskBoard() {
   const { data: active = [], isLoading } = useTasks();
   const { data: archived = [] } = useArchivedTasks();
@@ -229,7 +229,7 @@ export function TaskBoard() {
                 footer={
                   stage === "done" && (
                     <p className="pt-2 text-[12px] text-muted">
-                      Se vacía cada noche a las 00:00. Lo hecho sigue en «Tareas completadas».
+                      Se vacía cada noche a las 00:00.
                     </p>
                   )
                 }

@@ -122,27 +122,6 @@ export function useTaskActions() {
     ]),
   });
 
-  const restore = useMutation({
-    mutationFn: (id: number) => api.updateTask(id, { completed: false }),
-    onSettled: () => qc.invalidateQueries({ queryKey: ["tasks"] }),
-  });
-
-  const removeArchived = useMutation({
-    mutationFn: (id: number) => api.deleteTask(id),
-    onMutate: (id: number) => ({ task: qc.getQueryData<Task[]>(ARCHIVED)?.find((t) => t.id === id) }),
-    onSuccess: (_data, _id, ctx) => {
-      const task = ctx?.task;
-      if (!task) return;
-      // Vuelve al historial: se crea de nuevo y se marca como hecha.
-      showToast(`${noun(task)} eliminada`, () => {
-        recreate(task, null, null)
-          .then((created) => api.updateTask(created.id, { completed: true }))
-          .finally(refresh);
-      });
-    },
-    onSettled: refresh,
-  });
-
   // Centro de tareas: pasar una tarea de columna. "Hecho" = completarla (y
   // salir de Hecho = recuperarla). Cambia al instante en las dos listas.
   // Con prevId/nextId (al soltarla arrastrando) queda entre esas dos tareas.
@@ -198,5 +177,5 @@ export function useTaskActions() {
     onSettled: refresh,
   });
 
-  return { add, rename, setDates, complete, remove, move, restore, removeArchived, stage };
+  return { add, rename, setDates, complete, remove, move, stage };
 }

@@ -3,7 +3,6 @@ import { cn } from "../../lib/cn";
 import { usePreferences } from "../../hooks/usePreferences";
 import { isWide, useUI, type View } from "../../stores/uiStore";
 import {
-  ArchiveIcon,
   BookIcon,
   CardIcon,
   ChevronRight,
@@ -61,7 +60,6 @@ export const SECTIONS: { title?: string; items: Item[] }[] = [
   {
     title: "General",
     items: [
-      { view: "archive", label: "Tareas completadas", icon: <ArchiveIcon /> },
       { view: "settings", label: "Ajustes", icon: <GearIcon /> },
     ],
   },

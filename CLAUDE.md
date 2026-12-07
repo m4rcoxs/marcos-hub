@@ -157,7 +157,10 @@ falso) sí hay bucles: polling de Telegram, sync de iCloud y SSE en vivo.
   con las MISMAS tareas de la tarjeta "Tareas" (sin entregas; Marcos no las
   quiere ahí). Columnas: Tareas, En progreso (`task.in_progress`) y Hecho =
   completadas **hoy** (filtro en el cliente con `useToday`, que cambia a las
-  00:00: no se borra nada, lo hecho sigue en "Tareas completadas"). Mover a
+  00:00: no se borra nada, siguen guardadas como completadas). Hubo una
+  sección "Tareas completadas" con todo el historial: Marcos la quitó en
+  diciembre de 2026 porque nunca la usaba (la API, `?archived=true`, sigue
+  igual; para recuperar una tarea antigua, se hace a mano). Mover a
   Hecho = completar (con deshacer); sacar de Hecho = recuperar. Todo pasa por
   `stage` en `useTasks.ts`. Tres columnas si caben (container query
   `@2xl` sobre el sitio disponible); si no, una debajo de otra (Marcos no

@@ -23,7 +23,6 @@ import { applyTheme, useUI } from "./stores/uiStore";
 // solo lo que hace falta para la pantalla de inicio.
 const named = <K extends string>(load: () => Promise<Record<K, React.ComponentType>>, name: K) =>
   lazy(() => load().then((module) => ({ default: module[name] })));
-const ArchiveView = named(() => import("./components/Archive/ArchiveView"), "ArchiveView");
 const NewsView = named(() => import("./components/News/NewsView"), "NewsView");
 const Subjects = named(() => import("./components/School/Subjects"), "Subjects");
 const TaskBoard = named(() => import("./components/TaskBoard/TaskBoard"), "TaskBoard");
@@ -224,7 +223,6 @@ function Shell() {
               {view === "news" && <NewsView />}
               {view === "projects" && <ProjectsView />}
               {view === "habits" && <HabitsView />}
-              {view === "archive" && <ArchiveView />}
               {view === "settings" && <SettingsView />}
             </Suspense>
           </ErrorBoundary>
