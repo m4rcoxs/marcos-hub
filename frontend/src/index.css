@@ -152,6 +152,13 @@
   --color-accent-soft: #2c2c2e;
 }
 
+/* Como una app: nada de ampliar o alejar con dos dedos ni con doble toque
+   (Marcos: la página se descolocaba). Desplazarse sí. iOS a veces ignora
+   esto y `user-scalable=no`: main.tsx frena además sus gestos (gesturestart). */
+html {
+  touch-action: pan-x pan-y;
+}
+
 html,
 body {
   background: var(--color-bg);

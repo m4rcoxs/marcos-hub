@@ -1,6 +1,10 @@
 // Página de la contraseña (login.html). Al entrar vuelve a la sección de la
 // que venía (?next=, que pone el portero) o a Inicio.
 (() => {
+  // Sin zoom con dos dedos, como en la app (Safari del iPhone no siempre respeta la etiqueta viewport).
+  for (const type of ["gesturestart", "gesturechange", "gestureend"])
+    document.addEventListener(type, (event) => event.preventDefault(), { passive: false });
+
   const form = document.querySelector("form");
   const input = form.querySelector("input");
   const button = form.querySelector("button");

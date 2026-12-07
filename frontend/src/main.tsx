@@ -26,6 +26,12 @@ window.addEventListener("vite:preloadError", (event) => {
   location.reload();
 });
 
+// Sin zoom con dos dedos (ver `touch-action` en index.css): Safari del
+// iPhone/iPad no siempre lo respeta, pero sí deja frenar sus gestos.
+for (const type of ["gesturestart", "gesturechange", "gestureend"]) {
+  document.addEventListener(type, (event) => event.preventDefault(), { passive: false });
+}
+
 // Recibe los avisos del HUB en el móvil (no guarda nada en caché).
 registerServiceWorker();
 
