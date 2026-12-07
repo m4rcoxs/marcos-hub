@@ -15,15 +15,22 @@ def _404(exc: TaskNotFound) -> HTTPException:
 
 @router.get("", response_model=list[TaskOut])
 def list_tasks(archived: bool = False, session: Session = Depends(get_session)):
-    return task_service.list_tasks(session, archived=archived)
+    if archived:
+        return task_service.list_tasks(session, archived=True)
+    # Las pendientes con sus subtareas, también las ya hechas (para "1 de 2").
+    tasks = task_service.list_tasks(session, subtasks=True)
+    open_ids = {t.id for t in tasks if t.parent_id is None}
+    return tasks + task_service.done_subtasks(session, open_ids)
 
 
 @router.post("", response_model=TaskOut, status_code=201)
 def create_task(body: TaskCreate, session: Session = Depends(get_session)):
     try:
         return task_service.create_task(
-            session, body.title, body.notes, body.due_date, body.planned_date, body.color
+            session, body.title, body.notes, body.due_date, body.planned_date, body.color, body.parent_id
         )
+    except TaskNotFound as exc:
+        raise _404(exc) from exc
     except TaskRuleError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 

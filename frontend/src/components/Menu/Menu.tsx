@@ -1,14 +1,14 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, type ReactNode } from "react";
 import { cn } from "../../lib/cn";
 import { usePreferences } from "../../hooks/usePreferences";
 import { isWide, useUI, type View } from "../../stores/uiStore";
 import {
   BookIcon,
   CardIcon,
-  ChevronRight,
   FolderIcon,
   GearIcon,
   BoardIcon,
+  ChecklistIcon,
   GradeIcon,
   HomeIcon,
   NewsIcon,
@@ -16,22 +16,11 @@ import {
   SidebarIcon,
 } from "../icons";
 
-const EXPANDED_KEY = "hub-menu-expanded";
-const readExpanded = (): View[] => {
-  try {
-    const saved = JSON.parse(localStorage.getItem(EXPANDED_KEY) ?? "null");
-    if (Array.isArray(saved)) return saved;
-  } catch {
-    /* almacenamiento no disponible o dato corrupto */
-  }
-  return ["school"]; // la primera vez, Escolar desplegado para que se vea "Notas"
-};
-
 interface Item {
   view: View;
   label: string;
   icon: ReactNode;
-  /** Apartados que cuelgan de este; el área se puede contraer y desplegar. */
+  /** Apartados que cuelgan de este (siempre a la vista, colgando de su icono). */
   children?: Item[];
 }
 
@@ -48,7 +37,8 @@ export const SECTIONS: { title?: string; items: Item[] }[] = [
         icon: <BookIcon />,
         children: [
           { view: "grades", label: "Notas", icon: <GradeIcon width={17} height={17} /> },
-          { view: "taskboard", label: "Centro de tareas", icon: <BoardIcon width={17} height={17} /> },
+          { view: "tasks", label: "Centro de tareas", icon: <ChecklistIcon width={17} height={17} /> },
+          { view: "taskboard", label: "Tablero", icon: <BoardIcon width={17} height={17} /> },
         ],
       },
       { view: "subscriptions", label: "Suscripciones", icon: <CardIcon /> },
@@ -106,24 +96,6 @@ export function Sidebar() {
     return () => document.removeEventListener("keydown", onKey);
   }, [sidebarOpen, setSidebarOpen]);
 
-  // Áreas desplegadas (se recuerda entre visitas). Si el apartado abierto
-  // cuelga de un área, esa área se muestra desplegada.
-  const [expanded, setExpanded] = useState<View[]>(readExpanded);
-  const toggle = (area: View) =>
-    setExpanded((old) => {
-      const next = old.includes(area) ? old.filter((v) => v !== area) : [...old, area];
-      try {
-        localStorage.setItem(EXPANDED_KEY, JSON.stringify(next));
-      } catch {
-        /* almacenamiento no disponible */
-      }
-      return next;
-    });
-  useEffect(() => {
-    const parent = SECTIONS.flatMap((s) => s.items).find((i) => i.children?.some((c) => c.view === view));
-    if (parent) setExpanded((old) => (old.includes(parent.view) ? old : [...old, parent.view]));
-  }, [view]);
-
   const go = (target: View) => {
     setView(target);
     if (!isWide()) setSidebarOpen(false);
@@ -179,7 +151,6 @@ export function Sidebar() {
               )}
               {section.items.map((item) => {
                 const active = view === item.view;
-                const open = !!item.children && expanded.includes(item.view);
                 return (
                   <div key={item.view}>
                     <div
@@ -189,51 +160,45 @@ export function Sidebar() {
                       )}
                     >
                       <button
-                        onClick={() => {
-                          go(item.view);
-                          if (item.children && !open) toggle(item.view);
-                        }}
+                        onClick={() => go(item.view)}
                         aria-current={active ? "page" : undefined}
                         className="flex min-w-0 flex-1 items-center gap-3 rounded-xl px-3 py-2.5 text-left text-[15px] active:opacity-60"
                       >
                         <span className={active ? "text-white" : "text-accent"}>{item.icon}</span>
                         {item.label}
                       </button>
-                      {item.children && (
-                        <button
-                          onClick={() => toggle(item.view)}
-                          aria-label={`${open ? "Contraer" : "Expandir"} ${item.label}`}
-                          aria-expanded={open}
-                          className={cn(
-                            "mr-1 grid size-8 shrink-0 place-items-center rounded-lg active:opacity-60",
-                            active ? "text-white" : "text-muted",
-                          )}
-                        >
-                          <ChevronRight
-                            width={16}
-                            height={16}
-                            className={cn("transition-transform duration-200", open && "rotate-90")}
-                          />
-                        </button>
-                      )}
                     </div>
 
-                    {/* Apartados que cuelgan de esta área */}
-                    {open &&
-                      item.children!.map((child) => (
+                    {/* Apartados que cuelgan de esta área, siempre a la vista
+                        (Marcos no quería tener que desplegarla): unos hilos
+                        bajan del icono del área y se curvan hasta cada uno. */}
+                    {item.children?.map((child, index, list) => (
+                      <div key={child.view} className="relative ml-[22px] pt-0.5">
+                        {/* El hilo sigue hacia el siguiente apartado… */}
+                        {index < list.length - 1 && (
+                          <span aria-hidden className="absolute inset-y-0 left-0 border-l-[1.5px] border-accent/35" />
+                        )}
+                        {/* …y se curva hasta este. El primero sale del icono. */}
+                        <span
+                          aria-hidden
+                          className={cn(
+                            "absolute bottom-1/2 left-0 w-3 rounded-bl-[9px] border-b-[1.5px] border-l-[1.5px] border-accent/35",
+                            index === 0 ? "-top-[9px]" : "top-0",
+                          )}
+                        />
                         <button
-                          key={child.view}
                           onClick={() => go(child.view)}
                           aria-current={view === child.view ? "page" : undefined}
                           className={cn(
-                            "mt-0.5 flex w-full items-center gap-3 rounded-xl py-2 pl-10 pr-3 text-left text-[15px] transition active:opacity-60",
+                            "ml-4 flex w-[calc(100%-1rem)] items-center gap-3 rounded-xl px-2.5 py-2 text-left text-[15px] transition active:opacity-60",
                             view === child.view ? "bg-accent text-white" : "text-ink hover:bg-fill",
                           )}
                         >
                           <span className={view === child.view ? "text-white" : "text-accent"}>{child.icon}</span>
                           {child.label}
                         </button>
-                      ))}
+                      </div>
+                    ))}
                   </div>
                 );
               })}

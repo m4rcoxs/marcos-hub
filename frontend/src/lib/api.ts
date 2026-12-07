@@ -68,6 +68,7 @@ export const api = {
     planned_date?: string | null;
     due_date?: string | null;
     color?: TaskColor;
+    parent_id?: number | null;
   }) =>
     request<Task>("/api/tasks", { method: "POST", body: json(task) }),
   // En las fechas, null significa "quitar la fecha".

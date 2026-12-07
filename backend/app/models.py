@@ -25,6 +25,9 @@ class Task(SQLModel, table=True):
     color: str = Field(default=DEFAULT_COLOR)
     # Columna "En progreso" del Centro de tareas (sin completar todavía).
     in_progress: bool = Field(default=False)
+    # Subtarea de otra tarea (Centro de tareas: "Sistemas operativos" →
+    # "Estudiar", "Hacer ejercicios"). Solo un nivel, y nunca de una entrega.
+    parent_id: int | None = Field(default=None, index=True)
     # Fractional indexing: mover una tarea solo reescribe SU posición.
     position: float = Field(default=0.0, index=True)
     completed_at: NaiveDatetime | None = None

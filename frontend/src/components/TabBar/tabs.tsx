@@ -19,7 +19,7 @@ export interface Tab {
 /** Los cuatro huecos, de izquierda a derecha (Inicio va entre el 2.º y el 3.º). */
 export const DEFAULT_TABS: TabId[] = ["assistant", "news", "more", "settings"];
 
-const SHORT: Partial<Record<TabId, string>> = { taskboard: "Tareas", subscriptions: "Suscrip." };
+const SHORT: Partial<Record<TabId, string>> = { tasks: "Tareas", subscriptions: "Suscrip." };
 
 /** Todas las opciones, en el orden del menú lateral (con el elegido en Ajustes). */
 export function allTabs(menuOrder: string[]): Tab[] {

@@ -12,6 +12,8 @@ export interface Task {
   color: TaskColor;
   /** Columna "En progreso" del Centro de tareas. */
   in_progress: boolean;
+  /** Subtarea de esa tarea (Centro de tareas); null = tarea principal. */
+  parent_id?: number | null;
   position: number;
   completed_at: string | null;
   archived: boolean;

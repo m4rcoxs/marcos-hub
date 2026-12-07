@@ -46,6 +46,10 @@ export const CheckCircleIcon = (p: SVGProps<SVGSVGElement>) => (
 export const BoardIcon = (p: SVGProps<SVGSVGElement>) => (
   <svg {...base(p)}><rect x="3.5" y="4" width="17" height="16" rx="3" /><path d="M9.200 4v16M14.800 4v16" /></svg>
 );
+/** Lista con casillas: el Centro de tareas. */
+export const ChecklistIcon = (p: SVGProps<SVGSVGElement>) => (
+  <svg {...base(p)}><path d="m4 6.500 1.500 1.500L8.500 5M4 16.500 5.500 18l3-3M12 7h8M12 17h8" /></svg>
+);
 export const PlusIcon = (p: SVGProps<SVGSVGElement>) => (
   <svg {...base(p)}><path d="M12 5v14M5 12h14" /></svg>
 );

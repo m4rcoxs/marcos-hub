@@ -26,7 +26,7 @@ import {
 import { CSS } from "@dnd-kit/utilities";
 import { AnimatePresence, motion, MotionConfig } from "motion/react";
 import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent, type ReactNode } from "react";
-import { useArchivedTasks, useTaskActions, useTasks, stageOf, type Stage } from "../../hooks/useTasks";
+import { stageOf, subtaskSummary, useAllTasks, useArchivedTasks, useTaskActions, useTasks, type Stage } from "../../hooks/useTasks";
 import { useToday } from "../../hooks/useToday";
 import { cn } from "../../lib/cn";
 import { fmtTime, sameDay } from "../../lib/dates";
@@ -50,7 +50,7 @@ type Columns = Record<Stage, Task[]>;
 /** Las columnas son droppables con id de texto; las tareas, con su id numérico. */
 const isColumn = (id: UniqueIdentifier): id is Stage => typeof id === "string";
 
-/** Centro de tareas: un kanban con las mismas tareas de la lista "Tareas"
+/** Tablero (antes "Centro de tareas"): un kanban con las mismas tareas de la lista "Tareas"
  *  (las que no son entregas) y con su mismo aspecto: filas limpias que se
  *  ordenan arrastrando, también de una columna a otra. "Hecho" son las
  *  completadas HOY: a las 00:00 se vacía sola (no se borra nada: siguen
@@ -449,6 +449,8 @@ function Row({
 }) {
   const done = stage === "done";
   const completedAt = task.completed_at && new Date(`${task.completed_at}Z`);
+  const { data: all = [] } = useAllTasks();
+  const subtasks = done ? null : subtaskSummary(all, task.id);
 
   const plannedChip = (
     <DateChip
@@ -485,6 +487,7 @@ function Row({
             {task.title}
           </span>
         </button>
+        {subtasks && <span className="mt-0.5 block text-[13px] text-muted">{subtasks}</span>}
         {done && completedAt ? (
           <span className="mt-0.5 block text-[13px] tabular-nums text-success">Hecha a las {fmtTime(completedAt)}</span>
         ) : (

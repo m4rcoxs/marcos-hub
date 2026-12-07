@@ -6,7 +6,26 @@ import { showToast } from "../stores/toastStore";
 const ACTIVE = ["tasks", "active"] as const;
 const ARCHIVED = ["tasks", "archived"] as const;
 
-export const useTasks = () => useQuery({ queryKey: ACTIVE, queryFn: () => api.listTasks(false) });
+/** El servidor manda las pendientes con sus subtareas (también las ya
+ *  hechas, para el "1 de 2"). Casi todo (Inicio, Tablero, calendario) solo
+ *  quiere las tareas principales: `useTasks`. El Centro de tareas, todo:
+ *  `useAllTasks`. */
+const mainOnly = (tasks: Task[]) => tasks.filter((t) => t.parent_id == null && !t.archived);
+const listActive = () => api.listTasks(false);
+export const useTasks = () => useQuery({ queryKey: ACTIVE, queryFn: listActive, select: mainOnly });
+export const useAllTasks = () => useQuery({ queryKey: ACTIVE, queryFn: listActive });
+
+/** Las subtareas de una tarea, en su orden. */
+export const subtasksOf = (all: Task[], id: number) =>
+  all.filter((t) => t.parent_id === id).sort((a, b) => a.position - b.position);
+
+/** "1 de 2 subtareas" (o null si no tiene). */
+export const subtaskSummary = (all: Task[], id: number) => {
+  const subs = subtasksOf(all, id);
+  if (subs.length === 0) return null;
+  const done = subs.filter((t) => t.archived).length;
+  return `${done} de ${subs.length} ${subs.length === 1 ? "subtarea" : "subtareas"}`;
+};
 export const useArchivedTasks = () => useQuery({ queryKey: ARCHIVED, queryFn: () => api.listTasks(true) });
 
 /** Columna del Centro de tareas en la que está una tarea. */
@@ -38,9 +57,20 @@ export function useTaskActions() {
   // Sin optimismo: el id real lo da el servidor y la respuesta local es
   // inmediata; así la tarea no "parpadea" al cambiar de id provisional.
   const add = useMutation({
-    mutationFn: (task: { title: string; planned_date?: string | null; due_date?: string | null; color?: TaskColor }) =>
-      api.createTask(task),
-    onSuccess: (task) => qc.setQueryData<Task[]>(ACTIVE, (old = []) => [task, ...old.filter((t) => t.id !== task.id)]),
+    mutationFn: (task: {
+      title: string;
+      planned_date?: string | null;
+      due_date?: string | null;
+      color?: TaskColor;
+      parent_id?: number | null;
+    }) => api.createTask(task),
+    onSuccess: (task) =>
+      qc.setQueryData<Task[]>(ACTIVE, (old = []) =>
+        // Una subtarea nueva en una tarea ya hecha la vuelve a dejar pendiente.
+        [task, ...old.filter((t) => t.id !== task.id)].map((t) =>
+          t.id === task.parent_id ? { ...t, archived: false, completed_at: null } : t,
+        ),
+      ),
     onSettled: () => qc.invalidateQueries({ queryKey: ["tasks"] }),
   });
 
@@ -61,20 +91,24 @@ export function useTaskActions() {
 
   const complete = useMutation({
     mutationFn: (id: number) => api.updateTask(id, { completed: true }),
-    ...optimistic<number>((tasks, id) => tasks.filter((t) => t.id !== id)),
+    // Con ella se van sus subtareas (el servidor también las completa).
+    ...optimistic<number>((tasks, id) => tasks.filter((t) => t.id !== id && t.parent_id !== id)),
     onSuccess: (task) =>
       showToast(`${noun(task)} completada`, () => {
         api.updateTask(task.id, { completed: false }).finally(refresh);
       }),
   });
 
-  // Borrar es definitivo en el servidor: deshacer la vuelve a crear igual y
-  // en el mismo sitio de la lista (entre las mismas vecinas).
-  const recreate = async (task: Task, prevId: number | null, nextId: number | null) => {
-    const { title, notes, planned_date, due_date, color } = task;
-    const created = await api.createTask({ title, notes, planned_date, due_date, color });
+  // Borrar es definitivo en el servidor: deshacer la vuelve a crear igual,
+  // en el mismo sitio de la lista (entre las mismas vecinas) y con sus
+  // subtareas, también las que ya estaban hechas.
+  const recreate = async (task: Task, prevId: number | null, nextId: number | null, subs: Task[] = []) => {
+    const { title, notes, planned_date, due_date, color, parent_id } = task;
+    const created = await api.createTask({ title, notes, planned_date, due_date, color, parent_id });
     if (task.in_progress) await api.updateTask(created.id, { in_progress: true }).catch(() => {});
+    if (task.archived) await api.updateTask(created.id, { completed: true }).catch(() => {});
     if (prevId !== null || nextId !== null) await api.moveTask(created.id, prevId, nextId).catch(() => {});
+    for (const sub of subs) await recreate({ ...sub, parent_id: created.id }, null, null);
     return created;
   };
 
@@ -83,16 +117,22 @@ export function useTaskActions() {
     onMutate: async (id: number) => {
       await qc.cancelQueries({ queryKey: ACTIVE });
       const previous = qc.getQueryData<Task[]>(ACTIVE) ?? [];
-      const index = previous.findIndex((t) => t.id === id);
+      const task = previous.find((t) => t.id === id);
+      // Sus vecinas son las de su misma lista (tareas o subtareas de la misma tarea).
+      const peers = previous
+        .filter((t) => (t.parent_id ?? null) === (task?.parent_id ?? null) && (task?.parent_id != null || !t.archived))
+        .sort((a, b) => a.position - b.position);
+      const index = peers.findIndex((t) => t.id === id);
       qc.setQueryData<Task[]>(
         ACTIVE,
-        previous.filter((t) => t.id !== id),
+        previous.filter((t) => t.id !== id && t.parent_id !== id),
       );
       return {
         previous,
-        task: previous[index],
-        prevId: previous[index - 1]?.id ?? null,
-        nextId: previous[index + 1]?.id ?? null,
+        task,
+        subs: subtasksOf(previous, id),
+        prevId: peers[index - 1]?.id ?? null,
+        nextId: peers[index + 1]?.id ?? null,
       };
     },
     onError: (_e, _id, ctx) => {
@@ -101,8 +141,8 @@ export function useTaskActions() {
     onSuccess: (_data, _id, ctx) => {
       const task = ctx?.task;
       if (!task) return;
-      showToast(`${noun(task)} eliminada`, () => {
-        recreate(task, ctx.prevId, ctx.nextId).finally(refresh);
+      showToast(task.parent_id != null ? "Subtarea eliminada" : `${noun(task)} eliminada`, () => {
+        recreate(task, ctx.prevId, ctx.nextId, ctx.subs).finally(refresh);
       });
     },
     onSettled: refresh,
@@ -177,5 +217,34 @@ export function useTaskActions() {
     onSettled: refresh,
   });
 
-  return { add, rename, setDates, complete, remove, move, stage };
+  // Marcar o desmarcar una subtarea: se queda en su sitio, tachada. Si era
+  // la última que faltaba, el servidor completa la tarea entera (y se avisa,
+  // con deshacer, porque desaparece de la lista).
+  type CheckVars = { sub: Task; done: boolean };
+  const checkSubtask = useMutation({
+    mutationFn: ({ sub, done }: CheckVars) => api.updateTask(sub.id, { completed: done }),
+    ...optimistic<CheckVars>((tasks, { sub, done }) => {
+      const stamp = done ? new Date().toISOString().slice(0, -1) : null;
+      const siblings = tasks.filter((t) => t.parent_id === sub.parent_id && t.id !== sub.id);
+      const closes = done && siblings.every((t) => t.archived);
+      return tasks.map((t) =>
+        t.id === sub.id
+          ? { ...t, archived: done, completed_at: stamp }
+          : t.id === sub.parent_id && (closes || !done)
+            ? { ...t, archived: done, completed_at: stamp }
+            : t,
+      );
+    }),
+    onSuccess: (_saved, { sub, done }) => {
+      if (!done) return;
+      const all = qc.getQueryData<Task[]>(ACTIVE) ?? [];
+      const parent = all.find((t) => t.id === sub.parent_id);
+      if (!parent?.archived) return;
+      showToast(`«${parent.title}» completada`, () => {
+        api.updateTask(sub.id, { completed: false }).finally(refresh);
+      });
+    },
+  });
+
+  return { add, rename, setDates, complete, remove, move, stage, checkSubtask };
 }

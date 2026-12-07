@@ -17,19 +17,21 @@ import {
 } from "@dnd-kit/sortable";
 import { AnimatePresence } from "motion/react";
 import { useMemo } from "react";
-import { useTaskActions, useTasks } from "../../hooks/useTasks";
+import { subtaskSummary, useAllTasks, useTaskActions } from "../../hooks/useTasks";
 import { useConfirmDelete } from "../Popover";
 import { SkeletonRows } from "../Splash";
 import { AddTask } from "./AddTask";
 import { TodoItem } from "./TodoItem";
 
 /** La lista del día a día: solo las tareas SIN fecha de entrega. Las
- *  entregas viven en el calendario y en "Próximos", y se gestionan desde allí. */
+ *  entregas viven en el calendario y en "Próximos", y se gestionan desde allí.
+ *  Las subtareas no salen (se ven en el Centro de tareas): solo cuántas lleva
+ *  hechas cada tarea, en pequeño bajo su título. */
 export function TodoList() {
-  const { data: all = [], isLoading } = useTasks();
+  const { data: all = [], isLoading } = useAllTasks();
   const actions = useTaskActions();
   const confirmDelete = useConfirmDelete();
-  const tasks = useMemo(() => all.filter((t) => !t.due_date), [all]);
+  const tasks = useMemo(() => all.filter((t) => !t.due_date && t.parent_id == null && !t.archived), [all]);
 
   const sensors = useSensors(
     // Con ratón, 5 px de margen: un clic normal no inicia un arrastre.
@@ -70,6 +72,7 @@ export function TodoList() {
                   <TodoItem
                     key={task.id}
                     task={task}
+                    detail={<SubtaskCount text={subtaskSummary(all, task.id)} />}
                     onComplete={() => actions.complete.mutate(task.id)}
                     onRename={(title) => actions.rename.mutate({ id: task.id, title })}
                     onDates={(dates) => actions.setDates.mutate({ id: task.id, ...dates })}
@@ -93,4 +96,9 @@ export function TodoList() {
       {confirmDelete.dialog}
     </section>
   );
+}
+
+/** "1 de 2 subtareas", en pequeño bajo el título (nada si no tiene). */
+export function SubtaskCount({ text }: { text: string | null }) {
+  return text ? <span className="mt-0.5 block text-[13px] text-muted">{text}</span> : null;
 }

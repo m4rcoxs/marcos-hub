@@ -155,7 +155,23 @@ falso) sí hay bucles: polling de Telegram, sync de iCloud y SSE en vivo.
   crean con el "+" del calendario y se gestionan con un menú emergente al
   pulsarlas en el calendario; en "Próximos" llevan su barra de color y un
   círculo para completarlas, y las vencidas quedan arriba en rojo.
-- **Escolar → Centro de tareas** (`components/TaskBoard/TaskBoard.tsx`): kanban
+- **Escolar → Centro de tareas** (`components/TaskCenter/TaskCenter.tsx`,
+  `/tareas`; lo dibujó Marcos en el iPad en diciembre de 2026): las mismas
+  tareas de la tarjeta "Tareas" (sin entregas), cada una con **subtareas**
+  (`task.parent_id`; un solo nivel y nunca en entregas) que se despliegan
+  tocando el título o la flecha (las abiertas se recuerdan en
+  `localStorage`, `hub-open-tasks`). Reglas en `task_service.py`: completar
+  la tarea completa sus subtareas (misma hora, así "Deshacer" solo recupera
+  esas); marcar la última subtarea completa la tarea (aviso con deshacer);
+  recuperar una subtarea recupera la tarea; borrar la tarea borra sus
+  subtareas (deshacer las recrea). `GET /api/tasks` trae las pendientes con
+  sus subtareas, también las hechas (salen tachadas); `useTasks()` se
+  queda solo con las tareas principales y `useAllTasks()` lo trae todo.
+  Fuera de la web (IA, check-ins, Telegram) solo cuentan las tareas
+  principales (`list_tasks(subtasks=False)`). En Inicio y en el Tablero
+  solo sale la tarea, con "1 de 2 subtareas" en pequeño debajo.
+- **Escolar → Tablero** (`components/TaskBoard/TaskBoard.tsx`, `/tablero`;
+  antes se llamaba Centro de tareas): kanban
   con las MISMAS tareas de la tarjeta "Tareas" (sin entregas; Marcos no las
   quiere ahí). Columnas: Tareas, En progreso (`task.in_progress`) y Hecho =
   completadas **hoy** (filtro en el cliente con `useToday`, que cambia a las
@@ -333,6 +349,8 @@ falso) sí hay bucles: polling de Telegram, sync de iCloud y SSE en vivo.
   llegan como `callback_query`: el cron amplía una vez el webhook
   (`ensure_updates`). El resumen del domingo incluye anillos cerrados y rachas.
 - Menú lateral: áreas con apartados (`SECTIONS` en `components/Menu/Menu.tsx`).
+  Los apartados se ven siempre (Marcos no quería desplegar Escolar): cuelgan
+  del icono del área con unos hilos finos que se curvan hasta cada uno.
   Marcos reordena las
   áreas en Ajustes (`Settings/MenuOrder.tsx`); Inicio arriba y General abajo
   son fijos. **Escolar** (la página del área) muestra solo "Próximos" arriba y
@@ -542,6 +560,9 @@ Trampas ya vividas:
   desde la raíz para no leer el `.env`, con una BD temporal nueva, sin
   contraseña, IA, iCloud ni Telegram) y ciérralo al acabar. Ojo: en
   PowerShell, poner una variable a `''` la borra, no la deja vacía.
+  Si otra sesión ya los tiene en marcha, usa `backend-prueba-2` y
+  `frontend-2` (puertos 8010 y 5183; `HUB_API_PORT`/`HUB_WEB_PORT` en
+  `vite.config.ts`).
 - Para ver la interfaz de verdad: Edge en modo headless controlado por
   CDP (`--remote-debugging-port`) con un script de Python en el scratchpad
   (capturas, clics y `Input.dispatchTouchEvent` para gestos táctiles a

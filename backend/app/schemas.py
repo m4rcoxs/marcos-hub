@@ -17,6 +17,7 @@ class TaskCreate(BaseModel):
     due_date: date | None = None
     planned_date: date | None = None
     color: TaskColor | None = None
+    parent_id: int | None = None  # para crearla como subtarea
 
 
 class TaskUpdate(BaseModel):
@@ -44,6 +45,7 @@ class TaskOut(BaseModel):
     planned_date: date | None
     color: str
     in_progress: bool
+    parent_id: int | None = None
     position: float
     completed_at: datetime | None
     archived: bool

@@ -22,10 +22,12 @@ export default defineConfig({
       },
     },
   },
+  // Puertos cambiables para tener dos copias a la vez (p. ej. dos sesiones
+  // probando en paralelo: ver "frontend-2" en .claude/launch.json).
   server: {
-    port: 5173,
+    port: Number(process.env.HUB_WEB_PORT ?? 5173),
     proxy: {
-      "/api": { target: "http://127.0.0.1:8000", changeOrigin: true },
+      "/api": { target: `http://127.0.0.1:${process.env.HUB_API_PORT ?? 8000}`, changeOrigin: true },
     },
   },
 });

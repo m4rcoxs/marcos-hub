@@ -1,7 +1,7 @@
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { motion } from "motion/react";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { cn } from "../../lib/cn";
 import type { Task } from "../../lib/types";
 import { CalendarIcon, CheckIcon, XIcon } from "../icons";
@@ -16,11 +16,19 @@ interface Props {
   onDates: (changes: { planned_date?: string | null }) => void;
   /** Pide borrarla; recibe el botón pulsado, del que sale el aviso. */
   onDelete: (from: Element) => void;
+  /** Una línea pequeña bajo el título (p. ej. "1 de 2 subtareas"). */
+  detail?: ReactNode;
+  /** Tocar el título (el Centro de tareas abre o cierra sus subtareas). */
+  onTitleClick?: () => void;
+  /** Algo más a la derecha, antes de borrar (la flecha de las subtareas). */
+  trailing?: ReactNode;
+  /** Lo que va debajo de la fila y se arrastra con ella (las subtareas). */
+  children?: ReactNode;
 }
 
 const COMPLETE_DELAY_MS = 380;
 
-export function TodoItem({ task, onComplete, onRename, onDates, onDelete }: Props) {
+export function TodoItem({ task, onComplete, onRename, onDates, onDelete, detail, onTitleClick, trailing, children }: Props) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: task.id });
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(task.title);
@@ -119,14 +127,17 @@ export function TodoItem({ task, onComplete, onRename, onDates, onDelete }: Prop
           ) : (
             <div className="min-w-0 flex-1">
               <span
+                onClick={onTitleClick}
                 onDoubleClick={() => setEditing(true)}
                 className={cn(
                   "block select-none text-[15px] transition-colors",
                   checking ? "text-muted line-through" : "text-ink",
+                  onTitleClick && "cursor-pointer",
                 )}
               >
                 {task.title}
               </span>
+              {detail}
               {/* El día ya puesto va bajo el título, para no estrecharlo */}
               {(task.planned_date || task.in_progress) && (
                 <div className="mt-0.5 flex items-center gap-2">
@@ -140,6 +151,7 @@ export function TodoItem({ task, onComplete, onRename, onDates, onDelete }: Prop
 
           {/* Sin día todavía: un icono discreto para ponerlo */}
           {!editing && !task.planned_date && plannedChip}
+          {!editing && trailing}
 
           <button
             onClick={(e) => onDelete(e.currentTarget)}
@@ -150,6 +162,7 @@ export function TodoItem({ task, onComplete, onRename, onDates, onDelete }: Prop
             <XIcon width={16} height={16} />
           </button>
         </motion.div>
+        {children}
       </motion.div>
     </li>
   );

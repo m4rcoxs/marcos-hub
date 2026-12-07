@@ -28,6 +28,7 @@ const named = <K extends string>(load: () => Promise<Record<K, React.ComponentTy
 const NewsView = named(() => import("./components/News/NewsView"), "NewsView");
 const Subjects = named(() => import("./components/School/Subjects"), "Subjects");
 const TaskBoard = named(() => import("./components/TaskBoard/TaskBoard"), "TaskBoard");
+const TaskCenter = named(() => import("./components/TaskCenter/TaskCenter"), "TaskCenter");
 const ProjectsView = named(() => import("./components/Projects/ProjectsView"), "ProjectsView");
 const HabitsView = named(() => import("./components/Habits/HabitsView"), "HabitsView");
 const SubscriptionsView = named(() => import("./components/Subscriptions/SubscriptionsView"), "SubscriptionsView");
@@ -243,10 +244,17 @@ function Shell() {
                   <Subjects />
                 </div>
               )}
+              {view === "tasks" && (
+                <div className="mx-auto max-w-3xl">
+                  <p className="text-[13px] font-semibold uppercase tracking-wide text-muted">Escolar</p>
+                  <h1 className="mb-6 text-[34px] font-bold leading-tight tracking-tight text-ink">Centro de tareas</h1>
+                  <TaskCenter />
+                </div>
+              )}
               {view === "taskboard" && (
                 <div className="mx-auto max-w-6xl">
                   <p className="text-[13px] font-semibold uppercase tracking-wide text-muted">Escolar</p>
-                  <h1 className="mb-6 text-[34px] font-bold leading-tight tracking-tight text-ink">Centro de tareas</h1>
+                  <h1 className="mb-6 text-[34px] font-bold leading-tight tracking-tight text-ink">Tablero</h1>
                   <TaskBoard />
                 </div>
               )}
