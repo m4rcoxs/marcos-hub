@@ -143,6 +143,13 @@ function Shell() {
 
   return (
     <div className="flex min-h-dvh">
+      {/* Franja fija, opaca y de lado a lado bajo la barra de la hora: la app
+          instalada en el iPad difumina la parte de arriba salvo que encuentre
+          algo así pegado al borde (fijo, ≥ 90 % del ancho, fondo liso, sin
+          pointer-events: none). La cabecera no vale: la barra lateral la
+          parte. Mide lo que la barra de estado (0 en el iPhone y el ordenador).
+          Por debajo del menú abierto (z-50) y por encima de la cabecera. */}
+      <div aria-hidden className="fixed inset-x-0 top-0 z-[45] h-[env(safe-area-inset-top)] bg-bg" />
       <Sidebar />
 
       <div className="min-w-0 flex-1">

@@ -401,7 +401,12 @@ Trampas ya vividas:
   difumina. La cabecera (`App.tsx`) es **opaca** (`bg-bg`, sin
   `backdrop-blur`: lo que pasaba por debajo se veía borroso y a Marcos no le
   gustaba) y empieza con el hueco `env(safe-area-inset-top)` (en el iPhone
-  mide 0).
+  mide 0). Aun así iPadOS difuminaba la parte de arriba (el título "HUB",
+  el botón del menú y la campana): busca, igual que Safari abajo (ver más
+  abajo), un elemento **fijo, opaco y de ≥ 90 % del ancho** pegado arriba, y
+  la cabecera no vale porque la barra lateral la parte. Por eso `App.tsx`
+  lleva una franja `fixed inset-x-0 top-0 bg-bg` del alto de la barra de
+  estado (z-[45]: bajo el menú abierto); no se la quites.
 - En pantallas táctiles `index.css` fuerza 16 px en todos los campos (si no,
   el iPhone hace zoom al escribir). Un campo con letra más grande (el nombre
   de un proyecto) necesita `data-large-text` o se verá pequeño en el móvil.
