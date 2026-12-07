@@ -24,11 +24,14 @@ interface Props {
   trailing?: ReactNode;
   /** Lo que va debajo de la fila y se arrastra con ella (las subtareas). */
   children?: ReactNode;
+  /** Sin tarjeta, sobre el fondo de la página y con la letra algo mayor
+   *  (Centro de tareas, como lo dibujó Marcos). */
+  plain?: boolean;
 }
 
 const COMPLETE_DELAY_MS = 380;
 
-export function TodoItem({ task, onComplete, onRename, onDates, onDelete, detail, onTitleClick, trailing, children }: Props) {
+export function TodoItem({ task, onComplete, onRename, onDates, onDelete, detail, onTitleClick, trailing, children, plain }: Props) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: task.id });
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(task.title);
@@ -90,7 +93,9 @@ export function TodoItem({ task, onComplete, onRename, onDates, onDelete, detail
           {...listeners}
           style={{ x: swipe.x }}
           className={cn(
-            "group relative flex cursor-grab touch-manipulation items-center gap-3 bg-surface px-1 py-2.5 [-webkit-touch-callout:none] active:cursor-grabbing",
+            "group relative flex cursor-grab touch-manipulation items-center gap-3 px-1 [-webkit-touch-callout:none] active:cursor-grabbing",
+            // Fondo opaco (del color de lo que hay detrás): al deslizar, tapa el rojo y el verde.
+            plain ? "bg-bg py-3" : "bg-surface py-2.5",
             // Al mantener pulsado, que iOS no se ponga a seleccionar texto.
             touch && !editing && "select-none",
           )}
@@ -130,7 +135,8 @@ export function TodoItem({ task, onComplete, onRename, onDates, onDelete, detail
                 onClick={onTitleClick}
                 onDoubleClick={() => setEditing(true)}
                 className={cn(
-                  "block select-none text-[15px] transition-colors",
+                  "block select-none transition-colors",
+                  plain ? "text-[17px] font-medium" : "text-[15px]",
                   checking ? "text-muted line-through" : "text-ink",
                   onTitleClick && "cursor-pointer",
                 )}

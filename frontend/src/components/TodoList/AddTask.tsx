@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState, type RefObject } from "react";
 import { cn } from "../../lib/cn";
 import { CalendarIcon } from "../icons";
 import { DateChip } from "./DateChip";
@@ -10,8 +10,9 @@ export interface NewTask {
 
 /** Alta rápida de una tarea: el texto y, si quieres, el día en que la harás.
  *  (Las entregas se crean desde el calendario.) */
-export function AddTask({ onAdd }: { onAdd: (task: NewTask) => void }) {
+export function AddTask({ onAdd, plain }: { onAdd: (task: NewTask) => void; plain?: boolean }) {
   const [value, setValue] = useState("");
+  const input = useRef<HTMLInputElement>(null);
   const [planned, setPlanned] = useState<string | null>(null);
   const [focused, setFocused] = useState(false);
 
@@ -35,13 +36,17 @@ export function AddTask({ onAdd }: { onAdd: (task: NewTask) => void }) {
       className="border-b border-line px-1 pb-1"
     >
       <div className="flex items-center gap-3">
-        <span className="grid size-[22px] shrink-0 place-items-center text-2xl font-light leading-none text-accent">+</span>
+        <PlusButton input={input} has={!!value.trim()} />
         <input
+          ref={input}
           value={value}
           onChange={(e) => setValue(e.target.value)}
           placeholder="Añadir tarea"
           enterKeyHint="done"
-          className="w-full bg-transparent py-2 text-[15px] text-ink outline-none placeholder:text-muted"
+          className={cn(
+            "w-full bg-transparent py-2 text-ink outline-none placeholder:text-muted",
+            plain ? "text-[17px]" : "text-[15px]",
+          )}
         />
       </div>
 
@@ -62,5 +67,25 @@ export function AddTask({ onAdd }: { onAdd: (task: NewTask) => void }) {
         </div>
       )}
     </form>
+  );
+}
+
+/** El "+" de "Añadir…": con algo escrito, lo apunta (en el móvil es más
+ *  cómodo que buscar "Intro" en el teclado); vacío, lleva al campo. No
+ *  quita el foco del campo, para que el teclado no se cierre. */
+export function PlusButton({ input, has, small }: { input: RefObject<HTMLInputElement | null>; has: boolean; small?: boolean }) {
+  return (
+    <button
+      type={has ? "submit" : "button"}
+      onPointerDown={(e) => e.preventDefault()}
+      onClick={() => !has && input.current?.focus()}
+      aria-label={has ? "Añadir" : "Escribir"}
+      className={cn(
+        "grid shrink-0 place-items-center font-light leading-none text-accent active:opacity-50",
+        small ? "size-5 text-xl" : "size-[22px] text-2xl",
+      )}
+    >
+      +
+    </button>
   );
 }

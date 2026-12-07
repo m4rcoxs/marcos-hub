@@ -180,6 +180,12 @@ falso) sí hay bucles: polling de Telegram, sync de iCloud y SSE en vivo.
   Fuera de la web (IA, check-ins, Telegram) solo cuentan las tareas
   principales (`list_tasks(subtasks=False)`). En Inicio y en el Tablero
   solo sale la tarea, con "1 de 2 subtareas" en pequeño debajo.
+  **Sin tarjeta** (Marcos: "sin fondo gris", como su dibujo): todo va sobre
+  el fondo de la página (`plain` en `AddTask` y `TodoItem`: filas `bg-bg`,
+  título más grande) y bajo cada título "› 1 de 2 subtareas" despliega.
+  El "+" de "Añadir tarea" y "Añadir subtarea" (`PlusButton` de
+  `AddTask.tsx`) apunta lo escrito; vacío, enfoca el campo (lo pidió para
+  el móvil, donde no pulsaba Intro).
 - **Escolar → Tablero** (`components/TaskBoard/TaskBoard.tsx`, `/tablero`;
   antes se llamaba Centro de tareas): kanban
   con las MISMAS tareas de la tarjeta "Tareas" (sin entregas; Marcos no las
@@ -470,12 +476,13 @@ Un menú que se abre desde dentro de otro (o de algo con `transform`) va con
 **Pantalla de carga** (diciembre de 2026; Marcos: "o ni aparece o se quita
 antes de tiempo y no hay nada cargado"; le dio libertad, pidió algo animado
 con el logo y un fondo chulo): está en `index.html`, **fuera de `#root`**
-(React no la toca y no se reinicia al arrancar), sin nada de JS hasta que
-`hideSplash()` (`lib/splash.ts`) la quita. Sobre una aurora con los
-colores del logo llega la "M" y, de uno en uno, cada punto con su varilla;
-giran un poco, frenan en su esquina, aparece el cuadrado azul (queda el
-icono) y se abre la app. La primera versión le pareció rápida: la entrada
-se ve entera (`MIN_SHOWN`, 2,9 s) y todo dura unos 5 s. La
+(React no la toca y no se reinicia al arrancar). Es «Estrellas», la que
+eligió Marcos entre varias propuestas: `public/splash.js` (aparte por la
+CSP) pinta en un `<canvas>` puntitos de colores esparcidos que giran
+mientras carga; `hideSplash()` (`lib/splash.ts`) llama a
+`hubSplash.finish()`, que espera a que la entrada se vea entera, los junta
+en el icono y abre la app (sin `splash.js`, un fundido; con
+`prefers-reduced-motion`, solo el icono que se ilumina). La
 quita `SplashGate` (`App.tsx`, dentro del `Suspense`: la sección ya
 descargada y `useIsFetching()` a 0), `Login` al salir, el aviso de "No se
 puede conectar" o, como mucho, a los 12 s.

@@ -10,7 +10,7 @@ import {
 } from "@dnd-kit/core";
 import { arrayMove, SortableContext, sortableKeyboardCoordinates, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { AnimatePresence, motion } from "motion/react";
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { subtaskSummary, subtasksOf, useAllTasks, useTaskActions } from "../../hooks/useTasks";
 import { cn } from "../../lib/cn";
 import type { Task } from "../../lib/types";
@@ -18,9 +18,8 @@ import { CheckIcon, ChevronRight, XIcon } from "../icons";
 import { useConfirmDelete } from "../Popover";
 import { SkeletonRows } from "../Splash";
 import { SwipeBackdrop, useSwipeActions } from "../Swipe";
-import { AddTask } from "../TodoList/AddTask";
+import { AddTask, PlusButton } from "../TodoList/AddTask";
 import { restrictToVerticalAxis } from "../TodoList/restrictToVerticalAxis";
-import { SubtaskCount } from "../TodoList/TodoList";
 import { TodoItem } from "../TodoList/TodoItem";
 
 const OPEN_KEY = "hub-open-tasks";
@@ -35,7 +34,8 @@ const readOpen = (): number[] => {
 
 /** Centro de tareas (lo dibujó Marcos en el iPad): las mismas tareas de la
  *  lista de Inicio (sin entregas), y cada una con sus subtareas, que se
- *  despliegan tocando su título o la flecha. Las tareas se ordenan igual que
+ *  despliegan tocando su título o el "▸ 1 de 2" de debajo. Sin tarjeta:
+ *  todo sobre el fondo de la página, como en su dibujo. Las tareas se ordenan igual que
  *  en Inicio (mantener pulsado); las subtareas, en el orden en que se apuntan.
  *  El kanban de antes es ahora el Tablero. */
 export function TaskCenter() {
@@ -77,8 +77,8 @@ export function TaskCenter() {
     });
 
   return (
-    <section className="card">
-      <AddTask onAdd={(task) => actions.add.mutate(task)} />
+    <section>
+      <AddTask plain onAdd={(task) => actions.add.mutate(task)} />
 
       <div className="mt-2">
         <DndContext
@@ -92,27 +92,35 @@ export function TaskCenter() {
               <AnimatePresence initial={false}>
                 {tasks.map((task) => {
                   const isOpen = open.includes(task.id);
+                  const summary = subtaskSummary(all, task.id);
                   return (
                     <TodoItem
                       key={task.id}
+                      plain
                       task={task}
-                      detail={<SubtaskCount text={subtaskSummary(all, task.id)} />}
-                      onTitleClick={() => toggle(task.id)}
-                      trailing={
-                        <button
-                          onClick={() => toggle(task.id)}
-                          onPointerDown={(e) => e.stopPropagation()}
-                          aria-label={isOpen ? "Ocultar subtareas" : "Ver subtareas"}
-                          aria-expanded={isOpen}
-                          className="grid size-7 shrink-0 place-items-center rounded-full text-faint transition hover:text-accent active:opacity-60"
-                        >
-                          <ChevronRight
-                            width={16}
-                            height={16}
-                            className={cn("transition-transform duration-200 motion-reduce:transition-none", isOpen && "rotate-90")}
-                          />
-                        </button>
+                      detail={
+                        summary && (
+                          // Como en su dibujo: "▾ mostrar" bajo el título.
+                          <button
+                            onClick={() => toggle(task.id)}
+                            onPointerDown={(e) => e.stopPropagation()}
+                            aria-expanded={isOpen}
+                            className="mt-0.5 flex items-center gap-1 text-[13px] text-muted active:opacity-60"
+                          >
+                            <ChevronRight
+                              width={13}
+                              height={13}
+                              strokeWidth={2.4}
+                              className={cn(
+                                "transition-transform duration-200 motion-reduce:transition-none",
+                                isOpen && "rotate-90",
+                              )}
+                            />
+                            {summary}
+                          </button>
+                        )
                       }
+                      onTitleClick={() => toggle(task.id)}
                       onComplete={() => actions.complete.mutate(task.id)}
                       onRename={(title) => actions.rename.mutate({ id: task.id, title })}
                       onDates={(dates) => actions.setDates.mutate({ id: task.id, ...dates })}
@@ -171,7 +179,7 @@ function Subtasks({
       className="overflow-hidden"
     >
       {/* Un hilo fino a la izquierda une las subtareas con su tarea. */}
-      <ul className="relative ml-[11px] border-l border-line pb-1 pl-[22px]">
+      <ul className="relative mb-1 ml-[11px] border-l border-line pl-[22px]">
         <AnimatePresence initial={false}>
           {subtasks.map((sub) => (
             <SubtaskRow
@@ -231,7 +239,7 @@ function SubtaskRow({
       <motion.div
         ref={swipe.ref}
         style={{ x: swipe.x }}
-        className="group relative flex items-center gap-3 bg-surface py-2 pl-1 pr-1"
+        className="group relative flex items-center gap-3 bg-bg py-2 pl-1 pr-1"
       >
         <button
           onClick={onToggle}
@@ -256,13 +264,13 @@ function SubtaskRow({
                 setEditing(false);
               }
             }}
-            className="min-w-0 flex-1 bg-transparent text-[15px] text-ink outline-none"
+            className="min-w-0 flex-1 bg-transparent text-[16px] text-ink outline-none"
           />
         ) : (
           <span
             onDoubleClick={() => setEditing(true)}
             className={cn(
-              "min-w-0 flex-1 select-none break-words text-[15px] transition-colors",
+              "min-w-0 flex-1 select-none break-words text-[16px] transition-colors",
               done ? "text-muted line-through decoration-faint" : "text-ink",
             )}
           >
@@ -281,9 +289,11 @@ function SubtaskRow({
   );
 }
 
-/** "+ Añadir subtarea": al pulsar Intro se apunta y se queda listo para otra. */
+/** "+ Añadir subtarea": al pulsar Intro (o el "+") se apunta y se queda
+ *  listo para otra. */
 function AddSubtask({ onAdd }: { onAdd: (title: string) => void }) {
   const [value, setValue] = useState("");
+  const input = useRef<HTMLInputElement>(null);
   return (
     <form
       onSubmit={(e) => {
@@ -295,8 +305,9 @@ function AddSubtask({ onAdd }: { onAdd: (title: string) => void }) {
       }}
       className="flex items-center gap-3 pl-1"
     >
-      <span className="grid size-5 shrink-0 place-items-center text-xl font-light leading-none text-accent">+</span>
+      <PlusButton input={input} has={!!value.trim()} small />
       <input
+        ref={input}
         value={value}
         onChange={(e) => setValue(e.target.value)}
         placeholder="Añadir subtarea"
