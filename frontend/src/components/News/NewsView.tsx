@@ -63,18 +63,14 @@ export function NewsView() {
   );
 }
 
-/** Actualizar a mano. El número pequeño es cuántas veces quedan sin dejar sin
- *  IA el resumen de mañana (el cupo gratis de Gemini vuelve a las 9:00). Con
- *  0 sigue pudiéndose tocar, pero solo para decir cuándo vuelve a haber. */
+/** Actualizar a mano, mientras queden veces sin dejar sin IA el resumen de
+ *  mañana (el cupo gratis de Gemini vuelve a las 9:00). El número no se
+ *  enseña (Marcos: con unas 17 al día, sobra); con 0 el icono se apaga y
+ *  tocarlo solo dice cuándo vuelve a haber. */
 function RefreshButton({ digest, busy, onRefresh }: { digest: NewsDigest; busy: boolean; onRefresh: () => void }) {
-  const left = digest.refreshes_left;
-  const none = left === 0;
+  const none = digest.refreshes_left === 0;
   const back = fmtTime(new Date(digest.refreshes_reset_at));
-  const label = none
-    ? `No quedan actualizaciones hasta las ${back}`
-    : left === null
-      ? "Actualizar noticias"
-      : `Actualizar noticias (quedan ${left})`;
+  const label = none ? `No quedan actualizaciones hasta las ${back}` : "Actualizar noticias";
   return (
     <button
       onClick={() => {
@@ -86,22 +82,11 @@ function RefreshButton({ digest, busy, onRefresh }: { digest: NewsDigest; busy: 
       title={label}
       aria-disabled={none || busy}
       className={cn(
-        "relative grid size-9 shrink-0 place-items-center rounded-full bg-fill active:opacity-60",
+        "grid size-9 shrink-0 place-items-center rounded-full bg-fill active:opacity-60",
         none ? "text-faint" : "text-accent",
       )}
     >
       <RefreshIcon width={19} height={19} className={cn(busy && "animate-spin motion-reduce:animate-pulse")} />
-      {left !== null && (
-        <span
-          aria-hidden
-          className={cn(
-            "absolute -right-1 -top-1 grid h-[18px] min-w-[18px] place-items-center rounded-full px-1 text-[11px] font-semibold tabular-nums leading-none text-white ring-2 ring-bg",
-            none ? "bg-faint" : "bg-accent",
-          )}
-        >
-          {left}
-        </span>
-      )}
     </button>
   );
 }
