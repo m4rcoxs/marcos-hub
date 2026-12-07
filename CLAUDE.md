@@ -214,7 +214,8 @@ falso) sí hay bucles: polling de Telegram, sync de iCloud y SSE en vivo.
   también por Telegram (como antes), para que no se pierda.
 - **Noticias** (`app/services/news_service.py`): a la hora del check-in de la
   mañana, el cron lee los RSS de `FEEDS` (España, Economía, Tecnología,
-  Deportes; últimas 24 h, 6 por medio), Gemini elige 6 y escribe el resumen (una sola
+  Deportes; últimas 24 h, 6 por medio), Gemini elige 6 (si devuelve menos, se completan con
+  las más recientes de cada tema: hubo días con solo 4) y escribe el resumen (una sola
   llamada al día) y se guarda en `kv` (`news.digest`). Titular, enlace y medio
   salen siempre del periódico, nunca de la IA; sin IA se eligen las más
   recientes de cada tema. **Aparte**, un bloque "Ciberseguridad e IA" (su

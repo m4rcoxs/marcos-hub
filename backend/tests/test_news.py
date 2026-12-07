@@ -83,13 +83,19 @@ def test_ai_choice_keeps_real_titles_and_links():
 
     assert curated and "Titular 1" in llm.prompts[0]
     assert field == [] and "campo" not in llm.prompts[0]  # sin medios de su campo, no se pide
-    # Ordenadas por tema; titular y enlace son los del periódico.
+    # Ordenadas por tema; titular y enlace son los del periódico. La IA solo
+    # ha elegido 3 válidas: se completa hasta 6 con las más recientes que
+    # faltan (Tecnología, la 2, y luego una más de España y de Economía).
     assert [(a.title, a.category) for a in picked] == [
         ("Titular 0", "España"),
+        ("Titular 4", "España"),
         ("Titular 1", "Economía"),
+        ("Titular 5", "Economía"),
+        ("Titular 2", "Tecnología"),
         ("Titular 3", "Deportes"),
     ]
-    assert picked[1].link == "https://example.com/1" and picked[1].summary == "Resumen de la IA."
+    assert picked[2].link == "https://example.com/1" and picked[2].summary == "Resumen de la IA."
+    assert picked[4].summary == "Entradilla 2"  # las añadidas llevan su entradilla
 
 
 def test_without_ai_mixes_topics():

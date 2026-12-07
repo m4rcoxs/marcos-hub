@@ -36,10 +36,10 @@ FEEDS = (
     ("El Mundo", "España", "https://e00-elmundo.uecdn.es/elmundo/rss/portada.xml"),
     ("Europa Press", "España", "https://www.europapress.es/rss/rss.aspx"),
     ("El País", "Economía", "https://feeds.elpais.com/mrss-s/pages/ep/site/elpais.com/section/economia/portada"),
-    ("Expansión", "Economía", "https://e00-expansion.uecdn.es/rss/portada.xml"),
+    ("Expansión", "Economía", "https://www.expansion.com/rss/portada.xml"),
     ("Xataka", "Tecnología", "https://www.xataka.com/feedburner.xml"),
     ("El País", "Tecnología", "https://feeds.elpais.com/mrss-s/pages/ep/site/elpais.com/section/tecnologia/portada"),
-    ("Marca", "Deportes", "https://e00-marca.uecdn.es/rss/portada.xml"),
+    ("Marca", "Deportes", "https://www.marca.com/rss/portada.xml"),
     ("El País", "Deportes", "https://feeds.elpais.com/mrss-s/pages/ep/site/elpais.com/section/deportes/portada"),
 )
 
@@ -227,13 +227,16 @@ def _with_summary(article: Article, entry: dict, category: str) -> Article:
     return Article(article.title, article.link, article.source, category, summary, article.published)
 
 
-def pick_without_ai(articles: list[Article]) -> list[Article]:
-    """Las más recientes, repartidas entre los temas, con su entradilla."""
+def pick_without_ai(articles: list[Article], already: list[Article] = ()) -> list[Article]:
+    """Las más recientes, repartidas entre los temas, con su entradilla. Con
+    `already`, completa esa lista hasta HOW_MANY sin repetirlas."""
+    taken = {a.link for a in already}
     by_category = {
-        c: sorted((a for a in articles if a.category == c), key=lambda a: a.published, reverse=True)
+        c: sorted((a for a in articles if a.category == c and a.link not in taken),
+                  key=lambda a: a.published, reverse=True)
         for c in CATEGORIES
     }
-    picked: list[Article] = []
+    picked: list[Article] = list(already)
     while len(picked) < HOW_MANY and any(by_category.values()):
         for category in CATEGORIES:
             if by_category[category] and len(picked) < HOW_MANY:
@@ -269,7 +272,9 @@ async def choose(articles: list[Article], llm: LLMClient | None) -> tuple[list[A
             message = await llm.complete([{"role": "user", "content": _prompt(articles)}], [])
             picked, field = _parse_choice(message.get("content") or "", articles)
             if len(picked) >= 3:
-                return _sorted(picked), complete_field(field, articles), True
+                # Si elige menos de las que se piden (pasó: unos días solo
+                # 4), se completan con las más recientes de cada tema.
+                return _sorted(pick_without_ai(articles, picked)), complete_field(field, articles), True
             log.warning("Noticias: la IA no devolvió una selección válida; se usan las más recientes")
         except LLMError as exc:
             log.warning("Noticias: falló la IA (%s); se usan las más recientes", exc)
