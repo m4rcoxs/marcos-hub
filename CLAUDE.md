@@ -182,8 +182,9 @@ falso) sí hay bucles: polling de Telegram, sync de iCloud y SSE en vivo.
   sus subtareas, también las hechas (salen tachadas); `useTasks()` se
   queda solo con las tareas principales y `useAllTasks()` lo trae todo.
   Fuera de la web (IA, check-ins, Telegram) solo cuentan las tareas
-  principales (`list_tasks(subtasks=False)`). En Inicio y en el Tablero
-  solo sale la tarea, con "1 de 2 subtareas" en pequeño debajo.
+  principales (`list_tasks(subtasks=False)`). En Inicio solo sale la
+  tarea, con "1 de 2 subtareas" en pequeño debajo; en el Tablero ese
+  "› 1 de 2 subtareas" las despliega (ver Tablero).
   **Sin tarjeta** (Marcos: "sin fondo gris", como su dibujo): todo va sobre
   el fondo de la página (`plain` en `AddTask` y `TodoItem`: filas `bg-bg`,
   título más grande) y bajo cada título "› 1 de 2 subtareas" despliega.
@@ -210,6 +211,12 @@ falso) sí hay bucles: polling de Telegram, sync de iCloud y SSE en vivo.
   de columna se guarda también su sitio (`prevId`/`nextId` en `stage`). Hecho
   va siempre por hora. Tocar el título abre su menú; deslizar, como en la
   lista. En Inicio, las tareas en progreso lo indican bajo el título.
+  Una tarea con subtareas las despliega con "› 1 de 2 subtareas" (lo pidió
+  Marcos: "ni se puede desplegar"), con las mismas piezas que el Centro de
+  tareas (`TaskCenter/Subtasks.tsx`, y las mismas abiertas en los dos); se
+  marcan allí mismo, pero la tarjeta que se mueve de columna es la tarea
+  (las subtareas no son tarjetas sueltas). Sin subtareas, solo el título.
+  En Hecho no se despliegan.
 - **Entregas del Campus Virtual** (`app/services/campus_service.py`; lo pidió
   Marcos en diciembre de 2026: estudia en la Universidad de Málaga, que usa
   Moodle, no Classroom): el cron (y la web al abrirse) lee cada 3 horas el

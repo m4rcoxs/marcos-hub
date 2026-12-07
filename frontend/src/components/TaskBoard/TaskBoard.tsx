@@ -26,7 +26,16 @@ import {
 import { CSS } from "@dnd-kit/utilities";
 import { AnimatePresence, motion, MotionConfig } from "motion/react";
 import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent, type ReactNode } from "react";
-import { stageOf, subtaskSummary, useAllTasks, useArchivedTasks, useTaskActions, useTasks, type Stage } from "../../hooks/useTasks";
+import {
+  stageOf,
+  subtaskSummary,
+  subtasksOf,
+  useAllTasks,
+  useArchivedTasks,
+  useTaskActions,
+  useTasks,
+  type Stage,
+} from "../../hooks/useTasks";
 import { useToday } from "../../hooks/useToday";
 import { cn } from "../../lib/cn";
 import { fmtTime, sameDay } from "../../lib/dates";
@@ -36,6 +45,7 @@ import { CalendarIcon, CheckIcon, RotateIcon, TrashIcon, XIcon } from "../icons"
 import { Popover, useConfirmDelete } from "../Popover";
 import { SkeletonRows } from "../Splash";
 import { SwipeBackdrop, useSwipeActions } from "../Swipe";
+import { Subtasks, SubtaskToggle, useOpenTasks } from "../TaskCenter/Subtasks";
 import { AddTask } from "../TodoList/AddTask";
 import { DateChip } from "../TodoList/DateChip";
 
@@ -54,10 +64,14 @@ const isColumn = (id: UniqueIdentifier): id is Stage => typeof id === "string";
  *  (las que no son entregas) y con su mismo aspecto: filas limpias que se
  *  ordenan arrastrando, también de una columna a otra. "Hecho" son las
  *  completadas HOY: a las 00:00 se vacía sola (no se borra nada: siguen
- *  guardadas como completadas). */
+ *  guardadas como completadas). Las que tienen subtareas las despliegan
+ *  con "› 1 de 2 subtareas", como en el Centro de tareas; las demás son
+ *  solo su título. */
 export function TaskBoard() {
   const { data: active = [], isLoading } = useTasks();
+  const { data: everything = [] } = useAllTasks();
   const { data: archived = [] } = useArchivedTasks();
+  const open = useOpenTasks();
   const actions = useTaskActions();
   const confirmDelete = useConfirmDelete();
   const today = useToday();
@@ -203,6 +217,7 @@ export function TaskBoard() {
   const askDelete = (task: Task, from: Element) =>
     confirmDelete.ask(from, {
       title: `¿Eliminar «${task.title}»?`,
+      message: task.parent_id == null && subtasksOf(everything, task.id).length ? "Se borrarán también sus subtareas." : undefined,
       onConfirm: () => actions.remove.mutate(task.id),
     });
 
@@ -245,6 +260,17 @@ export function TaskBoard() {
                           task={task}
                           stage={stage}
                           ghost={dragging?.id === task.id}
+                          open={open.isOpen(task.id)}
+                          onToggle={() => open.toggle(task.id)}
+                          subtasks={
+                            <Subtasks
+                              key="subs"
+                              surface
+                              parent={task}
+                              subtasks={subtasksOf(everything, task.id)}
+                              onDelete={(sub, from) => askDelete(sub, from)}
+                            />
+                          }
                           onOpen={(el) => setMenu({ id: task.id, anchor: anchorOf(el) })}
                           onAdvance={() => moveTo(task, stage === "done" ? "todo" : "done")}
                           onDates={(planned_date) => actions.setDates.mutate({ id: task.id, planned_date })}
@@ -264,7 +290,11 @@ export function TaskBoard() {
         <DragOverlay dropAnimation={null}>
           {dragging && (
             <div className="cursor-grabbing rounded-xl bg-surface shadow-lg ring-1 ring-line">
-              <Row task={dragging} stage={stageOf(dragging)} />
+              <Row
+                task={dragging}
+                stage={stageOf(dragging)}
+                summary={stageOf(dragging) === "done" ? null : subtaskSummary(everything, dragging.id)}
+              />
             </div>
           )}
         </DragOverlay>
@@ -361,6 +391,10 @@ interface TileProps {
   stage: Stage;
   /** Es la que se está arrastrando: su sitio queda marcado, en tenue. */
   ghost: boolean;
+  /** Sus subtareas desplegadas (si tiene). */
+  open: boolean;
+  onToggle: () => void;
+  subtasks: ReactNode;
   onOpen: (el: HTMLElement) => void;
   /** El círculo: completar (o, en Hecho, devolverla a Tareas). */
   onAdvance: () => void;
@@ -369,7 +403,10 @@ interface TileProps {
 }
 
 /** Una tarea del tablero: la misma fila que en la lista de Inicio. */
-function Tile({ task, stage, ghost, onOpen, onAdvance, onDates, onDelete }: TileProps) {
+function Tile({ task, stage, ghost, open, onToggle, subtasks, onOpen, onAdvance, onDates, onDelete }: TileProps) {
+  const { data: all = [] } = useAllTasks();
+  // En Hecho no se despliegan: la tarea ya está cerrada con todas.
+  const summary = stage === "done" ? null : subtaskSummary(all, task.id);
   const { attributes, listeners, setNodeRef, transform, transition } = useSortable({ id: task.id });
   const [checking, setChecking] = useState(false);
   const done = stage === "done";
@@ -403,26 +440,34 @@ function Tile({ task, stage, ghost, onOpen, onAdvance, onDates, onDelete }: Tile
         // isolate: sin él, Safari no recorta bien lo que se desplaza dentro.
         className="relative isolate overflow-hidden rounded-xl"
       >
-        {swipe.touch && !done && <SwipeBackdrop x={swipe.x} complete remove />}
-        <motion.div
-          ref={swipe.ref}
-          {...attributes}
-          {...listeners}
-          style={{ x: swipe.x }}
-          className={cn(
-            "relative cursor-grab touch-manipulation [-webkit-touch-callout:none] active:cursor-grabbing",
-            swipe.touch && "select-none",
-          )}
-        >
-          <Row
-            task={task}
-            stage={checking ? "done" : stage}
-            onGlyph={advance}
-            onOpen={onOpen}
-            onDates={onDates}
-            onDelete={onDelete}
-          />
-        </motion.div>
+        {/* Se arrastra y se desliza la fila de la tarea; sus subtareas, debajo,
+            van aparte (cada una con su propio deslizar). */}
+        <div className="relative isolate overflow-hidden rounded-xl">
+          {swipe.touch && !done && <SwipeBackdrop x={swipe.x} complete remove />}
+          <motion.div
+            ref={swipe.ref}
+            {...attributes}
+            {...listeners}
+            style={{ x: swipe.x }}
+            className={cn(
+              "relative cursor-grab touch-manipulation [-webkit-touch-callout:none] active:cursor-grabbing",
+              swipe.touch && "select-none",
+            )}
+          >
+            <Row
+              task={task}
+              stage={checking ? "done" : stage}
+              summary={summary}
+              open={open}
+              onToggle={onToggle}
+              onGlyph={advance}
+              onOpen={onOpen}
+              onDates={onDates}
+              onDelete={onDelete}
+            />
+          </motion.div>
+        </div>
+        <AnimatePresence initial={false}>{summary && open && !ghost && subtasks}</AnimatePresence>
       </motion.div>
     </li>
   );
@@ -435,6 +480,9 @@ const stopDrag = { onPointerDown: (e: PointerEvent) => e.stopPropagation() };
 function Row({
   task,
   stage,
+  summary,
+  open = false,
+  onToggle,
   onGlyph,
   onOpen,
   onDates,
@@ -442,6 +490,10 @@ function Row({
 }: {
   task: Task;
   stage: Stage;
+  /** "1 de 2 subtareas" (o null si no tiene). */
+  summary?: string | null;
+  open?: boolean;
+  onToggle?: () => void;
   onGlyph?: () => void;
   onOpen?: (el: HTMLElement) => void;
   onDates?: (planned_date: string | null) => void;
@@ -449,8 +501,6 @@ function Row({
 }) {
   const done = stage === "done";
   const completedAt = task.completed_at && new Date(`${task.completed_at}Z`);
-  const { data: all = [] } = useAllTasks();
-  const subtasks = done ? null : subtaskSummary(all, task.id);
 
   const plannedChip = (
     <DateChip
@@ -487,7 +537,12 @@ function Row({
             {task.title}
           </span>
         </button>
-        {subtasks && <span className="mt-0.5 block text-[13px] text-muted">{subtasks}</span>}
+        {summary &&
+          (onToggle ? (
+            <SubtaskToggle summary={summary} open={open} onToggle={onToggle} />
+          ) : (
+            <span className="mt-0.5 block text-[13px] text-muted">{summary}</span>
+          ))}
         {done && completedAt ? (
           <span className="mt-0.5 block text-[13px] tabular-nums text-success">Hecha a las {fmtTime(completedAt)}</span>
         ) : (
