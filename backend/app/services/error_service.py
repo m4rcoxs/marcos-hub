@@ -42,6 +42,7 @@ AREAS = (
     ("app.api.hooks", "Cron"),
     ("app.integrations.calendar", "Calendario (iCloud)"),
     ("app.services.calendar_service", "Calendario (iCloud)"),
+    ("app.services.campus_service", "Campus Virtual"),
     ("app.integrations.telegram", "Telegram"),
     ("app.services.notify_service", "Avisos"),
 )
@@ -74,6 +75,7 @@ SECRET_FIELDS = (
     "telegram_webhook_secret",
     "cron_secret",
     "health_secret",
+    "campus_ical_url",
 )
 
 _busy = threading.local()  # para no registrar los fallos de registrar

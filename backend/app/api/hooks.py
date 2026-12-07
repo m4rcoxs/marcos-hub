@@ -18,7 +18,7 @@ from app.kv import kv_get, kv_set
 from app.agent import checkin
 from app.integrations.telegram import prune_log
 from app.runtime import get_llm, get_news_llm, get_telegram
-from app.services import habit_service, news_service
+from app.services import campus_service, habit_service, news_service
 from app.services.habit_service import HabitRuleError
 from app.services.calendar_service import get_calendar_service
 
@@ -68,6 +68,8 @@ async def cron_tick(request: Request):
     # De paso se refresca el calendario: así los check-ins y el asistente
     # trabajan con datos recientes aunque nadie haya abierto la web.
     await asyncio.to_thread(get_calendar_service().refresh)
+    # Las entregas del Campus Virtual (cada pocas horas; nunca falla aquí).
+    await asyncio.to_thread(campus_service.refresh)
     # Las noticias, a la hora del check-in de la mañana: así están listas al abrir el día.
     try:
         news = await news_service.refresh_if_due(get_news_llm())

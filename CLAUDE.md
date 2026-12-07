@@ -72,6 +72,8 @@ ponga más difícil (por ejemplo, más estado global de "el usuario").
   Groq limita los **tokens por minuto** (~8K): cuida el tamaño de lo que se
   manda (prompt, herramientas, historial).
 - Calendario: iCloud por CalDAV, **solo lectura** (`CALENDAR_READ_ONLY`).
+- Campus Virtual de la UMA (Moodle): su calendario exportado (`CAMPUS_ICAL_URL`,
+  lleva una clave de Marcos) trae solas las entregas (ver Modelo de datos).
 
 ## Arquitectura
 
@@ -172,6 +174,20 @@ falso) sí hay bucles: polling de Telegram, sync de iCloud y SSE en vivo.
   de columna se guarda también su sitio (`prevId`/`nextId` en `stage`). Hecho
   va siempre por hora. Tocar el título abre su menú; deslizar, como en la
   lista. En Inicio, las tareas en progreso lo indican bajo el título.
+- **Entregas del Campus Virtual** (`app/services/campus_service.py`; lo pidió
+  Marcos en diciembre de 2026: estudia en la Universidad de Málaga, que usa
+  Moodle, no Classroom): el cron (y la web al abrirse) lee cada 3 horas el
+  calendario exportado del campus; Ajustes → Conexiones → Campus Virtual
+  lo lee ya. Moodle no dice el tipo de evento: `deadline_title` se queda
+  con los títulos que acaban en "vence", "cierra", "is due", "closes"… (o
+  empiezan por "Vencimiento de", "Fecha límite"…) y cada uno entra como
+  una **entrega normal** (con notas "Campus Virtual · curso · Hasta las
+  23:59"; lo que vence a las 00:00 cuenta para el día antes). Cada evento
+  se recuerda en `kv` (`campus.seen`, por su UID): lo que Marcos completa,
+  borra o mueve no se pisa; solo si el profesor cambia la fecha se mueve
+  una entrega sin completar. Lo ya pasado la primera vez no se crea. Los
+  errores no enseñan el enlace (`_friendly`, y está en `SECRET_FIELDS`).
+  Si un día no entra algo que debería, mirar el título que trae en el .ics.
 - **Escolar → Notas** (`subject`, `exam`): asignaturas plegables con exámenes;
   nota final por media o ponderada (pesos en %), calculada en el servidor con
   lo ya calificado ("Hasta ahora"). Si solo queda **un** examen sin nota, el

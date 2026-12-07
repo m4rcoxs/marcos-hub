@@ -8,6 +8,7 @@ from app.config import get_settings
 from app.db import get_session
 from app.integrations.calendar.base import CalendarError, EventData
 from app.schemas import EventCreate, EventOut, EventUpdate
+from app.services import campus_service
 from app.services.calendar_service import CalendarService, get_calendar_service
 from app.timeutil import parse_dt
 
@@ -112,8 +113,19 @@ async def sync_now(force: bool = False, cal: CalendarService = Depends(get_calen
     pintar lo que ya tenía; con ``force`` se salta el margen entre sincronizaciones."""
     import asyncio
 
+    # De paso, el Campus Virtual (solo si toca: cada pocas horas). Así llegan
+    # sus entregas aunque el cron fallara.
+    await asyncio.to_thread(campus_service.refresh)
     try:
         changed = await asyncio.to_thread(cal.refresh, force)
     except Exception as exc:  # noqa: BLE001
         raise HTTPException(status_code=502, detail=str(exc)) from exc
     return {"changed": changed}
+
+
+@router.post("/campus")
+async def sync_campus():
+    """Ajustes → "Sincronizar ahora" del Campus Virtual: lo lee ya."""
+    import asyncio
+
+    return await asyncio.to_thread(campus_service.refresh, True)

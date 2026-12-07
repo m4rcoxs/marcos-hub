@@ -55,6 +55,9 @@ class Settings(BaseSettings):
     # El calendario solo se muestra: ni la app ni la IA crean, cambian o
     # borran eventos (lo propio del HUB son las tareas).
     calendar_read_only: bool = True
+    # Enlace de "Exportar calendario" del Campus Virtual (Moodle): de ahí salen
+    # solas las entregas. Lleva una clave de Marcos: solo aquí, nunca en el código.
+    campus_ical_url: str = ""
 
     telegram_bot_token: str = ""
     # Único chat al que el bot obedece y escribe (el tuyo).

@@ -30,7 +30,7 @@ from app.db import init_db
 from app.event_bus import bus
 from app.agent.llm import NAMES
 from app.runtime import get_llm, get_telegram
-from app.services import error_service
+from app.services import campus_service, error_service
 from app.services.calendar_service import get_calendar_service
 
 logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
@@ -120,6 +120,8 @@ def status():
         "calendar_source": cal.provider.source,
         "calendar_last_sync": cal.last_sync,
         "calendar_error": cal.last_error,
+        # Entregas del Campus Virtual: si está configurado, última lectura y error.
+        **campus_service.status(),
         # IA del chat: la principal y las de reserva, por orden.
         "llm_provider": llm_names[0] if llm_names else None,
         "llm_model": chat_llm.model if chat_llm else None,

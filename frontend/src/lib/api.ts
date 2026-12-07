@@ -97,6 +97,8 @@ export const api = {
     request<{ changed: boolean }>(`/api/calendar/sync?force=${force}`, { method: "POST" }),
 
   status: () => request<AppStatus>("/api/status"),
+  syncCampus: () =>
+    request<Pick<AppStatus, "campus" | "campus_last_sync" | "campus_error">>("/api/calendar/campus", { method: "POST" }),
 
   // ── Escolar ── (las rutas de exámenes devuelven la asignatura ya recalculada)
   listSubjects: () => request<Subject[]>("/api/school/subjects"),

@@ -44,6 +44,13 @@ export function SettingsView() {
       qc.invalidateQueries({ queryKey: ["events"] });
     },
   });
+  const syncCampus = useMutation({
+    mutationFn: api.syncCampus,
+    onSettled: () => {
+      qc.invalidateQueries({ queryKey: ["status"] });
+      qc.invalidateQueries({ queryKey: ["tasks"] });
+    },
+  });
 
   return (
     <section className="mx-auto max-w-2xl">
@@ -105,6 +112,31 @@ export function SettingsView() {
               >
                 {sync.isPending ? "Sincronizando…" : "Sincronizar ahora"}
               </button>
+            )}
+          </div>
+        </Row>
+
+        <Row label="Campus Virtual">
+          <div className="text-right text-[15px]">
+            {status?.campus ? (
+              <>
+                <div className="text-muted">Entregas automáticas</div>
+                {status.campus_last_sync && (
+                  <div className="text-[13px] tabular-nums text-muted">
+                    leído {when(status.campus_last_sync)}
+                  </div>
+                )}
+                {status.campus_error && <div className="text-[13px] text-danger">{status.campus_error}</div>}
+                <button
+                  onClick={() => syncCampus.mutate()}
+                  disabled={syncCampus.isPending}
+                  className="mt-1 text-[15px] text-accent active:opacity-60 disabled:opacity-50"
+                >
+                  {syncCampus.isPending ? "Leyendo…" : "Sincronizar ahora"}
+                </button>
+              </>
+            ) : (
+              <div className="text-muted">Sin configurar (CAMPUS_ICAL_URL)</div>
             )}
           </div>
         </Row>

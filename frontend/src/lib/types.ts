@@ -34,6 +34,10 @@ export interface AppStatus {
   calendar_source: "icloud" | "local";
   calendar_last_sync: string | null;
   calendar_error: string | null;
+  /** Entregas del Campus Virtual: si hay enlace configurado, última lectura y su error. */
+  campus: boolean;
+  campus_last_sync: string | null;
+  campus_error: string | null;
   llm_provider: string | null;
   llm_model: string | null;
   /** IA de reserva, por orden, si la principal falla o se queda sin cuota. */
