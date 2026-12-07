@@ -146,7 +146,11 @@ function Shell() {
       <Sidebar />
 
       <div className="min-w-0 flex-1">
-        <header className="sticky top-0 z-20 bg-bg/80 pt-[env(safe-area-inset-top)] backdrop-blur-xl">
+        <header className="sticky top-0 z-20 bg-bg/80 backdrop-blur-xl">
+          {/* La franja de la barra de estado, opaca: en el iPad la app
+              instalada se pinta debajo de la hora y iOS la difumina (en el
+              iPhone mide 0 y no se ve). Lo que pasa por detrás no se ve borroso. */}
+          <div className="h-[env(safe-area-inset-top)] bg-bg" />
           <div className="flex h-14 items-center px-3 sm:px-5">
             {!sidebarOpen && <MenuButton />}
             <div className="ml-auto">

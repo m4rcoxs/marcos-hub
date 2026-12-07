@@ -152,11 +152,21 @@
   --color-accent-soft: #2c2c2e;
 }
 
-/* Como una app: nada de ampliar o alejar con dos dedos ni con doble toque
-   (Marcos: la página se descolocaba). Desplazarse sí. iOS a veces ignora
-   esto y `user-scalable=no`: main.tsx frena además sus gestos (gesturestart). */
+/* Como una app: nada de ampliar o alejar con dos dedos ni con doble toque,
+   ni de arrastrar la página hacia los lados (Marcos: se descolocaba). Solo
+   desplazarse arriba y abajo; los deslizamientos de filas y semanas van a
+   mano y no dependen de esto. La app no tiene nada que se desplace de lado:
+   si algún día lo tiene, ese elemento necesita `touch-action: pan-x`.
+   iOS a veces ignora esto y `user-scalable=no`: main.tsx frena además sus
+   gestos de zoom (gesturestart). `clip` (no `hidden`) para no convertir
+   `body` en otra zona con scroll propio. */
 html {
-  touch-action: pan-x pan-y;
+  touch-action: pan-y;
+  overflow-x: clip;
+  overscroll-behavior-x: none;
+}
+body {
+  overflow-x: clip;
 }
 
 html,

@@ -384,11 +384,17 @@ Trampas ya vividas:
   se reescribe la caché ni se le dice a la web que recargue.
 - La app del iPhone puede seguir abierta de un día para otro: lo que dependa
   de "hoy" usa `useToday()` (cambia a las 00:00), no un `new Date()` guardado.
-- **Sin zoom con los dedos** (Marcos: la página se descolocaba al pellizcar
-  o hacer doble toque): `user-scalable=no` en el viewport, `touch-action:
-  pan-x pan-y` en `html` y, porque Safari del iPhone no siempre respeta lo
-  anterior, `main.tsx` frena `gesturestart`/`gesturechange`. Lo mismo en
-  `login.html`. Desplazarse y los deslizamientos hechos a mano siguen igual.
+- **Sin zoom ni arrastre lateral** (Marcos: la página se descolocaba al
+  pellizcar o al arrastrarla de lado): `user-scalable=no` en el viewport,
+  `touch-action: pan-y` y `overflow-x: clip` en `html` (y `clip` en `body`:
+  `hidden` lo convertiría en otra zona con scroll y rompería `scrollY` y lo
+  `sticky`) y, porque Safari del iPhone no siempre respeta lo anterior,
+  `main.tsx` frena `gesturestart`/`gesturechange`. Lo mismo en
+  `login.html`. Los deslizamientos hechos a mano siguen igual; algo que
+  deba desplazarse de lado necesitaría su propio `touch-action: pan-x`.
+- **iPad, app instalada**: se pinta debajo de la barra de la hora y iOS la
+  difumina. La cabecera (`App.tsx`) empieza con una franja opaca `bg-bg` de
+  alto `env(safe-area-inset-top)` (en el iPhone mide 0).
 - En pantallas táctiles `index.css` fuerza 16 px en todos los campos (si no,
   el iPhone hace zoom al escribir). Un campo con letra más grande (el nombre
   de un proyecto) necesita `data-large-text` o se verá pequeño en el móvil.
