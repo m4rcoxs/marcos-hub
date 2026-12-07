@@ -3,6 +3,10 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import App from "./App";
 import { applyCachedAccent } from "./hooks/usePreferences";
+// Inter, servida desde la propia web (antes, de Google Fonts: la página no se
+// pintaba hasta recibir su hoja). Solo se descarga donde se usa (Windows: en
+// el iPhone y el iPad gana San Francisco) y solo los alfabetos que salen.
+import "@fontsource-variable/inter/wght.css";
 import "./index.css";
 import { registerServiceWorker } from "./lib/push";
 import { reportError } from "./lib/reportError";

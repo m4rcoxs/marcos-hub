@@ -461,7 +461,11 @@ Otros patrones de la interfaz: selectores con `components/Segmented.tsx`
 entrega (calendario o "Próximos") abre su menú `EntregaMenu`; las secciones se
 cargan con `lazy()` en `App.tsx` (añade así las nuevas) y las librerías van
 en archivos aparte (`manualChunks` en `vite.config.ts`) para que tras cada
-despliegue el móvil solo descargue el código del HUB. La cabecera del
+despliegue el móvil solo descargue el código del HUB. Lo de `/assets/`
+(nombres con huella) se guarda un año (`immutable` en `vercel.json`): al
+abrir la app no se vuelve a preguntar por cada archivo. La fuente Inter va
+empaquetada (`@fontsource-variable/inter`, en `main.tsx`), no de Google
+Fonts: aquella hoja frenaba el primer pintado. La cabecera del
 calendario tiene dos filas fijas para que nada cambie de sitio entre vistas.
 
 **Fechas**: pulsar el título del calendario ("Octubre de 2026") abre las
@@ -498,7 +502,8 @@ Trampas ya vividas:
   manda `/assets/` a `index.html` (un archivo que falta debe dar 404).
 - En Vercel no hay canal en vivo: lo que cambian el asistente o Telegram se
   ve porque el chat refresca al acabar y la web repasa cada 30 s
-  (`POLLED` en `useServerEvents.ts`). Una sección nueva que puedan tocar
+  (`POLLED` en `useServerEvents.ts`; la web publicada ni abre `/api/events`,
+  que solo existe en local). Una sección nueva que puedan tocar
   ellos va en esa lista y en `AI_TOUCHES` de `chatStore.ts`.
 - La caché del calendario cubre 45 días hacia atrás (`SYNC_PAST`): con
   menos, la vista de mes se salía de la ventana e iba a iCloud en directo.
