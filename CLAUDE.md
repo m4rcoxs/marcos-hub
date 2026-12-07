@@ -349,6 +349,9 @@ falso) sí hay bucles: polling de Telegram, sync de iCloud y SSE en vivo.
   la barra. En el móvil no hay botón del menú lateral y la barra del
   asistente solo sale al tocar "IA" (`open` en `chatStore.ts`), encima de
   la barra y con la página atenuada (también se atenúa con "Más" abierto);
+  sin botón del menú, la cabecera no ocupa sitio en el móvil: la campana
+  flota arriba a la derecha (de cristal) y cada título sube a su altura
+  (en Noticias, el ↻ queda a la izquierda de la campana);
   sin conversación, el mismo toque
   enfoca el campo (`#chat-input`: si no, el iPhone no saca el teclado). La
   burbuja de la pestaña elegida se desliza de una a otra y se puede

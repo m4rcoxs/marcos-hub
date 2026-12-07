@@ -162,21 +162,26 @@ function Shell() {
             arriba al desplazar. Empieza con el hueco de la barra de estado (en
             el iPad la app instalada se pinta debajo de la hora; en el iPhone
             mide 0). */}
-        <header className="sticky top-0 z-20 bg-bg pt-[env(safe-area-inset-top)]">
-          <div className="flex h-14 items-center px-3 sm:px-5">
-            {/* En el móvil se navega con la barra de abajo. */}
+        {/* En el móvil no hay botón del menú (se navega con la barra de
+            abajo): la cabecera no ocupa sitio, la campana flota arriba a la
+            derecha (de cristal, como los botones de iOS 26) y el título de
+            cada sección sube a su altura. */}
+        <header className="sticky top-0 z-20 bg-bg pt-[env(safe-area-inset-top)] max-md:h-0 max-md:bg-transparent max-md:pt-0">
+          <div className="flex h-14 items-center px-3 sm:px-5 max-md:pointer-events-none max-md:absolute max-md:inset-x-0 max-md:top-[calc(env(safe-area-inset-top)+0.25rem)] max-md:h-10 max-md:px-4">
             {!sidebarOpen && (
               <div className="max-md:hidden">
                 <MenuButton />
               </div>
             )}
-            <div className="ml-auto">
+            {/* `.glass` no admite `max-md:` (no es una utilidad): se pone
+                siempre y en pantallas anchas se le quita todo. */}
+            <div className="glass relative ml-auto rounded-full max-md:pointer-events-auto md:bg-transparent md:shadow-none md:[-webkit-backdrop-filter:none] md:[backdrop-filter:none] md:before:hidden">
               <NoticeBell />
             </div>
           </div>
         </header>
 
-        <main className="mx-auto max-w-6xl px-4 pb-44 sm:px-8">
+        <main className="mx-auto max-w-6xl px-4 pb-44 sm:px-8 max-md:pt-[calc(env(safe-area-inset-top)+1rem)]">
           {/* `key`: al cambiar de sección se vuelve a intentar aunque la anterior fallara. */}
           <ErrorBoundary key={view}>
             <Suspense fallback={<SectionLoading />}>

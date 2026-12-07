@@ -27,8 +27,10 @@ export function NewsView() {
   return (
     <div className="mx-auto max-w-3xl">
       {/* El botón, arriba a la derecha como en iOS sobre el título grande: al
-          lado del título lo partía en dos líneas en el móvil. */}
-      <div className="flex items-end justify-between gap-3 pt-1">
+          lado del título lo partía en dos líneas en el móvil. En el móvil, a
+          la izquierda de la campana flotante y a su altura, sin empujar el
+          título hacia abajo. */}
+      <div className="flex items-end justify-between gap-3 pt-1 max-md:items-center max-md:pr-[3.25rem] max-md:pt-0">
         <p className="text-[13px] font-semibold uppercase tracking-wide text-muted">Noticias</p>
         {data && <RefreshButton digest={data} busy={refresh.isPending} onRefresh={() => refresh.mutate()} />}
       </div>
@@ -82,7 +84,7 @@ function RefreshButton({ digest, busy, onRefresh }: { digest: NewsDigest; busy: 
       title={label}
       aria-disabled={none || busy}
       className={cn(
-        "grid size-9 shrink-0 place-items-center rounded-full bg-fill active:opacity-60",
+        "grid size-9 shrink-0 place-items-center rounded-full bg-fill active:opacity-60 max-md:-my-2.5",
         none ? "text-faint" : "text-accent",
       )}
     >
