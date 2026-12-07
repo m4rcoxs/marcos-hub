@@ -68,7 +68,7 @@ def test_ignores_other_chats(client):
 def test_checkin_without_llm_uses_fallback(client):
     bot, sent = make_bot()
     asyncio.run(bot.handle_update(update("/hoy")))
-    assert sent[0][0] == "42" and "Buenos días" in sent[0][1] and "energía" in sent[1][1]
+    assert sent[0][0] == "42" and "Buenos días" in sent[0][1] and len(sent) == 1
 
 
 def test_unanswered_messages_do_not_break_the_history(client):

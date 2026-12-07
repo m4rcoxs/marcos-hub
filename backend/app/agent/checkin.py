@@ -14,12 +14,14 @@ from sqlmodel import Session
 
 from app.agent.prompts import human_day
 from app.models import Task
-from app.services import habit_service, task_service
+from app.services import habit_service, school_service, task_service
 from app.services.calendar_service import CalendarService
 from app.timeutil import now_local, to_utc_naive
 
-KINDS = ("morning", "evening")  # los que salen solos cada día (el domingo, el de
-# la noche se convierte en el resumen semanal: ver ``kind_for``)
+KINDS = ("morning", "evening")  # los que salen solos: el de la mañana cada día y
+# el de la noche solo el domingo, como resumen semanal (ver ``kind_for``)
+
+AHEAD_DAYS = 14  # cuánto mira hacia delante el de la mañana para proponer qué adelantar
 
 # Lo que queda en el historial como "turno del usuario" antes del check-in.
 TRIGGER = {
@@ -34,20 +36,29 @@ EXAM_WORDS = re.compile(r"\b(examen|examenes|parcial|parciales|recuperacion)\b")
 
 INSTRUCTION = {
     "morning": (
-        "Es la hora del check-in de la mañana. Escribe TÚ el mensaje de buenos días para "
-        "Marcos: salúdale y cuéntale lo que tiene hoy con los datos de abajo, avisando claramente de las "
-        "entregas que no se pueden posponer. No le preguntes por el sueño ni por la "
-        "energía: justo después le llegan unos botones para marcarlo. No uses "
-        "herramientas ni inventes nada que no esté en los datos. Máximo unas 12 líneas.\n\nDatos:\n{facts}"
+        "Es la hora del check-in de la mañana: es el único mensaje que Marcos recibe en el día, "
+        "así que tiene que servirle. Escribe TÚ el mensaje de buenos días, corto (unas 8 líneas):\n"
+        "1. Lo que tiene hoy, avisando claro de lo que no se puede posponer. Si hoy no tiene "
+        "nada, dilo en media frase, sin más.\n"
+        "2. Un plan para hoy: mira los exámenes y entregas de los próximos días y dile qué le "
+        "conviene adelantar hoy y cuánto rato, más o menos. Para ver qué le va a costar más, "
+        "ten en cuenta los días que faltan, que un examen pide varios días de estudio y una "
+        "entrega suele ir más rápida, y cómo va en esa asignatura según sus notas (si va "
+        "flojo o necesita mucha nota para aprobar, más prioridad). Dile en pocas palabras "
+        "por qué lo ves así. Si hoy ya va cargado, el plan es sacar lo de hoy. Si no hay "
+        "nada próximo, puedes proponerle una de sus tareas sin fecha; si tampoco hay, no "
+        "rellenes.\n"
+        "No le preguntes por el sueño: debajo del mensaje va un botón para marcarlo. No uses "
+        "herramientas ni inventes nada que no esté en los datos.\n\nDatos:\n{facts}"
     ),
     "evening": (
         "Es la hora del check-in de la noche. Escribe TÚ el mensaje para Marcos: "
         "pregúntale qué tal ha ido el día; si ha completado tareas hoy, reconóceselo con "
         "naturalidad (sin exagerar) y nómbralas; pregúntale cuáles de las pendientes ha terminado, y "
         "ofrécete a mover las que no a otro día si su entrega lo permite. Avisa de las "
-        "entregas de mañana. No le preguntes por sus hábitos: justo después le llegan "
+        "entregas de mañana. No le preguntes por sus hábitos: debajo del mensaje van "
         "unos botones para marcarlos. No uses herramientas ni inventes nada que no esté "
-        "en los datos. Máximo unas 12 líneas.\n\nDatos:\n{facts}"
+        "en los datos. Máximo unas 10 líneas.\n\nDatos:\n{facts}"
     ),
     "weekly": (
         "Toca el resumen de la semana. Escribe TÚ el mensaje para Marcos: pregúntale "
@@ -55,18 +66,21 @@ INSTRUCTION = {
         "son sus entregas y exámenes, y reconóceselo con naturalidad (sin exagerar). No "
         "enumeres tareas sueltas: como mucho di cuántas más ha completado. Después "
         "cuéntale lo que tiene por delante, separado en exámenes, entregas y tareas, con "
-        "el día de cada cosa, y avisa de lo más urgente. Termina con una o dos frases "
-        "sobre sus hábitos (qué anillos ha cerrado, alguna racha que merezca la pena) y "
-        "su energía media, sin juzgarle. Si un apartado está vacío, sáltatelo. No uses herramientas ni inventes nada que no esté en los datos. "
+        "el día de cada cosa, y avisa de lo más urgente. Termina con una frase "
+        "sobre sus hábitos (qué anillos ha cerrado, alguna racha que merezca la pena), "
+        "sin juzgarle. Si un apartado está vacío, sáltatelo. No uses herramientas ni inventes nada que no esté en los datos. "
         "Máximo unas 16 líneas.\n\nDatos:\n{facts}"
     ),
 }
 
 
-def kind_for(kind: str, today: date) -> str:
-    """El check-in automático que toca: el domingo por la noche, en vez del de
-    cada día, el resumen semanal (el botón "Resumen" sigue dando el diario)."""
-    return "weekly" if kind == "evening" and today.weekday() == 6 else kind
+def kind_for(kind: str, today: date) -> str | None:
+    """El check-in automático que toca (None = ninguno). Por la noche solo sale
+    el domingo, y es el resumen semanal: Marcos recibía demasiados mensajes.
+    El botón "Resumen" sigue dando el de la noche cuando él lo pide."""
+    if kind == "evening":
+        return "weekly" if today.weekday() == 6 else None
+    return kind
 
 
 @dataclass
@@ -77,14 +91,19 @@ class DayFacts:
     due_today: list[Task] = field(default_factory=list)
     due_tomorrow: list[Task] = field(default_factory=list)
     planned: list[Task] = field(default_factory=list)  # planificadas para hoy o arrastradas
-    undated: int = 0
+    undated: list[Task] = field(default_factory=list)
     completed_today: list[Task] = field(default_factory=list)  # ya marcadas como hechas hoy
+    # Lo que viene después de mañana (hasta AHEAD_DAYS), para proponer qué adelantar.
+    exams_ahead: list[str] = field(default_factory=list)  # "Examen de Física (jueves 10 de diciembre (en 3 días))"
+    deliveries_ahead: list[Task] = field(default_factory=list)
+    grades: list[str] = field(default_factory=list)  # cómo va en cada asignatura con notas
 
 
 def gather(session: Session, calendar: CalendarService) -> DayFacts:
     now = now_local()
     today = now.date()
     facts = DayFacts(today=today)
+    horizon = today + timedelta(days=AHEAD_DAYS)
 
     for task in task_service.list_tasks(session):
         if task.due_date and task.due_date < today:
@@ -95,20 +114,51 @@ def gather(session: Session, calendar: CalendarService) -> DayFacts:
             facts.due_tomorrow.append(task)
         elif task.planned_date and task.planned_date <= today:
             facts.planned.append(task)
+        elif task.due_date and task.due_date <= horizon:
+            facts.deliveries_ahead.append(task)
         elif not task.due_date and not task.planned_date:
-            facts.undated += 1
+            facts.undated.append(task)
+    facts.deliveries_ahead.sort(key=lambda t: t.due_date)
 
     # Solo las de hoy: el historial entero crece sin parar y aquí no hace falta.
     facts.completed_today = task_service.list_tasks(session, archived=True, completed_since=to_utc_naive(today))
+    facts.grades = grade_lines(session)
 
     start = now.replace(hour=0, minute=0, second=0, microsecond=0)
     try:
-        for _, ev in calendar.list_events(session, start, start + timedelta(days=1)):
-            when = "todo el día" if ev.all_day else f"{ev.start:%H:%M}"
-            facts.events.append(f"{when} {ev.title}" + (f" ({ev.location})" if ev.location else ""))
+        for _, ev in calendar.list_events(session, start, start + timedelta(days=AHEAD_DAYS + 1)):
+            day = ev.start.date()
+            if day == today:
+                when = "todo el día" if ev.all_day else f"{ev.start:%H:%M}"
+                facts.events.append(f"{when} {ev.title}" + (f" ({ev.location})" if ev.location else ""))
+            elif day > today and is_exam(ev.title):
+                facts.exams_ahead.append(f"{ev.title} ({human_day(day, today)})")
     except Exception:  # noqa: BLE001  (el check-in sale aunque falle el calendario)
         pass
     return facts
+
+
+def _grade(value: float) -> str:
+    return f"{value:g}".replace(".", ",")
+
+
+def grade_lines(session: Session) -> list[str]:
+    """Cómo va en cada asignatura que ya tiene alguna nota, para que la IA
+    sepa qué le cuesta más ("Física: va con un 4,2; necesita un 6,5 en Final")."""
+    lines = []
+    for subject in school_service.list_subjects(session):
+        if subject["final_grade"] is None:
+            continue
+        line = f"{subject['name']}: va con un {_grade(subject['final_grade'])} de media hasta ahora"
+        needed = subject["needed_to_pass"]
+        if needed:
+            exam = next((e["name"] for e in subject["exams"] if e["id"] == needed["exam_id"]), "el que falta")
+            if needed["grade"] > 10:
+                line += f"; no le llega para aprobar ni con un 10 en {exam}"
+            elif needed["grade"] > 0:
+                line += f"; necesita un {_grade(needed['grade'])} en {exam} para aprobar"
+        lines.append(line)
+    return lines
 
 
 def _titles(tasks: list[Task]) -> str:
@@ -124,9 +174,20 @@ def facts_text(facts: DayFacts) -> str:
         + (_titles(facts.due_today) or "  (ninguna)"),
         "Tareas que se entregan MAÑANA (no se pueden posponer más allá):\n"
         + (_titles(facts.due_tomorrow) or "  (ninguna)"),
-        "Otras tareas planificadas para hoy:\n" + (_titles(facts.planned) or "  (ninguna)"),
-        f"Tareas sin fecha: {facts.undated}",
+        "Otras tareas planificadas para hoy:\n"
+        + (
+            "\n".join(
+                f"  • {t.title}" + (f" (entrega {human_day(t.due_date, facts.today)})" if t.due_date else "")
+                for t in facts.planned
+            )
+            or "  (ninguna)"
+        ),
         "Tareas que ya ha completado hoy:\n" + (_titles(facts.completed_today) or "  (ninguna)"),
+        f"\nLo que viene después de mañana (hasta {AHEAD_DAYS} días):",
+        "Exámenes (de su calendario):\n" + (_bullets(facts.exams_ahead) or "  (ninguno)"),
+        "Entregas:\n" + (_with_day(facts.deliveries_ahead, "due_date", facts.today) or "  (ninguna)"),
+        "Cómo va en sus asignaturas (notas de exámenes sobre 10):\n" + (_bullets(facts.grades) or "  (aún sin notas)"),
+        f"Tareas sin fecha ({len(facts.undated)}):\n" + (_titles(facts.undated[:5]) or "  (ninguna)"),
     ]
     return "\n".join(parts)
 
@@ -152,12 +213,15 @@ def fallback_text(kind: str, facts: DayFacts) -> str:
         lines += ["", "⏳ La entrega es mañana, no se puede posponer más:", _titles(facts.due_tomorrow)]
 
     has_tasks = facts.overdue or facts.due_today or facts.planned or facts.due_tomorrow
+    ahead = facts.exams_ahead + [f"{t.title} ({human_day(t.due_date, facts.today)})" for t in facts.deliveries_ahead]
+    if kind == "morning" and ahead:
+        lines += ["", "📌 Lo próximo, por si quieres adelantar:", _bullets(ahead[:4])]
     if not has_tasks:
         lines += ["", "No tienes nada con fecha para hoy."]
-        if facts.undated:
-            lines.append(f"Te quedan {facts.undated} tareas sin fecha por si quieres adelantar algo.")
+        if facts.undated and not ahead:
+            lines.append(f"Te quedan {len(facts.undated)} tareas sin fecha por si quieres adelantar algo.")
     elif kind == "morning":
-        lines += ["", "Si vas justo de energía, dímelo y miro qué se puede mover."]
+        lines += ["", "Si vas justo, dímelo y miro qué se puede mover."]
     else:
         lines += ["", "¿Cuáles has terminado? Las que no, las muevo a otro día si la entrega lo permite."]
     return "\n".join(lines)
@@ -179,7 +243,6 @@ class WeekFacts:
     deliveries_next: list[Task] = field(default_factory=list)
     tasks_next: list[Task] = field(default_factory=list)  # sin entrega, planificadas
     habits: list[str] = field(default_factory=list)  # "Leer: 5 de 5 días (anillo cerrado)…"
-    mood_average: float | None = None
 
 
 def _plain(text: str) -> str:
@@ -215,8 +278,7 @@ def gather_week(session: Session, calendar: CalendarService) -> WeekFacts:
     week.deliveries_next.sort(key=lambda t: t.due_date)
     week.tasks_next.sort(key=lambda t: t.planned_date)
 
-    report, week.mood_average = habit_service.week_report(session, today)
-    for habit, count, run in report:
+    for habit, count, run in habit_service.week_report(session, today):
         line = f"{habit.name}: {count} de {habit.goal} días"
         if count >= habit.goal:
             line += " (anillo cerrado)"
@@ -262,9 +324,6 @@ def week_text(week: WeekFacts) -> str:
         _with_day(week.overdue, "due_date", week.today) or "  (ninguna)"
     )
     habits = "Hábitos esta semana:\n" + (_bullets(week.habits) or "  (ninguno)")
-    habits += "\nEnergía media de la semana (1 = sin ganas de nada, 5 = enérgico): " + (
-        f"{week.mood_average:g}".replace(".", ",") if week.mood_average is not None else "no la ha apuntado"
-    )
     return "\n\n".join([done, ahead, late, habits])
 
 
@@ -294,8 +353,6 @@ def week_fallback(week: WeekFacts) -> str:
         lines += ["", "📅 La semana que viene no tienes exámenes, entregas ni tareas con fecha."]
     if week.habits:
         lines += ["", "⭕️ Tus hábitos esta semana:", _bullets(week.habits)]
-    if week.mood_average is not None:
-        lines.append(f"⚡️ Energía media: {week.mood_average:g} de 5".replace(".", ","))
     return "\n".join(lines)
 
 

@@ -42,7 +42,6 @@ TOOL_LABELS = {
     "add_grade": "Apuntando nota",
     "news_headlines": "Leyendo las noticias",
     "log_habit": "Apuntando hábito",
-    "log_mood": "Apuntando energía",
 }
 
 
@@ -60,7 +59,6 @@ TOOL_DONE = {
     "delete_subscription": "suscripción borrada",
     "add_grade": "nota apuntada",
     "log_habit": "hábito apuntado",
-    "log_mood": "energía apuntada",
 }
 
 
@@ -194,12 +192,6 @@ TOOL_SCHEMAS: list[dict] = [
         "Marca (o desmarca con done=false) un hábito como cumplido un día. Sin date, hoy.",
         {"habit": {"type": "string", "description": "Nombre o parte del nombre"}, "done": {"type": "boolean"}, "date": _DATE},
         ["habit"],
-    ),
-    _fn(
-        "log_mood",
-        "Apunta su energía y ánimo del día: 1 = sin ganas de nada, 5 = enérgico. Sin date, hoy.",
-        {"value": {"type": "integer", "minimum": 1, "maximum": 5}, "date": _DATE},
-        ["value"],
     ),
 ]
 
@@ -406,11 +398,6 @@ class ToolExecutor:
         day = _opt_date(date) or habit_service.today()
         habit_service.set_done(s, found.id, day, bool(done))
         return {"habit": found.name, "date": day.isoformat(), "done": bool(done)}
-
-    def _t_log_mood(self, s: Session, value: int, date=None) -> dict:
-        day = _opt_date(date) or habit_service.today()
-        habit_service.set_mood(s, day, int(value))
-        return {"date": day.isoformat(), "energy": int(value)}
 
 
 def _name(value: str) -> str:

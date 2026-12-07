@@ -67,7 +67,7 @@ def test_checkin_flags_deliveries(client):
 
     assert "Entrega mañana" in [t.title for t in facts.due_tomorrow]
     assert "Plan de hoy" in [t.title for t in facts.planned]
-    assert facts.undated >= 1
+    assert "Algún día" in [t.title for t in facts.undated]
 
     morning = checkin.fallback_text("morning", facts)
     assert "Buenos días" in morning and "no se puede posponer más" in morning
@@ -127,6 +127,7 @@ def test_sunday_evening_is_the_weekly_summary():
     sunday = date(2026, 10, 25)
     assert checkin.kind_for("evening", sunday) == "weekly"
     assert checkin.kind_for("morning", sunday) == "morning"
-    assert checkin.kind_for("evening", sunday - timedelta(days=1)) == "evening"
+    # Entre semana no sale nada por la noche (Marcos recibía demasiados mensajes).
+    assert checkin.kind_for("evening", sunday - timedelta(days=1)) is None
     assert checkin.is_exam("EXÁMEN final de mates") and checkin.is_exam("2º parcial")
     assert not checkin.is_exam("Examinar el coche")

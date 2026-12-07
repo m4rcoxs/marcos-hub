@@ -132,7 +132,8 @@ export interface Preferences {
 }
 
 /** En qué check-in de Telegram se pregunta: el sueño, al despertar; el resto, por la noche. */
-export type HabitAsk = "morning" | "evening";
+/** Cuándo lo pregunta Telegram; "health" = lo marca solo el atajo del iPhone (pasos). */
+export type HabitAsk = "morning" | "evening" | "health";
 
 export interface Habit {
   id: number;
@@ -153,9 +154,6 @@ export interface HabitWeek {
   /** Lunes de la semana. */
   week_start: string;
   habits: Habit[];
-  /** Energía de cada día: 1 = sin ganas de nada, 5 = enérgico. */
-  mood: Record<string, number>;
-  mood_average: number | null;
 }
 
 export type NewHabit = Pick<Habit, "name"> & Partial<Pick<Habit, "color" | "goal" | "ask" | "days">>;

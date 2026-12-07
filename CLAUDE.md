@@ -20,14 +20,25 @@ en el día a día **antes de hacer correcciones o implementaciones**:
 - Ideas que ya rechazó: memoria de la IA sobre él, avisos proactivos,
   fotos por Telegram, buscador Ctrl+K, aviso de cobro de
   suscripciones, copia de seguridad semanal y plan de estudio antes de
-  exámenes. No las vuelvas a ofrecer tal cual.
-- La pregunta diaria de energía (`mood`) aporta poco; Marcos la deja por
-  ahora y la quitará si le molesta o no le ve uso.
+  exámenes (como sección aparte; lo que sí pidió es que el mensaje de la
+  mañana le proponga qué adelantar). No las vuelvas a ofrecer tal cual.
+- **Balance de las semanas de prueba (7 de diciembre de 2026):** cada vez lo
+  usaba menos. Ignoraba los mensajes de Telegram (muchos y de dos en dos: le
+  abrumaban; y el de la mañana decía siempre "hoy no tienes nada"), no
+  marcaba la energía y los hábitos los usó una semana. Las noticias le
+  gustan pero entra cuando se acuerda (los titulares siguen solo con el
+  botón: no quiere alargar el mensaje). Se cambió: **un solo mensaje al
+  día** (el de la mañana, con un plan; por la noche solo el resumen del
+  domingo), fuera la energía, y de hábitos solo el sueño (a mano: no tiene
+  nada que se lo registre) y 10.000 pasos (automático desde Salud). Si
+  vuelve a decir que no lo usa, menos es más: quita antes de añadir.
 - Lo que puede romperse solo, sin que nadie toque nada: un modelo de Groq o
   Gemini retirado o con otros límites (el asistente deja de contestar, o los
   audios dan error: se cambia `GROQ_MODEL` o `GROQ_TRANSCRIBE_MODEL` en Vercel), un medio que cambia la dirección de su RSS
-  (ese medio deja de salir) o la contraseña de app de iCloud que deja de
-  valer (el calendario no se actualiza). En ningún caso se pierden datos.
+  (ese medio deja de salir), la contraseña de app de iCloud que deja de
+  valer (el calendario no se actualiza) o el atajo de pasos del iPhone que
+  deja de ejecutarse (el anillo de pasos no avanza; se vuelve a crear con
+  los pasos de `/api/health/steps`). En ningún caso se pierden datos.
 
 **Intención a futuro: abrirlo a unos amigos.** Hoy todo es de un solo
 usuario (una `APP_PASSWORD`, un chat de Telegram en `TELEGRAM_CHAT_ID`, un
@@ -125,18 +136,24 @@ falso) sí hay bucles: polling de Telegram, sync de iCloud y SSE en vivo.
 - **Suscripciones** (`subscription`): una sola lista siempre abierta; cada una
   con precio en euros por mes o por año. Arriba, el gasto total al mes y al año
   (lo calcula el servidor; cada ruta devuelve la lista entera con los totales).
-- **Hábitos** (`habit`, `habitcheck`, `mood`; `app/services/habit_service.py`,
+- **Hábitos** (`habit`, `habitcheck`; `app/services/habit_service.py`,
   `components/Habits/HabitsView.tsx`): cada hábito es un anillo estilo
   Actividad del Apple Watch que se cierra al cumplirlo `goal` días de la
   semana (de lunes a domingo; se navega por semanas). Un día cumplido = una
   fila en `habitcheck`; no se marcan días futuros. Racha = días seguidos hasta
   hoy (o hasta ayer si hoy aún no). La primera vez se crean los de `DEFAULTS`
-  (Dormir más de 8 horas, Hacer deporte, Leer, Estudiar); si Marcos los borra no
-  vuelven. **Energía/ánimo** del día del 1 (sin ganas de nada) al 5 (enérgico),
-  en `mood`: lo pidió Marcos. `ask` dice en qué check-in de Telegram se
-  pregunta cada hábito (el sueño, por la mañana). Las rutas aceptan `?week=` y
-  devuelven esa semana entera; borrar devuelve el hábito con todos sus días
-  para que "Deshacer" lo recree igual.
+  (Dormir más de 8 horas y 10.000 pasos); si Marcos los borra no vuelven.
+  `ask` dice en qué check-in de Telegram se pregunta cada hábito (el sueño,
+  por la mañana) o `health`: no se pregunta, lo marca un **atajo del iPhone**
+  (app Atajos, cada noche) que lee los pasos del día en Salud y los manda a
+  `POST /api/health/steps` (`Authorization: Bearer <HEALTH_SECRET>`, cuerpo
+  `{"steps": n}`; sin `HEALTH_SECRET` en Vercel, la ruta da 404). Con
+  `STEPS_GOAL` (10.000) o más se marca el de `ask=health` (si no hay, se
+  crea); nunca desmarca. Una web no puede leer Salud: por eso el atajo. La
+  energía (`mood`) se quitó en diciembre de 2026 porque Marcos no la marcaba:
+  la tabla sigue con sus datos, pero nada la pregunta ni la enseña. Las
+  rutas aceptan `?week=` y devuelven esa semana entera; borrar devuelve el
+  hábito con todos sus días para que "Deshacer" lo recree igual.
 - **Noticias** (`app/services/news_service.py`): a la hora del check-in de la
   mañana, el cron lee los RSS de `FEEDS` (España, Economía, Tecnología,
   Deportes; últimas 24 h, 6 por medio), Gemini elige 6 y escribe el resumen (una sola
@@ -160,9 +177,8 @@ falso) sí hay bucles: polling de Telegram, sync de iCloud y SSE en vivo.
 - **Asistente** (web y Telegram, mismas herramientas en `app/agent/tools.py`):
   tareas y entregas, consultar el calendario, suscripciones (añadir, cambiar,
   borrar), apuntar notas de exámenes (`add_grade` busca la asignatura sin
-  tildes y la crea si no existe), hábitos y energía (`log_habit` busca el
-  hábito por un trozo del nombre; `log_mood`; el contexto lleva los de hoy y,
-  con energía 1-2, la IA es más suave) y titulares del día (`news_headlines`: solo
+  tildes y la crea si no existe), hábitos (`log_habit` busca el hábito por
+  un trozo del nombre; el contexto lleva los de hoy) y titulares del día (`news_headlines`: solo
   titulares). Si Marcos **menciona** algo pendiente ("tengo que…", "tengo
   una entrega el lunes"), la IA lo apunta sola sin que lo pida (lo pidió
   él): con fecha de entrega → entrega (`due_date`); si no, tarea; sin
@@ -171,7 +187,16 @@ falso) sí hay bucles: polling de Telegram, sync de iCloud y SSE en vivo.
   y Telegram no pintan markdown) y fechas como una persona ("el sábado 18").
   El contexto lleva fechas legibles (`human_day` en `prompts.py`) y `tidy()` en
   `runner.py` limpia negritas y fechas ISO por si el modelo se las salta.
-- **Telegram**: `/hoy` (check-in de mañana), `/resumen` (de noche),
+- **Telegram**: **un solo mensaje automático al día** (Marcos se agobiaba
+  con más): el de la mañana. Por la noche solo sale algo el domingo, el
+  resumen semanal (`kind_for` devuelve None las demás noches). El de la
+  mañana es un **plan del día** (`gather` e `INSTRUCTION["morning"]` en
+  `checkin.py`): además de lo de hoy y mañana, ve los exámenes (del
+  calendario) y entregas de los próximos `AHEAD_DAYS` (14), cómo va en cada
+  asignatura (`grade_lines`: media y nota que necesita) y hasta 5 tareas sin
+  fecha, y le propone qué adelantar hoy, cuánto rato y por qué (días que
+  faltan, examen o entrega, sus notas). Así deja de decir siempre "hoy no
+  tienes nada". `/hoy` (check-in de mañana), `/resumen` (de noche),
   `/semana`, `/noticias` y `/tareas` (lo pendiente tal cual, entregas
   primero y vencidas en rojo; sin IA, así que no gasta cuota: `_tasks_reply`).
   La conversación guardada (`chatlog`) de hace más de 30 días se borra sola
@@ -191,14 +216,16 @@ falso) sí hay bucles: polling de Telegram, sync de iCloud y SSE en vivo.
   (hasta el domingo siguiente), exámenes, entregas y tareas planificadas. Hay botones fijos bajo el cuadro de escribir
   (`KEYBOARD`/`BUTTONS` en `telegram.py`, van en cada mensaje a Marcos) y el
   menú "/" de Telegram (`COMMANDS`; el cron lo registra con `setMyCommands`
-  cuando cambia `COMMANDS_VERSION`). Tras cada check-in (`/hoy`, `/resumen` y
-  los automáticos) llega un mensaje con **botones de hábitos** (`habit_prompt`):
-  por la mañana los de `ask=morning` y la energía 1-5; por la noche el resto.
-  Cada botón lleva `h:<id>:<día>` o `m:<1-5>:<día>`; al tocarlo se apunta, se
-  pone el ✅ (`editMessageReplyMarkup`) y queda una nota en el historial para la
-  IA; si la energía baja a 1-2, la IA le contesta. Los toques llegan como
-  `callback_query`: el cron amplía una vez el webhook (`ensure_updates`). El
-  resumen del domingo incluye anillos cerrados, rachas y energía media.
+  cuando cambia `COMMANDS_VERSION`). Cada check-in (`/hoy`, `/resumen` y
+  los automáticos) lleva **pegados en el mismo mensaje** los **botones de
+  hábitos** (`habit_prompt`) con una frase para tocarlos: por la mañana los de
+  `ask=morning` (el sueño); por la noche los de `evening` (si hay). Nunca en
+  un mensaje aparte (eso era lo de "de dos en dos"). Cada botón lleva
+  `h:<id>:<día>`; al tocarlo se apunta, se pone el ✅ (`editMessageReplyMarkup`)
+  y queda una nota en el historial para la IA. Los de energía de mensajes
+  viejos (`m:…`) contestan "Ese botón ya no vale" y desaparecen. Los toques
+  llegan como `callback_query`: el cron amplía una vez el webhook
+  (`ensure_updates`). El resumen del domingo incluye anillos cerrados y rachas.
 - Menú lateral: áreas con apartados (`SECTIONS` en `components/Menu/Menu.tsx`).
   Marcos reordena las
   áreas en Ajustes (`Settings/MenuOrder.tsx`); Inicio arriba y General abajo

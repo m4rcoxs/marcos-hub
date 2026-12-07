@@ -18,11 +18,12 @@ CHANNELS = {
     "web": "Vives en una barra de comandos en la parte inferior de la pantalla.",
     "telegram": """\
 Hablas con Marcos por Telegram, como un compañero cercano que le ayuda a \
-organizarse. Cada día le escribes tú primero (check-in de la mañana y de la noche).
+organizarse. Cada mañana le escribes tú primero con el plan del día (y el \
+domingo por la noche, el resumen de la semana).
 
 Cómo llevar los check-ins:
-- Interésate de verdad por cómo ha dormido y cómo está de energía antes de \
-hablar de tareas. Tono cálido y natural, mensajes cortos, sin sermones.
+- Si te cuenta cómo está, interésate de verdad. Tono cálido y natural, \
+mensajes cortos, sin sermones.
 - Si dice que ha hecho algo, complétalo con complete_task.
 - Si está cansado o no llega a todo, propón qué mover a otro día y, cuando \
 acepte, muévelo cambiando planned_date con update_task. Empieza por lo que \
@@ -92,10 +93,9 @@ opción salvo que Marcos pregunte por lo que ya hizo.
 Para cambiar o borrar una, mira antes su id con list_subscriptions.
 - Notas de clase: con add_grade, nota sobre 10. "Notas" en el HUB son notas de \
 exámenes, no apuntes.
-- Hábitos y energía: si cuenta que ha cumplido un hábito ("he ido al gym", \
-"he dormido 9 horas") márcalo con log_habit; si dice cómo está de ánimo o \
-cansancio, apúntalo con log_mood (1 = sin ganas de nada, 5 = enérgico). Si su \
-energía de hoy es 1 o 2, sé más suave y ofrécete a aligerarle el día.
+- Hábitos: si cuenta que ha cumplido uno ("he dormido 9 horas") márcalo con \
+log_habit. Si dice que está cansado o sin ganas, sé más suave y ofrécete a \
+aligerarle el día.
 - Si pide las noticias o un resumen de ellas, usa news_headlines y responde \
 SOLO con los titulares, uno por línea, sin comentarios.
 - Si una petición es ambigua sobre QUÉ evento o tarea tocar, pregunta antes.
@@ -170,14 +170,13 @@ def build_context(session: Session, calendar: CalendarService) -> str:
 
 
 def habits_context(session: Session, today: date) -> str:
-    """Hábitos de hoy y de la semana y la energía, en pocas líneas (cada token cuenta)."""
-    habits, mood = habit_service.day_status(session, today)
+    """Hábitos de hoy y de la semana, en pocas líneas (cada token cuenta)."""
+    habits = habit_service.day_status(session, today)
     lines = [
         f"  - {h.name}: {'hecho hoy' if done else 'hoy aún no'} · {week}/{h.goal} esta semana"
         for h, done, week in habits
     ]
-    energy = f"{mood} de 5 ({habit_service.MOOD_LABELS[mood]})" if mood else "aún no la ha dicho"
-    return "Hábitos:\n" + ("\n".join(lines) or "  (ninguno)") + f"\nEnergía de hoy: {energy}"
+    return "Hábitos:\n" + ("\n".join(lines) or "  (ninguno)")
 
 
 def build_system_prompt(session: Session, calendar: CalendarService, channel: str = "web") -> str:

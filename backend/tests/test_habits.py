@@ -1,4 +1,4 @@
-"""Hábitos y energía: la API de la web, el asistente y los botones de Telegram."""
+"""Hábitos: la API de la web, los pasos del iPhone, el asistente y los botones de Telegram."""
 
 import asyncio
 from datetime import timedelta
@@ -15,8 +15,7 @@ from app.timeutil import now_local
 
 
 def _reset(client):
-    """La BD de pruebas es compartida: cada test parte de los hábitos iniciales, sin días ni energía."""
-    today = now_local().date()
+    """La BD de pruebas es compartida: cada test parte de los mismos hábitos, sin días."""
     for h in client.get("/api/habits").json()["habits"]:
         client.delete(f"/api/habits/{h['id']}")
     for h in [
@@ -25,8 +24,6 @@ def _reset(client):
         {"name": "Leer", "color": "orange", "goal": 5},
     ]:
         client.post("/api/habits", json=h)
-    for back in range(14):
-        client.put(f"/api/habits/mood/{today - timedelta(days=back)}", json={"value": None})
     return {h["name"]: h for h in client.get("/api/habits").json()["habits"]}
 
 
@@ -58,14 +55,33 @@ def test_mark_days_week_and_streak(client):
     assert future.status_code == 400
 
 
-def test_mood_from_1_to_5(client):
-    _reset(client)
+def test_steps_from_the_iphone_mark_the_steps_habit(client, monkeypatch):
+    from app.config import get_settings
+
+    habits = _reset(client)
     today = now_local().date()
-    summary = client.put(f"/api/habits/mood/{today}", json={"value": 4}).json()
-    assert summary["mood"][today.isoformat()] == 4 and summary["mood_average"] == 4
-    assert client.put(f"/api/habits/mood/{today}", json={"value": 6}).status_code == 422
-    summary = client.put(f"/api/habits/mood/{today}", json={"value": None}).json()
-    assert today.isoformat() not in summary["mood"]
+    url = "/api/health/steps"
+    assert client.post(url, json={"steps": 12000}).status_code == 404  # sin HEALTH_SECRET, apagado
+
+    monkeypatch.setattr(get_settings(), "health_secret", "pas0s")
+    assert client.post(url, json={"steps": 12000}).status_code == 403
+    auth = {"Authorization": "Bearer pas0s"}
+
+    # Sin hábito de pasos, se crea; con menos de 10.000 no se marca.
+    assert "10.000 pasos" not in habits
+    result = client.post(url, json={"steps": "8432,0".replace(",", ".")}, headers=auth).json()
+    assert result == {"habit": "10.000 pasos", "day": today.isoformat(), "steps": 8432, "done": False}
+    result = client.post(url, json={"steps": 10250.4}, headers=auth).json()
+    assert result["done"] and result["steps"] == 10250
+    # Más tarde con menos pasos (otro conteo) no lo desmarca.
+    assert client.post(url, json={"steps": 50}, headers=auth).json()["done"]
+
+    yesterday = today - timedelta(days=1)
+    client.post(url, json={"steps": 11000, "day": yesterday.isoformat()}, headers=auth)
+    steps = next(h for h in client.get("/api/habits").json()["habits"] if h["ask"] == "health")
+    assert steps["streak"] == 2
+    future = client.post(url, json={"steps": 11000, "day": (today + timedelta(days=1)).isoformat()}, headers=auth)
+    assert future.status_code == 400
 
 
 def test_edit_delete_and_undo_keeps_history(client):
@@ -93,39 +109,36 @@ def test_edit_delete_and_undo_keeps_history(client):
     assert gym["days"] == [today.isoformat()] and gym["goal"] == 4
 
 
-def test_assistant_logs_habits_and_mood(client):
+def test_assistant_logs_habits(client):
     _reset(client)
     tools = ToolExecutor(get_calendar_service())
     today = now_local().date().isoformat()
 
     result = asyncio.run(tools.execute("log_habit", {"habit": "deporte"}))
     assert result["ok"] and result["habit"] == "Hacer deporte" and result["done"]
-    assert asyncio.run(tools.execute("log_mood", {"value": 2}))["ok"]
-    assert not asyncio.run(tools.execute("log_mood", {"value": 9}))["ok"]
+    assert not asyncio.run(tools.execute("log_mood", {"value": 2}))["ok"]  # la energía ya no se apunta
     assert not asyncio.run(tools.execute("log_habit", {"habit": "tocar la guitarra"}))["ok"]
 
     summary = client.get("/api/habits").json()
     assert today in next(h for h in summary["habits"] if h["name"] == "Hacer deporte")["days"]
-    assert summary["mood"][today] == 2
+    assert "mood" not in summary
 
     # Y la IA lo ve en su contexto.
     from app.agent.prompts import build_context
 
     with Session(engine) as session:
         context = build_context(session, get_calendar_service())
-    assert "Hacer deporte: hecho hoy" in context and "Energía de hoy: 2 de 5" in context
+    assert "Hacer deporte: hecho hoy" in context and "Energía" not in context
 
 
 def test_weekly_summary_counts_rings(client):
     habits = _reset(client)
     today = now_local().date()
     client.put(f"/api/habits/{habits['Leer']['id']}/days/{today}", json={"done": True})
-    client.put(f"/api/habits/mood/{today}", json={"value": 3})
     with Session(engine) as session:
         week = checkin.gather_week(session, get_calendar_service())
     assert any(line.startswith("Leer: 1 de 5") for line in week.habits)
-    assert week.mood_average == 3
-    assert "Energía media" in checkin.week_fallback(week)
+    assert "Energía" not in checkin.week_fallback(week)
 
 
 # ── Telegram ────────────────────────────────────────────────────────
@@ -150,15 +163,14 @@ def _tap(bot, data: str, markup: dict, chat_id: int = 42):
     asyncio.run(bot.handle_update({"update_id": 1, "callback_query": query}))
 
 
-def test_morning_buttons_for_sleep_and_energy(client):
+def test_morning_buttons_only_for_sleep(client):
     habits = _reset(client)
+    client.post("/api/habits", json={"name": "10.000 pasos", "ask": "health"})
     today = now_local().date()
     text, markup = habit_prompt("morning", today)
-    rows = markup["inline_keyboard"]
-    # Solo los hábitos de la mañana (el sueño) y una fila con la energía del 1 al 5.
-    assert [b["text"] for b in rows[0]] == ["⬜️ Dormir más de 8 horas"]
-    assert [b["callback_data"] for b in rows[-1]] == [f"m:{v}:{today}" for v in range(1, 6)]
-    assert "1 (no tengo ganas de nada)" in text and "5 (enérgico)" in text
+    # Solo los hábitos de la mañana (el sueño): ni energía ni los que marca Salud.
+    assert markup["inline_keyboard"] == [[{"text": "⬜️ Dormir más de 8 horas", "callback_data": f"h:{habits['Dormir más de 8 horas']['id']}:{today}"}]]
+    assert "Dormir más de 8 horas" in text and "energía" not in text
 
     evening = habit_prompt("evening", today)[1]["inline_keyboard"]
     assert [r[0]["text"] for r in evening] == ["⬜️ Hacer deporte", "⬜️ Leer"]
@@ -168,31 +180,35 @@ def test_morning_buttons_for_sleep_and_energy(client):
     edited = next(p for m, p in calls if m == "editMessageReplyMarkup")
     assert edited["reply_markup"]["inline_keyboard"][0][0]["text"] == "✅ Dormir más de 8 horas"
     assert today.isoformat() in client.get("/api/habits").json()["habits"][0]["days"]
-
-    calls.clear()
-    _tap(bot, f"m:4:{today}", markup)
-    edited = next(p for m, p in calls if m == "editMessageReplyMarkup")
-    assert [b["text"] for b in edited["reply_markup"]["inline_keyboard"][-1]][3] == "✅ 4"
-    assert client.get("/api/habits").json()["mood"][today.isoformat()] == 4
-    assert not [p for m, p in calls if m == "sendMessage"]  # con 4 no hace falta decir nada
+    assert not [p for m, p in calls if m == "sendMessage"]
 
 
-def test_low_energy_gets_a_gentle_answer_and_strangers_are_ignored(client):
-    _reset(client)
+def test_old_energy_buttons_disappear_and_strangers_are_ignored(client):
+    habits = _reset(client)
     today = now_local().date()
-    markup = habit_prompt("morning", today)[1]
+    sleep = f"h:{habits['Dormir más de 8 horas']['id']}:{today}"
+    old = {"inline_keyboard": [[{"text": "⬜️ Dormir", "callback_data": sleep}], [{"text": f"{v}", "callback_data": f"m:{v}:{today}"} for v in range(1, 6)]]}
 
     bot, calls = _bot()
-    _tap(bot, f"m:2:{today}", markup, chat_id=999)
+    _tap(bot, f"m:2:{today}", old, chat_id=999)
     assert calls == []
 
-    _tap(bot, f"m:2:{today}", markup)
-    sent = [p["text"] for m, p in calls if m == "sendMessage"]
-    assert sent and "día flojo" in sent[0]
-    # Volver a pulsar lo mismo no repite el mensaje.
-    calls.clear()
-    _tap(bot, f"m:2:{today}", markup)
+    _tap(bot, f"m:2:{today}", old)
+    answer = next(p for m, p in calls if m == "answerCallbackQuery")
+    assert answer["text"] == "Ese botón ya no vale."
+    edited = next(p for m, p in calls if m == "editMessageReplyMarkup")
+    assert [[b["callback_data"] for b in row] for row in edited["reply_markup"]["inline_keyboard"]] == [[sleep]]
     assert not [p for m, p in calls if m == "sendMessage"]
+
+
+def test_checkin_and_buttons_go_in_one_message(client):
+    _reset(client)
+    bot, calls = _bot()
+    asyncio.run(bot.send_checkin("morning", habits="morning"))
+    sent = [p for m, p in calls if m == "sendMessage"]
+    assert len(sent) == 1
+    assert "Buenos días" in sent[0]["text"] and "Toca «Dormir más de 8 horas»" in sent[0]["text"]
+    assert sent[0]["reply_markup"]["inline_keyboard"][0][0]["text"] == "⬜️ Dormir más de 8 horas"
 
 
 def test_webhook_learns_to_receive_button_taps_once(client):

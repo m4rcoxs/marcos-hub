@@ -13,7 +13,7 @@ from app.services.habit_service import HabitNotFound, HabitRuleError
 router = APIRouter(prefix="/api/habits", tags=["habits"])
 
 Color = Literal["orange", "green", "purple", "pink", "yellow"]
-Ask = Literal["morning", "evening"]
+Ask = Literal["morning", "evening", "health"]  # health = lo marcan los pasos del iPhone
 
 
 class HabitOut(BaseModel):
@@ -30,8 +30,6 @@ class SummaryOut(BaseModel):
     today: date
     week_start: date
     habits: list[HabitOut]
-    mood: dict[date, int]
-    mood_average: float | None
 
 
 class DeletedHabit(BaseModel):
@@ -63,10 +61,6 @@ class HabitUpdate(BaseModel):
 
 class DayIn(BaseModel):
     done: bool
-
-
-class MoodIn(BaseModel):
-    value: int | None = Field(ge=1, le=5)
 
 
 def _error(exc: Exception) -> HTTPException:
@@ -116,14 +110,5 @@ def set_day(habit_id: int, day: date, body: DayIn, week: date | None = None, ses
     try:
         habit_service.set_done(session, habit_id, day, body.done)
     except (HabitNotFound, HabitRuleError) as exc:
-        raise _error(exc) from exc
-    return habit_service.summary(session, week)
-
-
-@router.put("/mood/{day}", response_model=SummaryOut)
-def set_mood(day: date, body: MoodIn, week: date | None = None, session: Session = Depends(get_session)):
-    try:
-        habit_service.set_mood(session, day, body.value)
-    except HabitRuleError as exc:
         raise _error(exc) from exc
     return habit_service.summary(session, week)

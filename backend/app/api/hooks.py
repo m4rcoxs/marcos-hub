@@ -1,17 +1,23 @@
-"""Entradas que no vienen del navegador: el webhook de Telegram y el cron de
-los check-ins. No usan la sesión de la app; cada una trae su propio secreto."""
+"""Entradas que no vienen del navegador: el webhook de Telegram, el cron de
+los check-ins y los pasos que manda el atajo del iPhone. No usan la sesión de
+la app; cada una trae su propio secreto."""
 
 import asyncio
 import hmac
 import logging
+from datetime import date
 
 from fastapi import APIRouter, HTTPException, Request
+from pydantic import BaseModel, Field
+from sqlmodel import Session
 
 from app.auth import bearer_ok
 from app.config import get_settings
+from app.db import engine
 from app.kv import kv_get, kv_set
 from app.runtime import get_news_llm, get_telegram
-from app.services import news_service
+from app.services import habit_service, news_service
+from app.services.habit_service import HabitRuleError
 from app.services.calendar_service import get_calendar_service
 
 log = logging.getLogger(__name__)
@@ -75,3 +81,25 @@ async def cron_tick(request: Request):
             log.exception("Telegram: no se pudo registrar el menú de comandos")
     sent = await bot.run_due_checkins() if bot else []
     return {"ok": True, "sent": sent, "news": news}
+
+
+class StepsIn(BaseModel):
+    # Atajos manda los números con decimales ("8432,0") o como texto: se aceptan y se redondean.
+    steps: float = Field(ge=0, le=500_000)
+    day: date | None = None  # sin él, hoy (hora de España)
+
+
+@router.post("/api/health/steps")
+def health_steps(body: StepsIn, request: Request):
+    """Los pasos del día desde la app Salud del iPhone (un atajo que Marcos
+    tiene programado cada noche). Con 10.000 o más, marca el hábito de pasos."""
+    secret = get_settings().health_secret
+    if not secret:
+        raise HTTPException(404)
+    if not bearer_ok(request, secret):
+        raise HTTPException(403)
+    with Session(engine) as session:
+        try:
+            return habit_service.record_steps(session, body.day or habit_service.today(), round(body.steps))
+        except HabitRuleError as exc:
+            raise HTTPException(400, str(exc)) from exc

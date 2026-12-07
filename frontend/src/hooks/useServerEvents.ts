@@ -3,7 +3,7 @@ import { useEffect } from "react";
 
 const POLL_MS = 30_000;
 // Lo que puede cambiar desde fuera de la web: el asistente, Telegram (hábitos
-// y energía con sus botones) o iCloud.
+// con sus botones), el atajo de pasos del iPhone o iCloud.
 const POLLED = ["tasks", "events", "subscriptions", "school", "habits"];
 
 /** Mantiene la UI al día con lo que cambian la IA, Telegram o iCloud.

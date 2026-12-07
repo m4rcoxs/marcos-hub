@@ -12,7 +12,7 @@ export const useHabits = (week: string) =>
 
 type Changes = Partial<Pick<Habit, "name" | "color" | "goal" | "ask">>;
 
-/** Marcar días y la energía se ve al instante; cada respuesta trae la semana
+/** Marcar días se ve al instante; cada respuesta trae la semana
  *  recalculada por el servidor (rachas incluidas). Si se toca varias veces
  *  seguidas, solo la última respuesta sustituye a lo que hay: una anterior
  *  que llegara tarde desharía en pantalla lo tocado después. */
@@ -42,17 +42,6 @@ export function useHabitActions(week: string) {
       patchHabit(id, (h) => ({ ...h, days: done ? [...h.days, day].sort() : h.days.filter((d) => d !== day) })),
     ...settle,
   });
-  const setMood = useMutation({
-    mutationFn: ({ day, value }: { day: string; value: number | null }) => api.setMood(day, value, week),
-    onMutate: ({ day, value }) =>
-      patch((d) => {
-        const mood = { ...d.mood };
-        if (value === null) delete mood[day];
-        else mood[day] = value;
-        return { ...d, mood };
-      }),
-    ...settle,
-  });
   const remove = useMutation({
     mutationFn: (id: number) => api.deleteHabit(id, week),
     onMutate: (id) => patch((d) => ({ ...d, habits: d.habits.filter((h) => h.id !== id) })),
@@ -70,5 +59,5 @@ export function useHabitActions(week: string) {
     onError: settle.onError,
   });
 
-  return { add, edit, toggleDay, setMood, remove };
+  return { add, edit, toggleDay, remove };
 }

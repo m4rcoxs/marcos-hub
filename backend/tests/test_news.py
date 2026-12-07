@@ -221,13 +221,13 @@ def test_morning_checkin_ends_with_the_web_link_not_headlines(client, monkeypatc
     items = [{"title": "Titular A", "source": "El País"}, {"title": "Titular B", "source": "Marca"}]
     kv_set(news_service.DIGEST_KEY, json.dumps({"date": now_local().date().isoformat(), "items": items}))
     asyncio.run(bot.handle_update(update("/hoy")))
-    text = sent[-2][1]  # el último mensaje son los botones de hábitos
+    text = sent[-1][1]
     # Los titulares van solo en el botón de Noticias; la mañana acaba con el enlace.
     assert "Titular A" not in text
     assert text.endswith("🔗 Abre el HUB: https://marcos-hub-rho.vercel.app")
 
     asyncio.run(bot.handle_update(update("/resumen")))
-    assert "Abre el HUB" not in sent[-2][1]  # el de la noche no lo lleva, que ya es largo
+    assert "Abre el HUB" not in sent[-1][1]  # el de la noche no lo lleva, que ya es largo
 
 
 def test_noticias_command_sends_latest_headlines(client):

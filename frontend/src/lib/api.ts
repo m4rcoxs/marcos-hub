@@ -127,8 +127,6 @@ export const api = {
     request<HabitWeek & { deleted: NewHabit }>(`/api/habits/${id}?week=${week}`, { method: "DELETE" }),
   setHabitDay: (id: number, day: string, done: boolean, week: string) =>
     request<HabitWeek>(`/api/habits/${id}/days/${day}?week=${week}`, { method: "PUT", body: json({ done }) }),
-  setMood: (day: string, value: number | null, week: string) =>
-    request<HabitWeek>(`/api/habits/mood/${day}?week=${week}`, { method: "PUT", body: json({ value }) }),
 
   // ── Proyectos ── (solo la web: ni el asistente ni Telegram los ven)
   listProjects: () => request<Project[]>("/api/projects"),

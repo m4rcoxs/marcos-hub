@@ -65,6 +65,8 @@ class Settings(BaseSettings):
     checkin_evening: str = "21:00"
     # Protege /api/cron/tick, que es quien dispara los check-ins en serverless.
     cron_secret: str = ""
+    # Lo lleva el atajo del iPhone que manda los pasos de la app Salud (/api/health/steps).
+    health_secret: str = ""
 
     @field_validator("llm_provider")
     @classmethod

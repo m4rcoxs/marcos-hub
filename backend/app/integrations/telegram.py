@@ -46,7 +46,8 @@ HELP = (
     "tareas, suscripciones y notas, o usa los botones de abajo:\n\n"
     "☀️ Hoy – check-in de la mañana ahora\n🌙 Resumen – check-in de la noche ahora\n"
     "📰 Noticias – los titulares de hoy\n\n"
-    "Los domingos por la noche te mando el resumen de la semana; pídelo cuando "
+    "Te escribo yo cada mañana con el plan del día y los domingos por la noche "
+    "con el resumen de la semana; pídelo cuando "
     "quieras con /semana. Con /tareas ves de un vistazo todo lo pendiente."
 )
 
@@ -74,7 +75,7 @@ COMMANDS_VERSION = "3"
 COMMANDS_KEY = "telegram.commands_version"
 
 # Lo que Telegram envía al bot: mensajes y los toques en botones de un mensaje
-# (los de hábitos y energía). Si cambia, el cron vuelve a configurar el webhook.
+# (los de hábitos). Si cambia, el cron vuelve a configurar el webhook.
 ALLOWED_UPDATES = ["message", "callback_query"]
 UPDATES_KEY = "telegram.allowed_updates"
 
@@ -84,9 +85,6 @@ UPDATES_KEY = "telegram.allowed_updates"
 MAX_VOICE_SECONDS = 300
 VOICE_MARK = "🎙️ "
 HEARD_LIMIT = 300  # lo entendido que se le enseña antes de la respuesta
-
-# Botones de energía bajo el check-in de la mañana: 1 = sin ganas de nada, 5 = enérgico.
-MOOD_EMOJI = {1: "😩", 2: "😕", 3: "😐", 4: "🙂", 5: "⚡️"}
 
 
 class TelegramError(Exception):
@@ -219,8 +217,11 @@ class TelegramBot:
             today = now.date().isoformat()
             if await asyncio.to_thread(kv_get, key) == today:
                 continue
+            actual = checkin.kind_for(kind, now.date())
+            if actual is None:  # entre semana no sale nada por la noche
+                continue
             try:
-                await self.send_checkin(checkin.kind_for(kind, now.date()), habits=kind)
+                await self.send_checkin(actual, habits=kind)
                 await asyncio.to_thread(kv_set, key, today)
                 sent.append(kind)
                 await asyncio.to_thread(prune_log)
@@ -285,41 +286,40 @@ class TelegramBot:
             await self._reply(await asyncio.to_thread(_log_recent))
 
     async def send_checkin(self, kind: str, habits: str | None = None) -> None:
-        """`habits` = "morning" o "evening": después del check-in llega el
-        mensaje con los botones de los hábitos de ese momento (y, por la
-        mañana, los de la energía)."""
+        """`habits` = "morning" o "evening": los botones de los hábitos de ese
+        momento van pegados al mismo mensaje (Marcos no quiere recibirlos
+        aparte: dos mensajes seguidos le abrumaban)."""
         facts, fallback = await asyncio.to_thread(self._compose, kind)
         text = None
         if self._llm is not None:
             instruction = checkin.INSTRUCTION[kind].format(facts=facts)
             text = await self._ask([{"role": "user", "content": instruction}])
         text = text or fallback
+        prompt = None
+        if habits:
+            try:  # sin botones, el check-in sale igual
+                prompt = await asyncio.to_thread(habit_prompt, habits, now_local().date())
+            except Exception:  # noqa: BLE001
+                log.exception("Telegram: no se pudieron preparar los botones de hábitos")
+        if prompt:
+            text += "\n\n" + prompt[0]
         if kind == "morning":
             # Solo el de la mañana: el de la noche ya es largo de por sí.
             text += self._web_link()
-        await self.send(text)
+        await self.send(text, markup=prompt[1] if prompt else None)
         await asyncio.to_thread(_log_add, "user", checkin.TRIGGER[kind])
         await asyncio.to_thread(_log_add, "assistant", text)
-        if habits:
-            # El check-in ya ha salido: si fallan los botones, que no se dé por
-            # no enviado (el cron lo repetiría entero a los diez minutos).
-            try:
-                prompt = await asyncio.to_thread(habit_prompt, habits, now_local().date())
-                if prompt:
-                    await self.send(prompt[0], markup=prompt[1])
-            except Exception:  # noqa: BLE001
-                log.exception("Telegram: no se pudieron enviar los botones de hábitos")
 
     async def handle_button(self, query: dict) -> None:
-        """Un toque en los botones de hábitos o de energía: lo apunta, pone el
-        ✅ en el botón y lo deja en el historial para que la IA lo sepa."""
+        """Un toque en los botones de hábitos: lo apunta, pone el ✅ en el
+        botón y lo deja en el historial para que la IA lo sepa."""
         message = query.get("message") or {}
         sender = str((message.get("chat") or {}).get("id", ""))
         if not self.chat_id or sender != self.chat_id:
             return
-        note, low = None, False
+        note = None
         try:
-            notice, note, low = await asyncio.to_thread(apply_button, query.get("data") or "")
+            notice, note = await asyncio.to_thread(apply_button, query.get("data") or "")
         except HabitNotFound:
             notice = "Ese hábito ya no existe."
         except HabitRuleError as exc:
@@ -340,12 +340,6 @@ class TelegramBot:
             pass  # p. ej. "message is not modified" si no ha cambiado nada
         if note:
             await asyncio.to_thread(_log_add, "user", note)
-        if low:
-            # Día flojo: que la IA le conteste con lo que tiene hoy delante.
-            if self._llm is not None:
-                await self._reply(await asyncio.to_thread(_log_recent))
-            else:
-                await self.send(LOW_MOOD)
 
     async def handle_voice(self, voice: dict) -> None:
         """Una nota de voz: se pasa a texto y se contesta como si la hubiera
@@ -436,90 +430,80 @@ class TelegramBot:
             return checkin.compose(kind, session, self._calendar)
 
 
-# ── Botones de hábitos y energía ───────────────────────────────────
-# Cada botón lleva su acción y su día: "h:<id hábito>:<día>" o "m:<1-5>:<día>".
-# Así, tocar mañana un botón del mensaje de hoy sigue apuntándolo en hoy.
-LOW_MOOD = "Vaya, día flojo. Si quieres, dime y muevo algo de hoy a otro día para que vayas más ligero."
+# ── Botones de hábitos ─────────────────────────────────────────────
+# Cada botón lleva su hábito y su día: "h:<id hábito>:<día>". Así, tocar
+# mañana un botón del mensaje de hoy sigue apuntándolo en hoy. (Los de
+# energía, "m:…", se quitaron: en mensajes viejos desaparecen al tocarlos.)
 
 
 def habit_prompt(when: str, day: date) -> tuple[str, dict] | None:
-    """(texto, botones) del mensaje que sigue al check-in de `when`: los
-    hábitos que se preguntan entonces y, por la mañana, la energía."""
+    """(frase, botones) que se pegan al check-in de `when`: los hábitos que
+    se preguntan entonces. Los de Salud (pasos) se marcan solos."""
     stamp = day.isoformat()
     with Session(engine) as session:
         habits = [h for h in habit_service.list_habits(session) if h.ask == when]
         rows = [[_button(session, f"h:{h.id}:{stamp}")] for h in habits]
-        if when == "morning":
-            rows.append([_button(session, f"m:{value}:{stamp}") for value in MOOD_EMOJI])
     if not rows:
         return None
-    if when == "morning":
-        lines = ["Antes de empezar el día:"]
-        if len(habits) == 1:
-            lines.append(f"• Toca «{habits[0].name}» si es que sí.")
-        elif habits:
-            lines.append("• Toca los hábitos que ya hayas cumplido.")
-        lines.append("• ¿Cómo vas de energía? Del 1 (no tengo ganas de nada) al 5 (enérgico).")
-        text = "\n".join(lines)
+    if len(habits) == 1:
+        text = f"⭕️ Toca «{habits[0].name}» abajo si ya lo has cumplido."
     else:
-        text = "⭕️ ¿Qué hábitos has cumplido hoy? Toca para marcarlos."
+        text = "⭕️ Toca abajo los hábitos que ya hayas cumplido."
     return text, {"inline_keyboard": rows}
 
 
-def _parse(data: str) -> tuple[str, int, date]:
+def _parse(data: str) -> tuple[int, date]:
     kind, value, day = data.split(":")
-    if kind not in ("h", "m"):
+    if kind != "h":
         raise ValueError(data)
-    return kind, int(value), date.fromisoformat(day)
+    return int(value), date.fromisoformat(day)
 
 
 def _button(session: Session, data: str) -> dict:
-    kind, value, day = _parse(data)
-    if kind == "h":
-        habit = session.get(Habit, value)
-        if habit is None:
-            text = "Hábito borrado"
-        else:
-            text = ("✅ " if habit_service.is_done(session, value, day) else "⬜️ ") + habit.name
+    habit_id, day = _parse(data)
+    habit = session.get(Habit, habit_id)
+    if habit is None:
+        text = "Hábito borrado"
     else:
-        text = "✅ " + str(value) if habit_service.mood_of(session, day) == value else f"{value} {MOOD_EMOJI[value]}"
+        text = ("✅ " if habit_service.is_done(session, habit_id, day) else "⬜️ ") + habit.name
     return {"text": text, "callback_data": data}
 
 
+def _valid(data: str) -> bool:
+    try:
+        _parse(data)
+    except ValueError:
+        return False
+    return True
+
+
 def refresh_markup(markup: dict) -> dict:
-    """Los mismos botones del mensaje con su estado actual (✅ o no)."""
+    """Los mismos botones del mensaje con su estado actual (✅ o no). Los que
+    ya no valen (los de energía de mensajes viejos) se quitan."""
     with Session(engine) as session:
-        return {
-            "inline_keyboard": [
-                [_button(session, b["callback_data"]) if b.get("callback_data") else b for b in row]
-                for row in markup.get("inline_keyboard") or []
-            ]
-        }
+        rows = [
+            [_button(session, b["callback_data"]) if b.get("callback_data") else b for b in row
+             if not b.get("callback_data") or _valid(b["callback_data"])]
+            for row in markup.get("inline_keyboard") or []
+        ]
+    return {"inline_keyboard": [row for row in rows if row]}
 
 
-def apply_button(data: str) -> tuple[str, str | None, bool]:
-    """Apunta lo pulsado. Devuelve (aviso corto para Telegram, nota para el
-    historial o None si no cambia nada, si la energía acaba de bajar a 1-2 hoy)."""
-    kind, value, day = _parse(data)
+def apply_button(data: str) -> tuple[str, str | None]:
+    """Apunta lo pulsado. Devuelve (aviso corto para Telegram, nota para el historial)."""
+    habit_id, day = _parse(data)
     today = habit_service.today()
     when = "" if day == today else f" ({human_day(day, today)})"
     with Session(engine) as session:
-        if kind == "h":
-            habit = session.get(Habit, value)
-            if habit is None:
-                raise HabitNotFound(str(value))
-            done = not habit_service.is_done(session, value, day)
-            habit_service.set_done(session, value, day, done)
-            if done:
-                return f"✅ {habit.name}", f"(he marcado en los botones{when}: {habit.name} ✅)", False
-            return f"{habit.name}: desmarcado", f"(he desmarcado{when}: {habit.name})", False
-        before = habit_service.mood_of(session, day)
-        habit_service.set_mood(session, day, value)
-    label = habit_service.MOOD_LABELS[value]
-    if before == value:
-        return f"Energía: {value} de 5", None, False
-    low = value <= 2 and (before is None or before > 2) and day == today
-    return f"Energía: {value} de 5", f"(mi energía{when}: {value} de 5, {label})", low
+        habit = session.get(Habit, habit_id)
+        if habit is None:
+            raise HabitNotFound(str(habit_id))
+        name = habit.name  # antes del commit, que la deja caducada
+        done = not habit_service.is_done(session, habit_id, day)
+        habit_service.set_done(session, habit_id, day, done)
+    if done:
+        return f"✅ {name}", f"(he marcado en los botones{when}: {name} ✅)"
+    return f"{name}: desmarcado", f"(he desmarcado{when}: {name})"
 
 
 def _news_reply() -> str:

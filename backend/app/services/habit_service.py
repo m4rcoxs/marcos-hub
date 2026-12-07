@@ -1,8 +1,12 @@
-"""Hábitos (anillos que se cierran al cumplirlos `goal` días de la semana) y
-la energía/ánimo de cada día, del 1 al 5.
+"""Hábitos: anillos que se cierran al cumplirlos `goal` días de la semana.
 
 Lo usan la sección Hábitos de la web, el asistente y los check-ins de
-Telegram, que preguntan cada hábito en su momento (`ask`)."""
+Telegram, que preguntan cada hábito en su momento (`ask`). Los de
+`ask="health"` no se preguntan: los marca solo un atajo del iPhone con los
+pasos de la app Salud (`record_steps`).
+
+La energía del día (tabla `mood`) se dejó de preguntar en diciembre de 2026:
+Marcos no la usaba. Sus datos se quedan en la base de datos."""
 
 import unicodedata
 from datetime import date, timedelta
@@ -12,19 +16,17 @@ from sqlmodel import Session, col, func, select
 
 from app.event_bus import bus
 from app.kv import kv_get, kv_set
-from app.models import TASK_COLORS, Habit, HabitCheck, Mood
+from app.models import TASK_COLORS, Habit, HabitCheck
 from app.timeutil import now_local
 
-ASKS = ("morning", "evening")
-MOOD_MIN, MOOD_MAX = 1, 5
-MOOD_LABELS = {1: "sin ganas de nada", 2: "flojo", 3: "normal", 4: "con energía", 5: "enérgico"}
+ASKS = ("morning", "evening", "health")
+STEPS_GOAL = 10_000  # pasos de un día para dar por cumplido el hábito de pasos
+STEPS_HABIT = {"name": "10.000 pasos", "color": "green", "goal": 5, "ask": "health"}
 
 # Los que aparecen la primera vez. Si Marcos los borra, no vuelven.
 DEFAULTS = [
     {"name": "Dormir más de 8 horas", "color": "purple", "goal": 5, "ask": "morning"},
-    {"name": "Hacer deporte", "color": "green", "goal": 3, "ask": "evening"},
-    {"name": "Leer", "color": "orange", "goal": 5, "ask": "evening"},
-    {"name": "Estudiar", "color": "pink", "goal": 5, "ask": "evening"},
+    STEPS_HABIT,
 ]
 SEEDED_KEY = "habits.seeded"
 
@@ -99,15 +101,13 @@ def streak(days: set[date], until: date) -> int:
 # ── Lectura ─────────────────────────────────────────────────────────
 def summary(session: Session, week: date | None = None) -> dict:
     """La semana (de lunes a domingo) que contiene `week`: cada hábito con los
-    días cumplidos y su racha, y la energía de cada día. Es lo que devuelve
+    días cumplidos y su racha. Es lo que devuelve
     cada ruta, así la interfaz no repite cuentas."""
     now = today()
     start = monday_of(week or now)
     end = start + timedelta(days=6)
     habits = list_habits(session)
     days = _days_by_habit(session)
-    moods = session.exec(select(Mood).where(Mood.day >= start, Mood.day <= end)).all()
-    values = [m.value for m in moods]
     return {
         "today": now.isoformat(),
         "week_start": start.isoformat(),
@@ -123,46 +123,36 @@ def summary(session: Session, week: date | None = None) -> dict:
             }
             for h in habits
         ],
-        "mood": {m.day.isoformat(): m.value for m in moods},
-        "mood_average": round(sum(values) / len(values), 1) if values else None,
     }
 
 
-def day_status(session: Session, day: date) -> tuple[list[tuple[Habit, bool, int]], int | None]:
-    """([(hábito, cumplido ese día, días cumplidos esa semana)], energía del día)
-    para los check-ins y el contexto del asistente."""
+def day_status(session: Session, day: date) -> list[tuple[Habit, bool, int]]:
+    """[(hábito, cumplido ese día, días cumplidos esa semana)] para el
+    contexto del asistente."""
     start = monday_of(day)
     days = _days_by_habit(session, since=start)
     habits = [
         (h, day in days.get(h.id, set()), sum(1 for d in days.get(h.id, set()) if start <= d <= day))
         for h in list_habits(session)
     ]
-    mood = session.get(Mood, day)
-    return habits, mood.value if mood else None
+    return habits
 
 
-def week_report(session: Session, until: date) -> tuple[list[tuple[Habit, int, int]], float | None]:
-    """([(hábito, días cumplidos de lunes a `until`, racha)], energía media)
-    para el resumen del domingo."""
+def week_report(session: Session, until: date) -> list[tuple[Habit, int, int]]:
+    """[(hábito, días cumplidos de lunes a `until`, racha)] para el resumen
+    del domingo."""
     start = monday_of(until)
     days = _days_by_habit(session)
-    report = [
+    return [
         (h, sum(1 for d in days.get(h.id, set()) if start <= d <= until), streak(days.get(h.id, set()), until))
         for h in list_habits(session)
     ]
-    values = session.exec(select(Mood.value).where(Mood.day >= start, Mood.day <= until)).all()
-    return report, (round(sum(values) / len(values), 1) if values else None)
 
 
 def is_done(session: Session, habit_id: int, day: date) -> bool:
     return session.exec(
         select(HabitCheck).where(HabitCheck.habit_id == habit_id, HabitCheck.day == day)
     ).first() is not None
-
-
-def mood_of(session: Session, day: date) -> int | None:
-    mood = session.get(Mood, day)
-    return mood.value if mood else None
 
 
 def find(session: Session, name: str) -> Habit:
@@ -191,7 +181,7 @@ def _check_values(color: str | None = None, goal: int | None = None, ask: str | 
     if goal is not None and not 1 <= goal <= 7:
         raise HabitRuleError("El objetivo va de 1 a 7 días a la semana")
     if ask is not None and ask not in ASKS:
-        raise HabitRuleError("Se pregunta por la mañana (morning) o por la noche (evening)")
+        raise HabitRuleError("Se pregunta por la mañana (morning), por la noche (evening) o lo marca Salud (health)")
 
 
 def create(
@@ -269,21 +259,14 @@ def set_done(session: Session, habit_id: int, day: date, done: bool) -> None:
     _notify()
 
 
-def set_mood(session: Session, day: date, value: int | None) -> None:
-    """`value` None borra la energía de ese día."""
-    if day > today():
-        raise HabitRuleError("No se puede apuntar un día que aún no ha llegado")
-    if value is not None and not MOOD_MIN <= value <= MOOD_MAX:
-        raise HabitRuleError("La energía va del 1 (sin ganas de nada) al 5 (enérgico)")
-    mood = session.get(Mood, day)
-    if value is None:
-        if mood is None:
-            return
-        session.delete(mood)
-    elif mood is None:
-        session.add(Mood(day=day, value=value))
-    else:
-        mood.value = value
-        session.add(mood)
-    session.commit()
-    _notify()
+def record_steps(session: Session, day: date, steps: int) -> dict:
+    """Los pasos de un día, que manda el atajo del iPhone desde la app Salud.
+    Con `STEPS_GOAL` o más, marca el hábito de pasos (si no hay, lo crea).
+    Nunca lo desmarca: el atajo puede llegar antes de acabar el día con menos
+    pasos, y Marcos puede haberlo marcado a mano."""
+    habit = next((h for h in list_habits(session) if h.ask == "health"), None)
+    if habit is None:
+        habit = create(session, **STEPS_HABIT)
+    if steps >= STEPS_GOAL:
+        set_done(session, habit.id, day, True)
+    return {"habit": habit.name, "day": day.isoformat(), "steps": steps, "done": is_done(session, habit.id, day)}

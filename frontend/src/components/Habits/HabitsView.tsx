@@ -1,11 +1,11 @@
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useHabitActions, useHabits } from "../../hooks/useHabits";
 import { useToday } from "../../hooks/useToday";
 import { cn } from "../../lib/cn";
 import { addDays, fmtRange, isoDate, sameDay, startOfWeek } from "../../lib/dates";
 import { TASK_COLORS } from "../../lib/taskDays";
-import type { Habit, HabitAsk, HabitWeek } from "../../lib/types";
+import type { Habit, HabitAsk } from "../../lib/types";
 import { anchorOf, type Anchor } from "../../stores/uiStore";
 import { CheckIcon, ChevronLeft, ChevronRight, TrashIcon, XIcon } from "../icons";
 import { Popover, useConfirmDelete } from "../Popover";
@@ -16,14 +16,7 @@ import { ColorDots } from "../TodoList/ColorDots";
 
 const LETTERS = ["L", "M", "X", "J", "V", "S", "D"];
 const WEEKDAYS = ["lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo"];
-const MOODS = [
-  { value: 1, emoji: "😩", label: "Sin ganas de nada" },
-  { value: 2, emoji: "😕", label: "Flojo" },
-  { value: 3, emoji: "😐", label: "Normal" },
-  { value: 4, emoji: "🙂", label: "Con energía" },
-  { value: 5, emoji: "⚡️", label: "Enérgico" },
-];
-const ASKS: { value: HabitAsk; label: string }[] = [
+const ASKS: { value: Exclude<HabitAsk, "health">; label: string }[] = [
   { value: "morning", label: "Mañana" },
   { value: "evening", label: "Noche" },
 ];
@@ -31,12 +24,11 @@ const GOALS = [1, 2, 3, 4, 5, 6, 7].map((n) => ({ value: String(n), label: Strin
 
 const spring = { type: "spring", bounce: 0, duration: 0.9 } as const;
 const progressOf = (h: Habit) => Math.min(h.days.length / h.goal, 1);
-const decimal = (n: number) => n.toLocaleString("es-ES", { maximumFractionDigits: 1 });
 
 /** Hábitos: cada uno es un anillo, como los de Actividad del Apple Watch, que
  *  se cierra al cumplirlo los días de su objetivo en la semana. Debajo, la
- *  energía de cada día (del 1 al 5) y la lista para marcar los días. Telegram
- *  pregunta lo mismo en los check-ins, así que se rellena solo. */
+ *  lista para marcar los días. Telegram pregunta lo mismo en el check-in y los
+ *  pasos los marca solo un atajo del iPhone, así que se rellena solo. */
 export function HabitsView() {
   const today = useToday();
   const [weekStart, setWeekStart] = useState(() => startOfWeek(today));
@@ -95,10 +87,7 @@ export function HabitsView() {
         </div>
       </div>
 
-      <div className="grid items-start gap-5 lg:grid-cols-2">
-        <RingsCard habits={habits} loading={isLoading} />
-        {data && <EnergyCard data={data} today={today} onSet={(day, value) => actions.setMood.mutate({ day, value })} />}
-      </div>
+      <RingsCard habits={habits} loading={isLoading} />
 
       <section className="card mt-5">
         <h2 className="mb-1 text-[20px] font-bold tracking-tight text-ink">Tus hábitos</h2>
@@ -247,112 +236,6 @@ function RingsCard({ habits, loading }: { habits: Habit[]; loading: boolean }) {
   );
 }
 
-// ── Energía ─────────────────────────────────────────────────────────
-function EnergyCard({
-  data,
-  today,
-  onSet,
-}: {
-  data: HabitWeek;
-  today: Date;
-  onSet: (day: string, value: number | null) => void;
-}) {
-  const start = new Date(`${data.week_start}T00:00:00`);
-  const days = Array.from({ length: 7 }, (_, i) => addDays(start, i));
-  // Se apunta el día elegido: hoy, o el último de la semana si es una pasada.
-  const fallback = days.find((d) => sameDay(d, today)) ?? days[6];
-  const [picked, setPicked] = useState(isoDate(fallback));
-  useEffect(() => setPicked(isoDate(fallback)), [data.week_start]); // eslint-disable-line react-hooks/exhaustive-deps
-  const pickedDate = new Date(`${picked}T00:00:00`);
-  const value = data.mood[picked] ?? null;
-  const question = sameDay(pickedDate, today)
-    ? "¿Cómo vas de energía hoy?"
-    : `¿Cómo fue el ${WEEKDAYS[(pickedDate.getDay() + 6) % 7]} ${pickedDate.getDate()}?`;
-
-  return (
-    <section className="card">
-      <div className="mb-3 flex items-baseline justify-between gap-3">
-        <h2 className="text-[20px] font-bold tracking-tight text-ink">Energía</h2>
-        {data.mood_average !== null && (
-          <span className="text-[13px] font-medium tabular-nums text-muted">Media {decimal(data.mood_average)} de 5</span>
-        )}
-      </div>
-
-      {/* La semana: una barra por día. Tocar un día lo elige para apuntarlo. */}
-      <div className="grid grid-cols-7 gap-1" role="group" aria-label="Energía de la semana">
-        {days.map((day, i) => {
-          const iso = isoDate(day);
-          const v = data.mood[iso];
-          const future = day > today;
-          return (
-            <button
-              key={iso}
-              disabled={future}
-              onClick={() => setPicked(iso)}
-              aria-pressed={iso === picked}
-              aria-label={`${WEEKDAYS[i]} ${day.getDate()}: ${v ? `${v} de 5` : "sin apuntar"}`}
-              className={cn(
-                "flex flex-col items-center gap-1 rounded-xl pb-1.5 pt-2 transition-colors disabled:opacity-35",
-                iso === picked ? "bg-accent-soft" : "pointer-fine:hover:bg-fill/70",
-              )}
-            >
-              <span className="flex h-14 items-end">
-                {v ? (
-                  <motion.span
-                    className="w-3 rounded-full bg-accent"
-                    initial={false}
-                    animate={{ height: 8 + (v - 1) * 12 }}
-                    transition={{ type: "spring", bounce: 0, duration: 0.4 }}
-                  />
-                ) : (
-                  <span className="h-1 w-3 rounded-full bg-faint" />
-                )}
-              </span>
-              <span
-                className={cn(
-                  "text-[12px] tabular-nums",
-                  sameDay(day, today) ? "font-bold text-accent" : "font-medium text-muted",
-                )}
-              >
-                {LETTERS[i]}
-              </span>
-            </button>
-          );
-        })}
-      </div>
-
-      <p className="mb-2 mt-4 text-[15px] font-semibold text-ink">{question}</p>
-      <div className="grid grid-cols-5 gap-1.5" role="radiogroup" aria-label={question}>
-        {MOODS.map((m) => {
-          const active = value === m.value;
-          return (
-            <button
-              key={m.value}
-              role="radio"
-              aria-checked={active}
-              aria-label={`${m.value}: ${m.label}`}
-              title={m.label}
-              // Tocar el elegido otra vez lo quita.
-              onClick={() => onSet(picked, active ? null : m.value)}
-              className={cn(
-                "flex min-h-12 flex-col items-center justify-center rounded-xl text-[13px] font-semibold tabular-nums transition-colors active:scale-95",
-                active ? "bg-accent text-white" : "bg-fill/70 text-ink pointer-fine:hover:bg-fill",
-              )}
-            >
-              <span className="text-[19px] leading-none">{m.emoji}</span>
-              <span className="mt-0.5">{m.value}</span>
-            </button>
-          );
-        })}
-      </div>
-      <div className="mt-1.5 flex justify-between text-[12px] text-muted">
-        <span>Sin ganas de nada</span>
-        <span>Enérgico</span>
-      </div>
-    </section>
-  );
-}
-
 // ── Lista ───────────────────────────────────────────────────────────
 function HabitRow({
   habit,
@@ -491,14 +374,25 @@ function HabitMenu({
         <ColorDots label="Color del anillo" value={habit.color} onChange={(color) => onChange({ color })} />
       </div>
       <div className="space-y-2 px-4 py-3">
-        <p className="text-[16px] text-ink">Te lo pregunto por Telegram</p>
-        <Segmented
-          stretch
-          label="Cuándo lo pregunta Telegram"
-          options={ASKS}
-          value={habit.ask}
-          onChange={(ask) => onChange({ ask })}
-        />
+        {habit.ask === "health" ? (
+          <>
+            <p className="text-[16px] text-ink">Se marca solo</p>
+            <p className="text-[13px] leading-snug text-muted">
+              Con 10.000 pasos o más en un día, el atajo del iPhone lo marca con tus pasos de Salud.
+            </p>
+          </>
+        ) : (
+          <>
+            <p className="text-[16px] text-ink">Te lo pregunto por Telegram</p>
+            <Segmented
+              stretch
+              label="Cuándo lo pregunta Telegram"
+              options={ASKS}
+              value={habit.ask}
+              onChange={(ask) => onChange({ ask })}
+            />
+          </>
+        )}
       </div>
       <button
         onClick={(e) => onDelete(e.currentTarget)}
