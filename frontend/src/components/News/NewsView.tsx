@@ -29,8 +29,9 @@ export function NewsView() {
       {/* El botón, arriba a la derecha como en iOS sobre el título grande: al
           lado del título lo partía en dos líneas en el móvil. En el móvil, a
           la izquierda de la campana flotante y a su altura, sin empujar el
-          título hacia abajo. */}
-      <div className="flex items-end justify-between gap-3 pt-1 max-md:items-center max-md:pr-[3.25rem] max-md:pt-0">
+          título hacia abajo. Sin círculo, igual que la campana (Marcos no lo
+          quería): solo el icono, que así no pisa el título. */}
+      <div className="flex items-end justify-between gap-3 pt-1 max-md:items-center max-md:pr-[2.5rem] max-md:pt-0">
         <p className="text-[13px] font-semibold uppercase tracking-wide text-muted">Noticias</p>
         {data && <RefreshButton digest={data} busy={refresh.isPending} onRefresh={() => refresh.mutate()} />}
       </div>
@@ -84,11 +85,11 @@ function RefreshButton({ digest, busy, onRefresh }: { digest: NewsDigest; busy: 
       title={label}
       aria-disabled={none || busy}
       className={cn(
-        "grid size-9 shrink-0 place-items-center rounded-full bg-fill active:opacity-60 max-md:-my-2.5",
+        "grid size-10 shrink-0 place-items-center rounded-full transition active:opacity-60 pointer-fine:hover:bg-fill -my-2 max-md:-my-3",
         none ? "text-faint" : "text-accent",
       )}
     >
-      <RefreshIcon width={19} height={19} className={cn(busy && "animate-spin motion-reduce:animate-pulse")} />
+      <RefreshIcon width={22} height={22} className={cn(busy && "animate-spin motion-reduce:animate-pulse")} />
     </button>
   );
 }
