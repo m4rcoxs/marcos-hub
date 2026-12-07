@@ -443,9 +443,11 @@ Un menú que se abre desde dentro de otro (o de algo con `transform`) va con
 antes de tiempo y no hay nada cargado"; le dio libertad, pidió algo animado
 con el logo y un fondo chulo): está en `index.html`, **fuera de `#root`**
 (React no la toca y no se reinicia al arrancar), sin nada de JS hasta que
-`hideSplash()` (`lib/splash.ts`) la quita. Los puntos del logo giran
-alrededor de la "M" sobre una aurora con sus colores; al acabar frenan en su
-esquina, aparece el cuadrado azul (queda el icono) y se abre la app. La
+`hideSplash()` (`lib/splash.ts`) la quita. Sobre una aurora con los
+colores del logo llega la "M" y, de uno en uno, cada punto con su varilla;
+giran un poco, frenan en su esquina, aparece el cuadrado azul (queda el
+icono) y se abre la app. La primera versión le pareció rápida: la entrada
+se ve entera (`MIN_SHOWN`, 2,9 s) y todo dura unos 5 s. La
 quita `SplashGate` (`App.tsx`, dentro del `Suspense`: la sección ya
 descargada y `useIsFetching()` a 0), `Login` al salir, el aviso de "No se
 puede conectar" o, como mucho, a los 12 s.

@@ -3,9 +3,13 @@
  *  tiene sus datos (`SplashGate` en App.tsx), al salir la pantalla de entrar
  *  o, pase lo que pase, a los MAX_WAIT (servidor dormido, sin conexión…).
  *
- *  Al quitarla, los puntos que giraban frenan justo en su sitio del logo,
- *  aparece el cuadrado azul (queda el icono de la app) y todo se abre. */
+ *  Nunca antes de MIN_SHOWN: la entrada (la "M" y los cuatro puntos
+ *  llegando de uno en uno, hasta los 2,2 s) se ve entera y giran un poco
+ *  (Marcos la quería más pausada). Al quitarla, los puntos frenan justo en
+ *  su sitio del logo, aparece el cuadrado azul (queda el icono de la app),
+ *  se queda un momento y todo se abre. */
 
+const MIN_SHOWN = 2_900; // desde que se abre la página
 const MAX_WAIT = 12_000;
 let leaving = false;
 
@@ -28,31 +32,40 @@ function settle(el: Element | null, to: string, extra: KeyframeAnimationOptions,
 export function hideSplash() {
   const splash = document.getElementById("splash");
   if (!splash || leaving) return;
+  const calm = matchMedia("(prefers-reduced-motion: reduce)").matches || typeof splash.animate !== "function";
+  const early = MIN_SHOWN - performance.now();
+  if (!calm && early > 0) {
+    leaving = true; // ya está decidido: solo falta que termine la entrada
+    setTimeout(() => {
+      leaving = false;
+      hideSplash();
+    }, early);
+    return;
+  }
   leaving = true;
   const finish = () => splash.remove();
 
-  const calm = matchMedia("(prefers-reduced-motion: reduce)").matches || typeof splash.animate !== "function";
   if (calm) {
     splash.classList.add("sp-out");
-    setTimeout(finish, 450);
+    setTimeout(finish, 600);
     return;
   }
 
-  // Los puntos aceleran un poco y frenan en su sitio (una vuelta completa,
+  // Los puntos cogen algo de velocidad y frenan en su sitio (hasta la vuelta completa,
   // para que cada color acabe en su esquina).
   const orbit = splash.querySelector(".sp-orbit");
   const angle = orbit ? currentAngle(orbit) : 0;
   let turn = 360 - angle;
-  if (turn < 120) turn += 360;
-  const spin = Math.round(250 + turn * 0.9);
-  settle(orbit, `rotate(${angle + turn}deg)`, { duration: spin, easing: "cubic-bezier(0.3, 0.7, 0.35, 1)" }, `rotate(${angle}deg)`);
-  settle(splash.querySelector(".sp-core"), "scale(1)", { duration: 300, easing: "ease-out" });
+  if (turn < 150) turn += 360;
+  const spin = Math.round(500 + turn * 1.3);
+  settle(orbit, `rotate(${angle + turn}deg)`, { duration: spin, easing: "cubic-bezier(0.45, 0.1, 0.25, 1)" }, `rotate(${angle}deg)`);
+  settle(splash.querySelector(".sp-core"), "scale(1)", { duration: 400, easing: "ease-out" });
 
   // El cuadrado azul aparece cuando los puntos están llegando…
-  setTimeout(() => splash.classList.add("sp-done"), Math.max(0, spin - 300));
-  // …y con el icono ya formado, se abre la app.
-  setTimeout(() => splash.classList.add("sp-out"), spin + 250);
-  setTimeout(finish, spin + 700);
+  setTimeout(() => splash.classList.add("sp-done"), Math.max(0, spin - 400));
+  // …el icono ya formado se queda un momento y se abre la app.
+  setTimeout(() => splash.classList.add("sp-out"), spin + 700);
+  setTimeout(finish, spin + 1350);
 }
 
 setTimeout(hideSplash, MAX_WAIT);

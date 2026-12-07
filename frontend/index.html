@@ -30,9 +30,9 @@
     <!-- Pantalla de carga: se ve desde el primer instante, antes de que llegue
          el código de la app. Va FUERA de #root (React no la toca, así no se
          reinicia al arrancar) y la quita `hideSplash()` (lib/splash.ts)
-         cuando la sección abierta ya tiene sus datos. Mientras carga, los
-         puntos del logo giran alrededor de la "M" sobre una aurora con los
-         mismos colores; al acabar frenan en su sitio, aparece el cuadrado
+         cuando la sección abierta ya tiene sus datos. Sobre una aurora con
+         los colores del logo: llega la "M", después cada punto de uno en uno,
+         giran un poco y, al acabar, frenan en su sitio, aparece el cuadrado
          azul (el icono queda formado) y se abre la app. -->
     <style>
       html { background: #f2f2f7; }
@@ -61,21 +61,42 @@
 
       .sp-logo { position: relative; width: 124px; height: 124px; overflow: visible; }
       .sp-logo g { transform-box: view-box; transform-origin: 50% 50%; }
-      .sp-orbit { animation: sp-spin 1.4s linear infinite; }
-      .sp-core { animation: sp-breathe 0.7s ease-in-out infinite alternate; }
-      .sp-spokes { stroke: var(--sp-spoke); transition: stroke 0.4s; }
-      .sp-tile { opacity: 0; transform: scale(0.5); transition: opacity 0.3s ease, transform 0.55s cubic-bezier(0.2, 0.9, 0.25, 1); }
-      @keyframes sp-spin { to { transform: rotate(360deg); } }
-      @keyframes sp-breathe { to { transform: scale(0.9); } }
+      .sp-logo circle { transform-box: fill-box; transform-origin: center; }
 
+      /* 1. Entrada: la "M" aparece y, de uno en uno (como las agujas del
+            reloj), cada punto llega desde fuera mientras su varilla se
+            estira desde el centro hasta él. */
+      .sp-core { animation: sp-pop 0.55s cubic-bezier(0.2, 0.9, 0.3, 1) 0.1s both, sp-breathe 0.9s ease-in-out 2.2s infinite alternate; }
+      .sp-shade { animation: sp-fade 0.55s ease 0.1s both; }
+      .sp-spokes line { stroke-dasharray: 49; animation: sp-reach 0.5s cubic-bezier(0.3, 0.7, 0.3, 1) both; }
+      .sp-dot { animation: sp-arrive 0.65s cubic-bezier(0.2, 0.9, 0.3, 1) both; }
+      .sp-logo .sp-a { --dx: -46px; --dy: -46px; animation-delay: 0.5s; }
+      .sp-logo .sp-b { --dx: 46px; --dy: -46px; animation-delay: 0.85s; }
+      .sp-logo .sp-c { --dx: 46px; --dy: 46px; animation-delay: 1.2s; }
+      .sp-logo .sp-d { --dx: -46px; --dy: 46px; animation-delay: 1.55s; }
+      @keyframes sp-pop { from { transform: scale(0.4); opacity: 0; } }
+      @keyframes sp-fade { from { opacity: 0; } }
+      @keyframes sp-reach { from { stroke-dashoffset: 49; } to { stroke-dashoffset: 0; } }
+      @keyframes sp-arrive { from { transform: translate(var(--dx), var(--dy)) scale(0.3); opacity: 0; } }
+
+      /* 2. Con los cuatro ya en su sitio, arrancan a girar poco a poco
+            (la primera vuelta acelera hasta la velocidad de las demás). */
+      .sp-orbit { animation: sp-spin 2.1s cubic-bezier(0.4, 0, 0.7, 0.55) 2.2s, sp-spin 1.4s linear 4.3s infinite; }
+      .sp-spokes { stroke: var(--sp-spoke); transition: stroke 0.6s; }
+      @keyframes sp-spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+      @keyframes sp-breathe { from { transform: scale(1); } to { transform: scale(0.9); } }
+
+      /* 3. Al acabar (lib/splash.ts): frenan en su esquina, aparece el
+            cuadrado azul, el icono se queda un momento y se abre la app. */
+      .sp-tile { opacity: 0; transform: scale(0.5); transition: opacity 0.45s ease, transform 0.8s cubic-bezier(0.2, 0.9, 0.25, 1); }
       .sp-done .sp-tile { opacity: 1; transform: none; }
       .sp-done .sp-spokes { stroke: rgb(255 255 255 / 0.4); }
-      #splash.sp-out { opacity: 0; pointer-events: none; transition: opacity 0.4s ease; }
-      .sp-out .sp-logo { transform: scale(1.18); transition: transform 0.45s cubic-bezier(0.4, 0, 0.6, 1); }
+      #splash.sp-out { opacity: 0; pointer-events: none; transition: opacity 0.55s ease; }
+      .sp-out .sp-logo { transform: scale(1.18); transition: transform 0.6s cubic-bezier(0.4, 0, 0.6, 1); }
 
       /* Sin movimiento: el logo ya formado, que se ilumina despacio. */
       @media (prefers-reduced-motion: reduce) {
-        .sp-aurora i, .sp-orbit, .sp-core { animation: none; }
+        .sp-aurora i, .sp-orbit, .sp-core, .sp-shade, .sp-spokes line, .sp-dot { animation: none; }
         .sp-tile { opacity: 1; transform: none; }
         .sp-spokes { stroke: rgb(255 255 255 / 0.4); }
         .sp-logo { animation: sp-glow 1.2s ease-in-out infinite alternate; }
@@ -101,16 +122,16 @@
             <circle cx="36" cy="107" r="12.5" /><circle cx="104" cy="107" r="12.5" />
           </g>
         </g>
-        <circle cx="70" cy="74" r="28" fill="#002E7A" fill-opacity="0.3" />
+        <circle class="sp-shade" cx="70" cy="74" r="28" fill="#002E7A" fill-opacity="0.3" />
         <g class="sp-orbit">
           <g class="sp-spokes" stroke-width="5" stroke-linecap="round">
-            <line x1="70" y1="70" x2="36" y2="36" /><line x1="70" y1="70" x2="104" y2="36" />
-            <line x1="70" y1="70" x2="36" y2="104" /><line x1="70" y1="70" x2="104" y2="104" />
+            <line class="sp-a" x1="70" y1="70" x2="36" y2="36" /><line class="sp-b" x1="70" y1="70" x2="104" y2="36" />
+            <line class="sp-d" x1="70" y1="70" x2="36" y2="104" /><line class="sp-c" x1="70" y1="70" x2="104" y2="104" />
           </g>
-          <circle cx="36" cy="36" r="12" fill="#FF9F0A" />
-          <circle cx="104" cy="36" r="12" fill="#30D158" />
-          <circle cx="36" cy="104" r="12" fill="#FFD60A" />
-          <circle cx="104" cy="104" r="12" fill="#FF375F" />
+          <circle class="sp-dot sp-a" cx="36" cy="36" r="12" fill="#FF9F0A" />
+          <circle class="sp-dot sp-b" cx="104" cy="36" r="12" fill="#30D158" />
+          <circle class="sp-dot sp-d" cx="36" cy="104" r="12" fill="#FFD60A" />
+          <circle class="sp-dot sp-c" cx="104" cy="104" r="12" fill="#FF375F" />
         </g>
         <g class="sp-core">
           <circle cx="70" cy="70" r="27" fill="#FFFFFF" />
