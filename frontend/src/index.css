@@ -220,6 +220,43 @@ body {
   .card {
     @apply rounded-3xl bg-surface p-5 shadow-[0_1px_2px_rgb(0_0_0/0.04)] sm:p-6;
   }
+  /* Cristal líquido al estilo de iOS 26 (barra de pestañas del móvil):
+     transparente, con poco desenfoque y mucho color de lo que pasa por
+     detrás, y un brillo en el borde de arriba como el de un cristal. */
+  .glass {
+    background: color-mix(in srgb, var(--color-surface) 52%, transparent);
+    -webkit-backdrop-filter: blur(14px) saturate(190%) brightness(1.05);
+    backdrop-filter: blur(14px) saturate(190%) brightness(1.05);
+    border: 1px solid rgb(255 255 255 / 0.6);
+    box-shadow:
+      inset 0 1px 1.5px rgb(255 255 255 / 0.85),
+      inset 0 -1px 1px rgb(255 255 255 / 0.25),
+      0 10px 34px rgb(0 0 0 / 0.14);
+  }
+  .dark .glass {
+    background: color-mix(in srgb, var(--color-surface) 50%, transparent);
+    -webkit-backdrop-filter: blur(14px) saturate(170%) brightness(0.95);
+    backdrop-filter: blur(14px) saturate(170%) brightness(0.95);
+    border-color: rgb(255 255 255 / 0.13);
+    box-shadow:
+      inset 0 1px 1px rgb(255 255 255 / 0.18),
+      0 10px 34px rgb(0 0 0 / 0.55);
+  }
+  /* La burbuja mientras se arrastra: una lupa de cristal más clara. */
+  .glass-lens {
+    background: rgb(255 255 255 / 0.35);
+    box-shadow:
+      inset 0 0 0 1px rgb(255 255 255 / 0.7),
+      inset 0 2px 4px rgb(255 255 255 / 0.6),
+      0 6px 20px rgb(0 0 0 / 0.18);
+  }
+  .dark .glass-lens {
+    background: rgb(255 255 255 / 0.14);
+    box-shadow:
+      inset 0 0 0 1px rgb(255 255 255 / 0.22),
+      inset 0 2px 4px rgb(255 255 255 / 0.12),
+      0 6px 20px rgb(0 0 0 / 0.5);
+  }
   /* Material translúcido (barras y paneles) */
   .material {
     @apply bg-surface/75 backdrop-blur-2xl backdrop-saturate-150;

@@ -27,7 +27,7 @@ interface Item {
  *  lateral. */
 export function TabBar() {
   const { view, setView } = useUI();
-  const { open: chatOpen, setOpen: setChatOpen, turns, setExpanded } = useChat();
+  const { open: chatOpen, setOpen: setChatOpen, turns, setExpanded, typing } = useChat();
   const prefs = usePreferences().data;
   const tabs = allTabs(prefs?.menu_order ?? []);
   const byId = new Map(tabs.map((t) => [t.id, t]));
@@ -142,29 +142,40 @@ export function TabBar() {
   };
 
   const highlighted = hover ?? active;
+  // Con el asistente o "Más" abiertos, la página se atenúa (la barra no).
+  const dim = chatOpen || !!more;
 
   return (
+    <>
+    {/* Velo de "Más" (el del asistente lo pone ChatBar): solo se ve; tocar
+        fuera ya lo cierra la capa del menú. */}
+    <div
+      aria-hidden
+      className={cn(
+        "pointer-events-none fixed inset-0 z-[25] bg-black/30 transition-opacity duration-300 md:hidden",
+        more ? "opacity-100" : "opacity-0",
+      )}
+    />
     <nav
       aria-label="Secciones"
-      className="fixed inset-x-0 bottom-0 z-30 px-4 pb-[var(--tab-pad)] md:hidden"
+      className={cn(
+        "fixed inset-x-0 bottom-0 z-30 px-4 pb-[var(--tab-pad)] transition-[translate,opacity] duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] md:hidden",
+        // Escribiendo al asistente se aparta: el teclado y la conversación
+        // necesitan el sitio (y el iPhone la dejaba flotando sobre el teclado).
+        typing && "pointer-events-none translate-y-[150%] opacity-0",
+      )}
     >
-      {/* Fondo opaco detrás de la barra, con un fundido por encima para que el
-          contenido no asome. Safari de iOS 26 pinta bajo su barra flotante el
-          color del elemento fijo que encuentra junto al borde: esta franja
-          (fija, de lado a lado, color liso y que recibe toques) le sirve. */}
+      {/* La barra es de cristal: el contenido pasa por detrás, difuminado.
+          Solo en Safari (no en la app instalada) hace falta una franja lisa
+          bajo ella: Safari de iOS 26 pinta bajo su barra flotante el color
+          del elemento fijo que encuentra junto al borde (fijo, de lado a lado,
+          color liso y que recibe toques); sin ella se veía la página. */}
+      <div className="absolute inset-x-0 -bottom-[100vh] h-[calc(100vh+var(--tab-pad))] bg-bg [@media(display-mode:standalone)]:hidden" />
+      {/* Con la página atenuada, esa franja se atenúa igual. */}
       <div
         className={cn(
-          "pointer-events-none absolute inset-x-0 bottom-0 h-[calc(var(--tab-top)+1.5rem)] bg-linear-to-t from-bg from-60% to-transparent transition-opacity duration-300",
-          chatOpen && "opacity-0",
-        )}
-      />
-      <div className="absolute inset-x-0 -bottom-[100vh] h-[calc(100vh+var(--tab-pad)+2rem)] bg-bg" />
-      {/* Con el asistente abierto (la página atenuada), el fundido se quita y
-          esa franja se atenúa igual que el resto. */}
-      <div
-        className={cn(
-          "pointer-events-none absolute inset-x-0 -bottom-[100vh] h-[calc(100vh+var(--tab-pad)+2rem)] bg-black/30 transition-opacity duration-300",
-          chatOpen ? "opacity-100" : "opacity-0",
+          "pointer-events-none absolute inset-x-0 -bottom-[100vh] h-[calc(100vh+var(--tab-pad))] bg-black/30 transition-opacity duration-300 [@media(display-mode:standalone)]:hidden",
+          dim ? "opacity-100" : "opacity-0",
         )}
       />
 
@@ -179,17 +190,20 @@ export function TabBar() {
           e.stopPropagation();
           e.preventDefault();
         }}
-        className="relative mx-auto flex h-16 max-w-md touch-none items-stretch rounded-full border border-line bg-surface p-1 shadow-[0_8px_30px_rgb(0_0_0/0.12)] select-none"
+        className="glass relative mx-auto flex h-16 max-w-md touch-none items-stretch rounded-full p-1 select-none"
       >
-        {/* La burbuja, detrás de los botones. Al arrastrarla crece un poco,
-            como la lupa de las barras de iOS. */}
+        {/* La burbuja, detrás de los botones. Al arrastrarla se hace lupa,
+            como en iOS: crece, se sale de la barra y se vuelve de cristal. */}
         {slotWidth > 0 && active >= 0 && (
           <motion.div
             aria-hidden
             style={{ x, width: slotWidth }}
-            animate={{ scale: hover !== null ? 1.12 : 1 }}
+            animate={hover !== null ? { scaleX: 1.22, scaleY: 1.3 } : { scaleX: 1, scaleY: 1 }}
             transition={SPRING}
-            className="absolute inset-y-1 left-1 rounded-full bg-fill"
+            className={cn(
+              "absolute inset-y-1 left-1 rounded-full transition-[background-color,box-shadow] duration-200",
+              hover !== null ? "glass-lens" : "bg-ink/[0.08] dark:bg-white/[0.12]",
+            )}
           />
         )}
         {items.map((item, i) => (
@@ -206,7 +220,14 @@ export function TabBar() {
               i === highlighted ? "text-accent" : "text-ink",
             )}
           >
-            <span className="[&>svg]:size-6">{item.icon}</span>
+            <span
+              className={cn(
+                "transition-transform duration-200 [&>svg]:size-6",
+                hover === i && "scale-[1.18]",
+              )}
+            >
+              {item.icon}
+            </span>
             <span className="max-w-full truncate px-1 text-[10px] font-medium leading-tight">{item.label}</span>
           </button>
         ))}
@@ -238,5 +259,6 @@ export function TabBar() {
         )}
       </AnimatePresence>
     </nav>
+    </>
   );
 }

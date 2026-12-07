@@ -23,6 +23,10 @@ interface ChatState {
   /** En el móvil la barra del asistente solo sale al tocar "IA" abajo. */
   open: boolean;
   setOpen: (v: boolean) => void;
+  /** Escribiendo en el asistente (con el foco en el campo): en el móvil la
+   *  barra de pestañas se aparta para dejarle sitio encima del teclado. */
+  typing: boolean;
+  setTyping: (v: boolean) => void;
   send: (text: string) => Promise<void>;
   reset: () => void;
 }
@@ -41,6 +45,8 @@ export const useChat = create<ChatState>((set, get) => ({
   setExpanded: (expanded) => set({ expanded }),
   open: false,
   setOpen: (open) => set({ open }),
+  typing: false,
+  setTyping: (typing) => set({ typing }),
 
   reset: () => {
     controller?.abort();

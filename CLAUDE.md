@@ -322,8 +322,9 @@ falso) sí hay bucles: polling de Telegram, sync de iCloud y SSE en vivo.
   son fijos. **Escolar** (la página del área) muestra solo "Próximos" arriba y
   el calendario debajo: Marcos quitó de ahí la lista de tareas.
 - **Barra de pestañas del móvil** (`components/TabBar/`, por debajo de 768
-  px; pedida por Marcos en diciembre de 2026, "como la de WhatsApp pero
-  opaca", sin efecto cristal): cinco huecos, Inicio siempre en el centro.
+  px; pedida por Marcos en diciembre de 2026, "como la de WhatsApp"; al
+  verla pidió el efecto Liquid Glass: clase `.glass` de `index.css`, el
+  contenido pasa por detrás difuminado): cinco huecos, Inicio siempre en el centro.
   Los otros cuatro (por defecto IA, Noticias, Más y Ajustes) se eligen en
   Ajustes → Barra de abajo (`TabBarSettings.tsx`; elegir algo que ya está
   en otro hueco los cambia de sitio; "Más" no se puede quitar, que es por
@@ -331,14 +332,20 @@ falso) sí hay bucles: polling de Telegram, sync de iCloud y SSE en vivo.
   comprueban con `normalizeTabs`). "Más" abre un menú con lo que no está en
   la barra. En el móvil no hay botón del menú lateral y la barra del
   asistente solo sale al tocar "IA" (`open` en `chatStore.ts`), encima de
-  la barra y con la página atenuada; sin conversación, el mismo toque
+  la barra y con la página atenuada (también se atenúa con "Más" abierto);
+  sin conversación, el mismo toque
   enfoca el campo (`#chat-input`: si no, el iPhone no saca el teclado). La
   burbuja de la pestaña elegida se desliza de una a otra y se puede
   arrastrar con el dedo por la barra (al soltar se abre la de debajo), como
-  en iOS. En el iPad y el portátil todo sigue como antes.
+  en iOS; al arrastrarla se hace lupa (`.glass-lens`, crece y se sale de la
+  barra). En el iPad y el portátil todo sigue como antes.
 - **El teclado del iPhone no encoge la página**: lo fijo abajo se queda
-  detrás de él. Mientras se escribe en el asistente, `useKeyboard()` de
-  `ChatBar.tsx` (con `visualViewport`) lo sube justo encima del teclado.
+  detrás de él, y a veces el iPhone desplaza la página de más y lo fijo
+  queda flotando a media pantalla (le pasó a la barra de pestañas).
+  Mientras se escribe en el asistente, `useKeyboard()` de `ChatBar.tsx`
+  (con `visualViewport`; la cuenta puede salir negativa y vale igual) lo
+  coloca justo encima del teclado, y la barra de pestañas se aparta
+  (`typing` en `chatStore.ts`).
 - **Proyectos** (`project`; `project_service.py`,
   `components/Projects/ProjectsView.tsx`): **solo la web**, sin Telegram ni
   asistente (lo pidió Marcos; hay un test que lo comprueba). Cuadrícula de
@@ -481,7 +488,8 @@ Trampas ya vividas:
   tiene `pointer-events: none`**. Si no encuentra nada, se ve la página por
   debajo (las tareas asomaban bajo el asistente). Por eso `ChatBar.tsx` lleva
   abajo una franja `pointer-events-auto bg-bg` (en el móvil la lleva
-  `TabBar.tsx`); no se la quites. Alargar un
+  `TabBar.tsx`, solo en el navegador: en la app instalada no hay barra de
+  Safari y el contenido pasa bajo el cristal hasta abajo); no se la quites. Alargar un
   fondo hacia abajo no sirve: Safari lo recorta.
 - **App instalada en iOS 26**: con `apple-mobile-web-app-status-bar-style`
   `black-translucent`, iOS pone un difuminado sobre la parte de arriba que no

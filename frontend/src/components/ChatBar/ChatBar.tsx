@@ -9,7 +9,7 @@ const SUGGESTIONS = ["¿Qué tengo hoy?", "Añade a tareas comprar cartón pluma
 const isMac = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform);
 
 export function ChatBar() {
-  const { turns, pending, expanded, setExpanded, send, reset, open, setOpen } = useChat();
+  const { turns, pending, expanded, setExpanded, send, reset, open, setOpen, setTyping } = useChat();
   const sidebarOpen = useUI((s) => s.sidebarOpen);
   const [input, setInput] = useState("");
   const [focused, setFocused] = useState(false);
@@ -18,8 +18,13 @@ export function ChatBar() {
   const keyboard = useKeyboard();
   // Escribiendo con el teclado de la pantalla (iPhone, iPad): la barra sube
   // justo encima del teclado y la conversación ocupa lo que queda a la vista.
-  // Solo con el foco aquí: si se escribe en otro campo, no se mueve.
-  const lifted = focused && keyboard.inset > 0;
+  // Solo con el foco aquí: si se escribe en otro campo, no se mueve. En el
+  // móvil siempre que haya foco, aunque la cuenta salga negativa: el iPhone
+  // a veces desplaza la página más de lo que tapa el teclado, y entonces lo
+  // fijo abajo (la barra de pestañas) quedaba flotando por encima de él.
+  const mobile = useMobile();
+  const lifted = focused && (mobile || keyboard.inset > 60);
+  useEffect(() => setTyping(focused && mobile), [focused, mobile, setTyping]);
 
   // ⌘K / Ctrl+K enfoca la barra desde cualquier sitio. Esc la pliega.
   useEffect(() => {
@@ -71,7 +76,7 @@ export function ChatBar() {
         !open && "max-md:translate-y-3 max-md:opacity-0 max-md:[&_*]:!pointer-events-none",
         sidebarOpen && "lg:left-72",
       )}
-      style={lifted ? { bottom: keyboard.inset } : undefined}
+      style={lifted ? { bottom: Math.max(keyboard.inset, -keyboard.height) } : undefined}
     >
       {/* Degradado para que el contenido se funda bajo la barra */}
       {/* Fondo opaco hasta el borde superior de la barra y fundido solo por
@@ -219,8 +224,9 @@ function useKeyboard() {
     if (!vv) return;
     const update = () => {
       const inset = Math.round(window.innerHeight - vv.height - vv.offsetTop);
-      // Menos de 60 px son barras del navegador que aparecen y se van, no el teclado.
-      setState({ inset: inset > 60 ? inset : 0, height: vv.height });
+      // `inset` puede salir negativo (página desplazada de más). Fuera del
+      // móvil, menos de 60 px son barras del navegador, no el teclado.
+      setState({ inset, height: vv.height });
     };
     update();
     vv.addEventListener("resize", update);
@@ -231,6 +237,18 @@ function useKeyboard() {
     };
   }, []);
   return state;
+}
+
+/** Por debajo de 768 px, donde está la barra de pestañas. */
+function useMobile() {
+  const [mobile, setMobile] = useState(() => matchMedia("(max-width: 767px)").matches);
+  useEffect(() => {
+    const mq = matchMedia("(max-width: 767px)");
+    const onChange = () => setMobile(mq.matches);
+    mq.addEventListener("change", onChange);
+    return () => mq.removeEventListener("change", onChange);
+  }, []);
+  return mobile;
 }
 
 function Thinking() {
