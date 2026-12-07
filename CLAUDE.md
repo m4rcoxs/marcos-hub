@@ -106,8 +106,10 @@ falso) sí hay bucles: polling de Telegram, sync de iCloud y SSE en vivo.
   en lo nuevo que falle por algo de fuera, así sale ahí; para que un logger
   nuevo tenga un nombre claro, añádelo a `AREAS`.
 - `app/auth.py` — login de un solo usuario (`APP_PASSWORD` + cookie firmada).
-  Publicada sin contraseña, la API responde 503. Más de 10 contraseñas
-  falsas en 15 minutos desde una IP → 429 (contadas en `kv`, no en memoria).
+  Publicada sin contraseña, la API responde 503. Más de 10 intentos en el
+  cuarto de hora en curso desde una IP → 429 (cada intento se cuenta con
+  `kv_incr` ANTES de mirar la contraseña, así también cuentan los que llegan
+  a la vez; entrar bien pone la cuenta a cero).
   **Sesiones** (tabla `authsession`, desde diciembre de 2026, tras la
   auditoría de seguridad que pidió Marcos: un amigo vio la interfaz vacía
   engañando al navegador): la cookie `hub_session` es `<caduca>.<id>.<firma>`
@@ -125,7 +127,15 @@ falso) sí hay bucles: polling de Telegram, sync de iCloud y SSE en vivo.
   la otra. No mira la BD (sesión cerrada pero bien firmada pasa y la app
   pide la contraseña con `Login.tsx`). Ante cualquier error deja pasar: los
   datos siguen protegidos por la API. `/assets/` no pasa por él (nombres
-  imposibles de adivinar sin la app). En local (Vite) no hay portero.
+  imposibles de adivinar sin la app). Lo que se entrega sin sesión va en
+  `PUBLIC` con su nombre **exacto** (un archivo nuevo que haga falta antes de
+  entrar se añade ahí): una dirección inventada acaba en `index.html`, así
+  que dejar pasar "lo que empiece por `login.`" entregaba la app con
+  `/login.x`. Por lo mismo `vercel.json` no manda `/icons/` a `index.html`
+  (un icono que no existe da 404). `login.js` solo vuelve a direcciones de
+  la propia web (`?next=`, comparando el `origin` ya interpretado: un
+  tabulador en `/<tab>/otra-web` engañaba a la expresión regular). En local
+  (Vite) no hay portero.
 - **Cabeceras de seguridad** en `vercel.json` (CSP, `X-Frame-Options`,
   `nosniff`, `Referrer-Policy`, `Permissions-Policy`). La CSP no deja
   ejecutar código escrito dentro del HTML: por eso el tema va en

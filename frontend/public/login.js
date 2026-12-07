@@ -10,9 +10,17 @@
   const button = form.querySelector("button");
   const error = document.getElementById("error");
 
-  // Solo direcciones de esta web: nada de "//otra-web.com".
-  const wanted = new URLSearchParams(location.search).get("next") || "/";
-  const next = /^\/(?![\/\\])/.test(wanted) ? wanted : "/";
+  // Solo direcciones de esta web: nada de "//otra-web.com". Se mira la
+  // dirección ya interpretada por el navegador, no el texto: "/<tab>/otra-web.com"
+  // pasaba una comprobación con expresión regular y acababa fuera.
+  const next = (() => {
+    try {
+      const url = new URL(new URLSearchParams(location.search).get("next") || "/", location.origin);
+      return url.origin === location.origin ? url.pathname + url.search + url.hash : "/";
+    } catch {
+      return "/";
+    }
+  })();
 
   // Si ya había sesión (p. ej. se entró en otra pestaña), directo a la app.
   fetch("/api/auth/me", { credentials: "same-origin" })

@@ -26,7 +26,7 @@ from sqlmodel import Session, col, select
 
 from app.config import Settings, get_settings
 from app.db import engine
-from app.kv import kv_get, kv_set
+from app.kv import kv_incr, kv_set
 from app.models import AuthSession
 from app.timeutil import now_local, now_utc
 
@@ -40,7 +40,11 @@ TOUCH_EVERY = timedelta(hours=1)  # cada cuánto se apunta el "último uso" (no 
 _ID = re.compile(r"^[0-9a-f]{32}$")
 # Contraseñas probadas a ciegas: la espera de 1 s no frena peticiones en
 # paralelo (en Vercel cada una va en su instancia), así que se cuentan en la
-# base de datos. Pasado el límite, esa conexión espera a que acabe la ventana.
+# base de datos. Cada intento se apunta ANTES de mirar la contraseña y en un
+# solo paso (`kv_incr`): si no, 50 intentos a la vez leían todos "0" y casi
+# ninguno contaba (lo vio la revisión de diciembre de 2026). Entrar bien pone
+# la cuenta a cero. Pasado el límite, esa conexión espera a que acabe el
+# cuarto de hora en curso.
 MAX_FAILS = 10
 FAIL_WINDOW = 15 * 60
 
@@ -147,16 +151,9 @@ def _client_ip(request: Request) -> str:
     return forwarded or (request.client.host if request.client else "desconocida")
 
 
-def _fails(ip: str) -> tuple[int, float]:
-    """(fallos, desde cuándo) de esa IP en la ventana actual."""
-    raw = kv_get(f"login.fails.{ip}") or ""
-    try:
-        count, since = raw.split("|")
-        if time.time() - float(since) < FAIL_WINDOW:
-            return int(count), float(since)
-    except ValueError:
-        pass
-    return 0, time.time()
+def tries_key(ip: str) -> str:
+    """El contador de intentos de esa IP en el cuarto de hora en curso."""
+    return f"login.tries.{ip}.{int(time.time() // FAIL_WINDOW)}"
 
 
 def device_name(user_agent: str, touch: bool = False, standalone: bool = False) -> str:
@@ -253,16 +250,13 @@ async def login(body: LoginBody, request: Request, response: Response):
     settings = get_settings()
     if not settings.app_password:
         raise HTTPException(400, "El login no está activado (APP_PASSWORD vacío).")
-    ip = _client_ip(request)
-    count, since = await asyncio.to_thread(_fails, ip)
-    if count >= MAX_FAILS:
+    key = tries_key(_client_ip(request))
+    if await asyncio.to_thread(kv_incr, key) > MAX_FAILS:
         raise HTTPException(429, "Demasiados intentos. Espera un cuarto de hora y vuelve a probar.")
     if not hmac.compare_digest(body.password.encode(), settings.app_password.encode()):
-        await asyncio.to_thread(kv_set, f"login.fails.{ip}", f"{count + 1}|{since}")
         await asyncio.sleep(1)  # frena los intentos a ciegas
         raise HTTPException(401, "Contraseña incorrecta")
-    if count:
-        await asyncio.to_thread(kv_set, f"login.fails.{ip}", "")
+    await asyncio.to_thread(kv_set, key, "0")
     known = _legacy_token_ok(settings, request.cookies.get(COOKIE))
     session_id, device_id, expires = await asyncio.to_thread(_open_session, request, body, known)
     secure = settings.serverless or request.url.scheme == "https"

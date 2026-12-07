@@ -13,12 +13,21 @@
 // detrás de la contraseña de la API, y Marcos no se queda fuera.
 // Los archivos con nombre imposible de adivinar (/assets/…) no pasan por
 // aquí: solo se conocen leyendo la app, que es lo que está protegido.
+//
+// Lo que se entrega sin sesión va en PUBLIC con su nombre EXACTO. Antes el
+// matcher dejaba pasar todo lo que empezara por "login.", "icons/"…, y como
+// una dirección que no existe (/login.x) acaba en index.html, se entregaba la
+// app sin pasar por aquí (revisión de diciembre de 2026). Un archivo nuevo
+// que haga falta antes de entrar se añade a PUBLIC.
 
 declare const process: { env: Record<string, string | undefined> };
 
 export const config = {
-  matcher: ["/((?!api/|assets/|icons/|login\\.|theme\\.js|splash\\.js|sw\\.js|manifest\\.webmanifest|favicon|robots\\.txt).*)"],
+  matcher: ["/((?!api/|assets/).*)"],
 };
+
+const PUBLIC =
+  /^\/(?:login\.html|login\.js|theme\.js|splash\.js|sw\.js|manifest\.webmanifest|icons\/[\w-]+\.(?:png|svg))$/;
 
 const COOKIE = "hub_session";
 const encoder = new TextEncoder();
@@ -55,6 +64,7 @@ export default async function middleware(request: Request): Promise<Response | u
   const password = process.env.APP_PASSWORD ?? "";
   if (!password) return undefined; // sin contraseña la API no responde: aquí no hay nada que guardar
   try {
+    if (PUBLIC.test(new URL(request.url).pathname)) return undefined;
     if (await validSession(readCookie(request, COOKIE), process.env.SESSION_SECRET ?? "", password)) return undefined;
   } catch {
     return undefined;
