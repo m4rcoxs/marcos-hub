@@ -185,3 +185,19 @@ class Project(SQLModel, table=True):
     position: float = Field(default=0.0, index=True)
     created_at: NaiveDatetime = Field(default_factory=now_utc)
     updated_at: NaiveDatetime = Field(default_factory=now_utc)
+
+
+class AuthSession(SQLModel, table=True):
+    """Una sesión abierta (un navegador o la app de un dispositivo). La
+    cookie lleva su `id` firmado: cerrarla aquí la invalida al momento.
+    Las cerradas se quedan (`revoked`) para reconocer el dispositivo si
+    vuelve a entrar y no avisar de él como nuevo."""
+
+    id: str = Field(primary_key=True)
+    device_id: str = Field(index=True)  # cookie aparte, dura años: identifica el navegador
+    device: str  # "iPhone · Safari", "Windows · Edge"…
+    place: str = ""  # ciudad y país, según Vercel
+    created_at: NaiveDatetime = Field(default_factory=now_utc)
+    last_seen: NaiveDatetime = Field(default_factory=now_utc)
+    expires_at: NaiveDatetime
+    revoked: bool = False

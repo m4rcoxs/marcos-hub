@@ -1,0 +1,6 @@
+{
+  "name": "marcos-hub",
+  "private": true,
+  "type": "module",
+  "description": "Solo para que Vercel encuentre middleware.ts (el portero de la web). La app está en frontend/ y backend/."
+}

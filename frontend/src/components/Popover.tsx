@@ -93,12 +93,15 @@ export function ConfirmDelete({
   anchor,
   title,
   message,
+  confirmLabel = "Eliminar",
   onConfirm,
   onClose,
 }: {
   anchor: Anchor;
   title: string;
   message?: string;
+  /** El botón rojo; "Eliminar" salvo que la acción sea otra ("Cerrar sesiones"). */
+  confirmLabel?: string;
   onConfirm: () => void;
   onClose: () => void;
 }) {
@@ -126,7 +129,7 @@ export function ConfirmDelete({
           }}
           className={`${button} text-danger`}
         >
-          Eliminar
+          {confirmLabel}
         </button>
         <button ref={cancelRef} onClick={onClose} className={`${button} font-semibold text-accent`}>
           Cancelar
@@ -139,6 +142,7 @@ export function ConfirmDelete({
 interface DeleteRequest {
   title: string;
   message?: string;
+  confirmLabel?: string;
   onConfirm: () => void;
 }
 

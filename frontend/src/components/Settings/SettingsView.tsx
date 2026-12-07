@@ -3,9 +3,12 @@ import { useEffect, useState, type ReactNode } from "react";
 import { usePreferences, useSetPreferences } from "../../hooks/usePreferences";
 import { api } from "../../lib/api";
 import { cn } from "../../lib/cn";
+import { addDays, fmtShortDate, fmtTime, sameDay } from "../../lib/dates";
 import { disablePush, enablePush, pushState, type PushState } from "../../lib/push";
 import type { Accent } from "../../lib/types";
 import { useUI, type Theme } from "../../stores/uiStore";
+import { showToast } from "../../stores/toastStore";
+import { useConfirmDelete } from "../Popover";
 import { Segmented } from "../Segmented";
 import { MenuOrder } from "./MenuOrder";
 
@@ -139,6 +142,8 @@ export function SettingsView() {
         </Row>
       </div>
 
+      {status?.login && <SessionsSection />}
+
       {status?.login && (
         <div className="card mt-5 !py-1">
           <button
@@ -216,6 +221,69 @@ function PushSection() {
           {error ? "No se han podido activar. Prueba otra vez." : PUSH_NOTES[state]}
         </p>
       )}
+    </>
+  );
+}
+
+/** "Hoy, 18:30", "Ayer, 09:10" o "3 dic". */
+function when(iso: string) {
+  const d = new Date(iso);
+  const today = new Date();
+  if (sameDay(d, today)) return `hoy, ${fmtTime(d)}`;
+  if (sameDay(d, addDays(today, -1))) return `ayer, ${fmtTime(d)}`;
+  return fmtShortDate(d);
+}
+
+/** Dónde está abierto el HUB. Si alguien entra desde un dispositivo nuevo
+ *  llega un aviso a la campana; desde aquí se le echa. */
+function SessionsSection() {
+  const qc = useQueryClient();
+  const { data: sessions } = useQuery({ queryKey: ["auth", "sessions"], queryFn: api.sessions });
+  const confirm = useConfirmDelete();
+  const closeOthers = useMutation({
+    mutationFn: api.closeOtherSessions,
+    onSuccess: (left) => {
+      qc.setQueryData(["auth", "sessions"], left);
+      showToast("Sesiones cerradas");
+    },
+  });
+  const others = (sessions ?? []).filter((s) => !s.current).length;
+
+  return (
+    <>
+      <SectionTitle>Sesiones</SectionTitle>
+      <div className="card divide-y divide-line !py-1">
+        {(sessions ?? []).map((s, i) => (
+          <div key={i} className="flex items-center justify-between gap-4 py-3">
+            <div className="min-w-0">
+              <p className="text-[17px] text-ink">{s.device}</p>
+              <p className="text-[13px] text-muted">
+                {[s.place, s.current ? "Este dispositivo" : `último uso ${when(s.last_seen)}`].filter(Boolean).join(" · ")}
+              </p>
+            </div>
+            <span className="shrink-0 text-[13px] tabular-nums text-muted">desde {when(s.created_at)}</span>
+          </div>
+        ))}
+        {others > 0 && (
+          <button
+            onClick={(e) =>
+              confirm.ask(e.currentTarget, {
+                title: "¿Cerrar las demás sesiones?",
+                message: "Habrá que volver a poner la contraseña en esos dispositivos.",
+                confirmLabel: "Cerrar sesiones",
+                onConfirm: () => closeOthers.mutate(),
+              })
+            }
+            className="w-full py-3 text-left text-[17px] text-danger active:opacity-60"
+          >
+            Cerrar las demás sesiones
+          </button>
+        )}
+      </div>
+      <p className="mt-2 px-4 text-[13px] text-muted">
+        Si alguien entra desde un dispositivo nuevo, te llega un aviso a la campana.
+      </p>
+      {confirm.dialog}
     </>
   );
 }

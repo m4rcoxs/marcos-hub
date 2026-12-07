@@ -60,9 +60,87 @@ def test_forged_or_expired_session_is_rejected(client, settings):
 
     from app import auth
 
-    expired = f"1.{auth._sign(get_settings(), 1)}"
+    expired = auth.make_token(get_settings(), "0" * 32, 1)
     client.cookies.set("hub_session", expired)
     assert client.get("/api/tasks").status_code == 401
+    # Bien firmada pero de una sesión que no existe (o ya cerrada): tampoco.
+    unknown = auth.make_token(get_settings(), "0" * 32, 9999999999)
+    client.cookies.set("hub_session", unknown)
+    assert client.get("/api/tasks").status_code == 401
+
+
+def _login(client, ua="Mozilla/5.0 (iPhone; CPU iPhone OS 26_0 like Mac OS X) Safari/604.1", **extra):
+    headers = {"user-agent": ua, "x-vercel-ip-city": "Sevilla", "x-vercel-ip-country": "ES"}
+    return client.post("/api/auth/login", json={"password": "secreta", **extra}, headers=headers)
+
+
+def _login_notices(client):
+    return [n for n in client.get("/api/notices").json()["items"] if n["kind"] == "login"]
+
+
+def test_logout_closes_the_session_on_the_server(client, settings):
+    settings(app_password="secreta")
+    _login(client)
+    stolen = client.cookies.get("hub_session")
+    client.post("/api/auth/logout")
+    client.cookies.set("hub_session", stolen)  # alguien que se hubiera quedado con la cookie
+    assert client.get("/api/tasks").status_code == 401
+
+
+def test_new_device_leaves_a_notice_and_known_ones_do_not(client, settings):
+    from sqlmodel import Session, delete
+
+    from app.db import engine
+    from app.models import AuthSession, Notice
+
+    settings(app_password="secreta")
+    with Session(engine) as session:
+        session.execute(delete(Notice))
+        session.execute(delete(AuthSession))
+        session.commit()
+    client.cookies.clear()
+    _login(client)
+    [notice] = _login_notices(client)
+    assert "iPhone · Safari en Sevilla, España" in notice["body"]
+
+    # El mismo navegador vuelve a entrar tras salir: ya lo conoce.
+    client.post("/api/auth/logout")
+    _login(client)
+    assert len(_login_notices(client)) == 1
+
+    # Un navegador con la cookie de antes de las sesiones tampoco es nuevo.
+    from app import auth
+
+    client.cookies.clear()
+    legacy = f"9999999999.{auth._sign(get_settings(), '9999999999')}"
+    client.cookies.set("hub_session", legacy)
+    assert client.get("/api/tasks").status_code == 401  # ya no abre nada
+    _login(client)
+    assert len(_login_notices(client)) == 1
+
+    # Otro navegador sin cookies: aviso. Un iPad dice ser un Mac salvo por la pantalla táctil.
+    client.cookies.clear()
+    _login(client, ua="Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) Safari/605.1.15", touch=True, standalone=True)
+    assert "iPad · app del HUB" in _login_notices(client)[0]["body"]
+
+
+def test_close_other_sessions_keeps_only_this_one(client, settings):
+    from fastapi.testclient import TestClient
+
+    from app.main import app
+
+    settings(app_password="secreta")
+    with TestClient(app) as other:
+        _login(other, ua="Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/140.0 Edg/140.0")
+        _login(client)
+        sessions = client.get("/api/auth/sessions").json()
+        assert sessions[0]["current"] and sessions[0]["device"] == "iPhone · Safari"
+        assert "Windows · Edge" in [s["device"] for s in sessions]
+
+        left = client.post("/api/auth/sessions/close-others").json()
+        assert [s["current"] for s in left] == [True]
+        assert other.get("/api/tasks").status_code == 401
+        assert client.get("/api/tasks").status_code == 200
 
 
 def test_serverless_refuses_to_run_without_password(client, settings):

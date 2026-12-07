@@ -53,6 +53,18 @@ export interface AuthState {
   authenticated: boolean;
 }
 
+/** Una sesión abierta (Ajustes → Sesiones). Fechas en ISO (UTC). */
+export interface AuthSessionInfo {
+  /** "iPhone · Safari", "Windows · Edge"… */
+  device: string;
+  /** Ciudad y país desde donde se entró (puede ir vacío). */
+  place: string;
+  created_at: string;
+  last_seen: string;
+  /** La de este dispositivo. */
+  current: boolean;
+}
+
 export type ChatStreamEvent =
   | { type: "tool"; name: string; label: string; ok: boolean }
   | { type: "message"; content: string }

@@ -91,6 +91,30 @@ falso) sí hay bucles: polling de Telegram, sync de iCloud y SSE en vivo.
 - `app/auth.py` — login de un solo usuario (`APP_PASSWORD` + cookie firmada).
   Publicada sin contraseña, la API responde 503. Más de 10 contraseñas
   falsas en 15 minutos desde una IP → 429 (contadas en `kv`, no en memoria).
+  **Sesiones** (tabla `authsession`, desde diciembre de 2026, tras la
+  auditoría de seguridad que pidió Marcos: un amigo vio la interfaz vacía
+  engañando al navegador): la cookie `hub_session` es `<caduca>.<id>.<firma>`
+  y cada petición mira que esa sesión siga abierta, así que salir o
+  "Cerrar las demás sesiones" (Ajustes → Sesiones) la anulan de verdad. La
+  firma usa `SESSION_SECRET` + `APP_PASSWORD` (cambiar cualquiera cierra
+  todas). Otra cookie, `hub_device` (2 años), reconoce el navegador: si entra
+  uno que nunca había entrado, sale un aviso `login` en la campana (y al
+  móvil) con dispositivo y ciudad (cabeceras de Vercel).
+- **Portero** (`middleware.ts` en la raíz; Routing Middleware de Vercel; el
+  `package.json` de la raíz solo está para que Vercel lo encuentre): sin una
+  cookie bien firmada, toda página de la app redirige a `/login.html`
+  (`public/login.html` + `login.js`, sin nada de React: quien no ha entrado
+  no descarga la interfaz). Firma igual que `auth.py`: si cambia una, cambia
+  la otra. No mira la BD (sesión cerrada pero bien firmada pasa y la app
+  pide la contraseña con `Login.tsx`). Ante cualquier error deja pasar: los
+  datos siguen protegidos por la API. `/assets/` no pasa por él (nombres
+  imposibles de adivinar sin la app). En local (Vite) no hay portero.
+- **Cabeceras de seguridad** en `vercel.json` (CSP, `X-Frame-Options`,
+  `nosniff`, `Referrer-Policy`, `Permissions-Policy`). La CSP no deja
+  ejecutar código escrito dentro del HTML: por eso el tema va en
+  `public/theme.js`. Si añades un script, una fuente, imágenes o llamadas a
+  otra web, añádelo a la CSP o el navegador lo bloqueará (en producción;
+  en local no hay CSP). El micrófono y la cámara están desactivados ahí.
 - Nombres y títulos van con `Name`/`Title` de `app/schemas.py` (recortados y
   nunca vacíos): úsalos en los modelos nuevos de la API.
 - `app/db.py` — motor SQLite (local) o Postgres (producción). `init_db()` corre

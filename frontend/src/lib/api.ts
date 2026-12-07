@@ -1,5 +1,6 @@
 import type {
   AppStatus,
+  AuthSessionInfo,
   AuthState,
   BillingPeriod,
   CalEvent,
@@ -160,7 +161,20 @@ export const api = {
 
   // ── Sesión ──
   me: () => request<AuthState>("/api/auth/me"),
-  login: (password: string) => request<AuthState>("/api/auth/login", { method: "POST", body: json({ password }) }),
+  login: (password: string) =>
+    request<AuthState>("/api/auth/login", {
+      method: "POST",
+      // Un iPad dice ser un Mac salvo por la pantalla táctil; la app instalada no se distingue de Safari.
+      body: json({
+        password,
+        touch: navigator.maxTouchPoints > 1,
+        standalone:
+          matchMedia("(display-mode: standalone)").matches ||
+          (navigator as Navigator & { standalone?: boolean }).standalone === true,
+      }),
+    }),
+  sessions: () => request<AuthSessionInfo[]>("/api/auth/sessions"),
+  closeOtherSessions: () => request<AuthSessionInfo[]>("/api/auth/sessions/close-others", { method: "POST" }),
   logout: () => request<AuthState>("/api/auth/logout", { method: "POST" }),
 
   // ── Chat (NDJSON en streaming) ──

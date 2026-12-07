@@ -1,0 +1,52 @@
+// Página de la contraseña (login.html). Al entrar vuelve a la sección de la
+// que venía (?next=, que pone el portero) o a Inicio.
+(() => {
+  const form = document.querySelector("form");
+  const input = form.querySelector("input");
+  const button = form.querySelector("button");
+  const error = document.getElementById("error");
+
+  // Solo direcciones de esta web: nada de "//otra-web.com".
+  const wanted = new URLSearchParams(location.search).get("next") || "/";
+  const next = /^\/(?![\/\\])/.test(wanted) ? wanted : "/";
+
+  // Si ya había sesión (p. ej. se entró en otra pestaña), directo a la app.
+  fetch("/api/auth/me", { credentials: "same-origin" })
+    .then((r) => r.json())
+    .then((me) => me.authenticated && location.replace(next))
+    .catch(() => {});
+
+  input.addEventListener("input", () => (button.disabled = !input.value));
+
+  form.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    if (!input.value) return;
+    button.disabled = true;
+    button.textContent = "Entrando…";
+    error.textContent = "";
+    try {
+      const res = await fetch("/api/auth/login", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          password: input.value,
+          // Un iPad dice ser un Mac salvo por la pantalla táctil; la app instalada no se distingue de Safari.
+          touch: navigator.maxTouchPoints > 1,
+          standalone: matchMedia("(display-mode: standalone)").matches || navigator.standalone === true,
+        }),
+      });
+      if (res.ok) {
+        location.replace(next);
+        return;
+      }
+      const body = await res.json().catch(() => ({}));
+      error.textContent = typeof body.detail === "string" ? body.detail : "No se ha podido entrar.";
+    } catch {
+      error.textContent = "No se puede conectar con el servidor.";
+    }
+    button.textContent = "Entrar";
+    button.disabled = !input.value;
+    input.select();
+  });
+})();

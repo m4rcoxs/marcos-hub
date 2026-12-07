@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="robots" content="noindex" />
+    <title>Marcos HUB</title>
+    <!-- La página de la contraseña: es lo único que entrega el portero
+         (middleware.ts) a quien no ha entrado. No lleva nada de la app. -->
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="icon" type="image/svg+xml" href="/icons/icon.svg" />
+    <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="HUB" />
+    <meta name="theme-color" content="#f2f2f7" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)" />
+    <script src="/theme.js"></script>
+    <style>
+      :root {
+        --bg: #f2f2f7; --surface: #fff; --ink: #1c1c1e; --muted: #8e8e93; --line: #e2e2e7;
+        --accent: #007aff; --danger: #ff3b30;
+        font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", system-ui, sans-serif;
+      }
+      :root[data-accent="purple"] { --accent: #af52de; }
+      :root[data-accent="pink"] { --accent: #ff2d55; }
+      :root[data-accent="orange"] { --accent: #f08a00; }
+      :root[data-accent="green"] { --accent: #28a745; }
+      :root[data-accent="graphite"] { --accent: #6e6e73; }
+      .dark { --bg: #000; --surface: #1c1c1e; --ink: #f5f5f7; --muted: #98989f; --line: #2f2f32; --accent: #0a84ff; --danger: #ff453a; }
+      .dark[data-accent="purple"] { --accent: #bf5af2; }
+      .dark[data-accent="pink"] { --accent: #ff375f; }
+      .dark[data-accent="orange"] { --accent: #ff9f0a; }
+      .dark[data-accent="green"] { --accent: #30d158; }
+      .dark[data-accent="graphite"] { --accent: #8e8e93; }
+
+      * { box-sizing: border-box; }
+      html, body { margin: 0; min-height: 100%; background: var(--bg); color: var(--ink); -webkit-font-smoothing: antialiased; }
+      body {
+        display: grid; place-items: center; min-height: 100dvh;
+        padding: env(safe-area-inset-top) 24px env(safe-area-inset-bottom);
+      }
+      form { width: 100%; max-width: 320px; text-align: center; }
+      img { display: block; width: 80px; height: 80px; margin: 0 auto 20px; border-radius: 22px; box-shadow: 0 10px 15px rgb(0 0 0 / 0.1); }
+      h1 { margin: 0; font-size: 28px; font-weight: 700; letter-spacing: -0.02em; }
+      p { margin: 4px 0 24px; font-size: 15px; color: var(--muted); }
+      input {
+        width: 100%; padding: 12px 16px; border: 0; border-radius: 12px; outline: none;
+        background: var(--surface); color: var(--ink); font: inherit; font-size: 17px;
+        box-shadow: 0 0 0 1px var(--line); transition: box-shadow 0.15s;
+      }
+      input::placeholder { color: var(--muted); }
+      input:focus { box-shadow: 0 0 0 2px var(--accent); }
+      button {
+        width: 100%; margin-top: 16px; padding: 12px; border: 0; border-radius: 12px; cursor: pointer;
+        background: var(--accent); color: #fff; font: inherit; font-size: 17px; font-weight: 600;
+        transition: opacity 0.15s;
+      }
+      button:active { opacity: 0.7; }
+      button:disabled { opacity: 0.4; cursor: default; }
+      #error { min-height: 18px; margin: 8px 0 0; font-size: 13px; color: var(--danger); }
+      @media (prefers-reduced-motion: reduce) { input, button { transition: none; } }
+    </style>
+  </head>
+  <body>
+    <form>
+      <img src="/icons/icon-192.png" alt="" />
+      <h1>Marcos HUB</h1>
+      <p>Introduce tu contraseña para entrar.</p>
+      <input type="password" name="password" autocomplete="current-password" placeholder="Contraseña" aria-label="Contraseña" autofocus />
+      <div id="error" role="alert"></div>
+      <button type="submit" disabled>Entrar</button>
+    </form>
+    <script src="/login.js"></script>
+  </body>
+</html>

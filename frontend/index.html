@@ -25,16 +25,8 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400..700&display=swap" rel="stylesheet" />
-    <script>
-      // Aplica el tema antes de pintar para evitar el parpadeo.
-      try {
-        const t = localStorage.getItem("hub-theme") || "system";
-        const dark = t === "dark" || (t === "system" && matchMedia("(prefers-color-scheme: dark)").matches);
-        document.documentElement.classList.toggle("dark", dark);
-        for (const m of document.querySelectorAll('meta[name="theme-color"]'))
-          m.setAttribute("content", dark ? "#000000" : "#f2f2f7");
-      } catch {}
-    </script>
+    <!-- Tema y color antes de pintar (archivo aparte: la política de seguridad no deja código dentro del HTML). -->
+    <script src="/theme.js"></script>
     <!-- Pantalla de carga: se ve desde el primer instante, antes de que llegue
          el código de la app, y React la sustituye al arrancar. -->
     <style>
