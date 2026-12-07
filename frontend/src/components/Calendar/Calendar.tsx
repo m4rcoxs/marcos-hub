@@ -84,8 +84,14 @@ export function Calendar() {
   };
 
   const isToday = mode === "week" ? sameDay(startOfWeek(new Date()), rangeStart) : sameDay(cursorDate, new Date());
-  // En el móvil, el del día en corto ("Mié 14 oct") para que quepa junto a las flechas.
-  const shortTitle = mode === "day" ? `${fmtWeekday(cursorDate)} ${fmtShortDate(cursorDate)}` : null;
+  // En el móvil, más corto para que quepa junto a las flechas: el día como
+  // "Mié 14 oct" y el mes sin "de" ("Diciembre 2026"; con él se cortaba).
+  const shortTitle =
+    mode === "day"
+      ? `${fmtWeekday(cursorDate)} ${fmtShortDate(cursorDate)}`
+      : mode === "month"
+        ? fmtMonth(cursorDate).replace(" de ", " ")
+        : null;
   const title =
     mode === "day"
       ? fmtLongDate(cursorDate)

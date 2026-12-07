@@ -171,7 +171,7 @@ function Shell() {
                   <h1 className="mb-6 text-[34px] font-bold leading-tight tracking-tight text-ink">
                     {greeting()}, Marcos
                   </h1>
-                  <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
+                  <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
                     <div className="order-2 lg:order-1">
                       <Calendar />
                     </div>

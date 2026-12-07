@@ -219,7 +219,7 @@ export function TaskBoard() {
         {/* Tres columnas si caben; si no (móvil, iPad con el menú abierto), una
             debajo de otra. Se mide el sitio que hay, no la pantalla. */}
         <div className="@container">
-          <div className="grid items-start gap-5 @2xl:grid-cols-3">
+          <div className="grid grid-cols-1 items-start gap-5 @2xl:grid-cols-3">
             {STAGES.map(({ value: stage, label }) => (
               <Column
                 key={stage}

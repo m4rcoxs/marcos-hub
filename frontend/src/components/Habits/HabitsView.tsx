@@ -93,7 +93,7 @@ export function HabitsView() {
 
       <motion.div style={{ x: swipe.x }}>
       {data && (stepsHabit || Object.keys(data.steps).length > 0) ? (
-        <div className="grid items-start gap-5 lg:grid-cols-2">
+        <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-2">
           <RingsCard habits={habits} loading={isLoading} />
           <StepsCard
             steps={data.steps}

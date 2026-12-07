@@ -392,6 +392,11 @@ Trampas ya vividas:
   `main.tsx` frena `gesturestart`/`gesturechange`. Lo mismo en
   `login.html`. Los deslizamientos hechos a mano siguen igual; algo que
   deba desplazarse de lado necesitaría su propio `touch-action: pan-x`.
+- **Las rejillas llevan `grid-cols-1`** en el móvil (Inicio, Hábitos, Centro
+  de tareas, Proyectos): sin ella la columna mide lo que pida su contenido
+  más ancho (la cabecera del calendario) y todas las tarjetas se salían
+  unos píxeles por la derecha, recortadas por el `overflow-x: clip`
+  ("está todo desplazado"). En el iPhone se nota más: su letra es más ancha.
 - **iPad, app instalada**: se pinta debajo de la barra de la hora y iOS la
   difumina. La cabecera (`App.tsx`) empieza con una franja opaca `bg-bg` de
   alto `env(safe-area-inset-top)` (en el iPhone mide 0).
