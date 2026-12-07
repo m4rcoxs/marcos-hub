@@ -1,4 +1,5 @@
-import { Component, type ReactNode } from "react";
+import { Component, type ErrorInfo, type ReactNode } from "react";
+import { reportError } from "../lib/reportError";
 
 /** Si una sección falla al pintarse, en vez de quedarse la pantalla en
  *  blanco sale un aviso con un botón para recargar. */
@@ -9,8 +10,9 @@ export class ErrorBoundary extends Component<{ children: ReactNode }, { failed: 
     return { failed: true };
   }
 
-  componentDidCatch(error: Error) {
+  componentDidCatch(error: Error, info: ErrorInfo) {
     console.error(error);
+    reportError(error, info.componentStack ?? "");
   }
 
   render() {

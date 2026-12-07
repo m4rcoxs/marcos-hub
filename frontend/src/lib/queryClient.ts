@@ -13,7 +13,12 @@ const explain = (error: Error) => {
 };
 
 export const queryClient = new QueryClient({
-  mutationCache: new MutationCache({ onError: explain }),
+  // `meta: { ownErrors: true }`: esa mutación explica ella misma sus fallos.
+  mutationCache: new MutationCache({
+    onError: (error, _variables, _context, mutation) => {
+      if (!mutation.meta?.ownErrors) explain(error);
+    },
+  }),
   defaultOptions: {
     queries: {
       // Los cambios llegan por SSE; no hace falta refetch agresivo.

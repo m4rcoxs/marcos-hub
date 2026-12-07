@@ -201,3 +201,22 @@ class AuthSession(SQLModel, table=True):
     last_seen: NaiveDatetime = Field(default_factory=now_utc)
     expires_at: NaiveDatetime
     revoked: bool = False
+
+
+class ErrorLog(SQLModel, table=True):
+    """Un fallo (Ajustes → Errores): del servidor, de un servicio de fuera
+    (un periódico, la IA, iCloud, Telegram…) o de la web en un dispositivo.
+    Los repetidos son la misma fila con `count`; resolverlo la esconde hasta
+    que vuelva a pasar."""
+
+    id: int | None = Field(default=None, primary_key=True)
+    fingerprint: str = Field(index=True)
+    origin: str  # "servidor" | "web"
+    area: str  # "Noticias", "IA", "Hábitos", "Web · iPhone · Safari"…
+    level: str  # "error" | "aviso"
+    message: str
+    detail: str = ""  # traza, para arreglarlo
+    count: int = 1
+    first_seen: NaiveDatetime = Field(default_factory=now_utc)
+    last_seen: NaiveDatetime = Field(default_factory=now_utc, index=True)
+    resolved: bool = False

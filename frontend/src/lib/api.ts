@@ -5,6 +5,7 @@ import type {
   BillingPeriod,
   CalEvent,
   ChatStreamEvent,
+  ErrorEntry,
   GradeMode,
   HabitWeek,
   NewHabit,
@@ -153,6 +154,7 @@ export const api = {
 
   // ── Noticias ── (si a su hora aún no está hecho, el servidor lo prepara al pedirlo)
   news: () => request<NewsDigest>("/api/news"),
+  refreshNews: () => request<NewsDigest>("/api/news/refresh", { method: "POST" }),
 
   // ── Preferencias ── (color y orden del menú, iguales en todos los dispositivos)
   preferences: () => request<Preferences>("/api/preferences"),
@@ -176,6 +178,11 @@ export const api = {
   sessions: () => request<AuthSessionInfo[]>("/api/auth/sessions"),
   closeOtherSessions: () => request<AuthSessionInfo[]>("/api/auth/sessions/close-others", { method: "POST" }),
   logout: () => request<AuthState>("/api/auth/logout", { method: "POST" }),
+
+  // ── Errores ── (Ajustes → Errores; los de la web se mandan con lib/reportError)
+  errors: () => request<ErrorEntry[]>("/api/errors"),
+  resolveError: (id: number) => request<ErrorEntry[]>(`/api/errors/${id}/resolve`, { method: "POST" }),
+  reopenError: (id: number) => request<ErrorEntry[]>(`/api/errors/${id}/reopen`, { method: "POST" }),
 
   // ── Chat (NDJSON en streaming) ──
   async chat(

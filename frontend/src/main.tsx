@@ -5,6 +5,7 @@ import App from "./App";
 import { applyCachedAccent } from "./hooks/usePreferences";
 import "./index.css";
 import { registerServiceWorker } from "./lib/push";
+import { reportError } from "./lib/reportError";
 import { queryClient } from "./lib/queryClient";
 
 // El color de la app elegido en Ajustes, antes del primer pintado.
@@ -31,6 +32,10 @@ window.addEventListener("vite:preloadError", (event) => {
 for (const type of ["gesturestart", "gesturechange", "gestureend"]) {
   document.addEventListener(type, (event) => event.preventDefault(), { passive: false });
 }
+
+// Los fallos de la web en este dispositivo se guardan en Ajustes → Errores.
+window.addEventListener("error", (event) => reportError(event.error ?? event.message));
+window.addEventListener("unhandledrejection", (event) => reportError(event.reason));
 
 // Recibe los avisos del HUB en el móvil (no guarda nada en caché).
 registerServiceWorker();

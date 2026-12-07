@@ -261,3 +261,88 @@ def test_noticias_command_sends_latest_headlines(client):
     kv_set(news_service.DIGEST_KEY, json.dumps({"date": "2000-01-01", "items": items}))
     asyncio.run(bot.handle_update(update("/noticias")))
     assert sent[-1][1].startswith("📰 Titulares más recientes:")
+
+
+# ── Botón de actualizar ─────────────────────────────────────────────
+def _madrid(hour: int, minute: int = 0, day: int = 7):
+    from zoneinfo import ZoneInfo
+
+    return datetime(2026, 12, day, hour, minute, tzinfo=ZoneInfo("Europe/Madrid"))
+
+
+def _with_gemini(monkeypatch):
+    from app.config import get_settings
+
+    monkeypatch.setattr(get_settings(), "gemini_api_key", "clave-de-prueba")
+    kv_set(news_service.ai_quota.KEY, "")
+
+
+def _digest_on(day: str):
+    kv_set(news_service.DIGEST_KEY, json.dumps({"date": day, "items": [], "field": []}))
+
+
+def test_refreshes_keep_one_for_the_morning_digest(monkeypatch):
+    _with_gemini(monkeypatch)
+    quota = news_service.ai_quota
+    _digest_on("2026-12-07")
+    # El cupo de Google vuelve a las 9:00 de España (medianoche en California).
+    assert quota.next_reset(_madrid(10)) == _madrid(9, day=8)
+    # A las 10: el resumen de mañana (8:30) cae antes de que vuelva el cupo,
+    # así que se le guarda una; y dos más de reserva.
+    assert news_service.refreshes_left(_madrid(10)) == 20 - 1 - news_service.SPARE
+    # Entre el resumen (8:30) y las 9:00 el próximo resumen ya es con cupo nuevo.
+    assert news_service.refreshes_left(_madrid(8, 45)) == 20 - news_service.SPARE
+    for _ in range(5):
+        quota.count(_madrid(11))
+    assert news_service.refreshes_left(_madrid(12)) == 20 - 5 - 1 - news_service.SPARE
+    # Al día siguiente, pasadas las 9:00, se empieza de cero.
+    _digest_on("2026-12-08")
+    assert news_service.refreshes_left(_madrid(10, day=8)) == 20 - 1 - news_service.SPARE
+    # Si Google dice que se acabó, se acabó, digan lo que digan las cuentas.
+    quota.exhausted(_madrid(10, day=8))
+    assert news_service.refreshes_left(_madrid(10, day=8)) == 0
+
+
+def test_refresh_button(client, monkeypatch):
+    _reset()
+    # Sin Gemini no hay cupo que contar: el botón no lleva número.
+    assert client.get("/api/news").json()["refreshes_left"] is None
+
+    async def some():
+        return ARTICLES
+
+    monkeypatch.setattr(news_service, "fetch_articles", some)
+    body = client.post("/api/news/refresh").json()
+    assert len(body["items"]) == news_service.HOW_MANY
+
+    _with_gemini(monkeypatch)
+    monkeypatch.setattr("app.api.news.get_news_llm", lambda: None)
+    assert client.get("/api/news").json()["refreshes_left"] > 0
+    news_service.ai_quota.exhausted(now_local())
+    assert client.get("/api/news").json()["refreshes_left"] == 0
+    response = client.post("/api/news/refresh")
+    assert response.status_code == 429 and "actualizaciones" in response.json()["detail"]
+
+
+def test_every_gemini_request_counts_and_a_daily_429_empties_it(monkeypatch):
+    import httpx
+
+    from app.agent.llm import LLMError, OpenAICompatibleLLM
+
+    _with_gemini(monkeypatch)
+    replies = [httpx.Response(200, json={"choices": [{"message": {"content": "hola"}}]})]
+
+    def handler(request):
+        return replies.pop(0)
+
+    llm = OpenAICompatibleLLM("https://gemini.test", "k", "m", provider="gemini")
+    monkeypatch.setattr(llm, "_client", lambda: httpx.AsyncClient(base_url="https://gemini.test", transport=httpx.MockTransport(handler)))
+    asyncio.run(llm.complete([{"role": "user", "content": "hola"}], []))
+    assert news_service.ai_quota.used(now_local()) == 1
+
+    replies.append(httpx.Response(429, text='{"error": {"details": "GenerateRequestsPerDayPerProjectPerModel-FreeTier"}}'))
+    try:
+        asyncio.run(llm.complete([{"role": "user", "content": "hola"}], []))
+    except LLMError:
+        pass
+    assert news_service.ai_quota.used(now_local()) == news_service.ai_quota.limit()

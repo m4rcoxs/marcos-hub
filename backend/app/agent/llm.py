@@ -14,6 +14,8 @@ from typing import Any, Literal, Protocol
 import httpx
 
 from app.config import Settings
+from app.services import ai_quota
+from app.timeutil import now_local
 
 BASE_URLS = {
     "gemini": "https://generativelanguage.googleapis.com/v1beta/openai",
@@ -74,14 +76,14 @@ class OpenAICompatibleLLM:
         payload |= self._extra
         try:
             async with self._client() as client:
-                response = await client.post("/chat/completions", json=payload)
+                response = await self._post(client, payload)
                 # Los picos de demanda del proveedor suelen durar segundos:
                 # se reintenta antes de molestar al usuario con el error.
                 for delay in RETRY_DELAYS:
                     if response.status_code not in RETRY_STATUS:
                         break
                     await asyncio.sleep(delay)
-                    response = await client.post("/chat/completions", json=payload)
+                    response = await self._post(client, payload)
         except httpx.HTTPError as exc:
             raise LLMError(f"No se pudo contactar con el proveedor de IA: {exc}") from exc
         if response.status_code in RETRY_STATUS:
@@ -89,6 +91,10 @@ class OpenAICompatibleLLM:
                 "El proveedor de IA está saturado ahora mismo. Prueba otra vez en un minuto."
             )
         if response.status_code == 429:
+            # Gemini dice qué cupo se ha acabado: si es el del día, el
+            # contador de consultas (botón de actualizar noticias) se pone a 0.
+            if self.provider == "gemini" and "PerDay" in response.text:
+                await asyncio.to_thread(ai_quota.exhausted, now_local())
             raise LLMError(
                 "Se ha alcanzado el límite de uso de la IA (cuota del proveedor). "
                 "Prueba más tarde o cambia de modelo."
@@ -99,6 +105,11 @@ class OpenAICompatibleLLM:
             return response.json()["choices"][0]["message"]
         except (KeyError, IndexError, ValueError) as exc:
             raise LLMError(f"Respuesta inesperada del proveedor: {response.text[:300]}") from exc
+
+    async def _post(self, client: httpx.AsyncClient, payload: dict) -> httpx.Response:
+        if self.provider == "gemini":  # cada petición gasta del cupo gratis del día
+            await asyncio.to_thread(ai_quota.count, now_local())
+        return await client.post("/chat/completions", json=payload)
 
 
 class FallbackLLM:

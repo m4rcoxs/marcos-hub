@@ -1,8 +1,10 @@
 import type { ReactNode } from "react";
-import { useNews } from "../../hooks/useNews";
+import { useNews, useRefreshNews } from "../../hooks/useNews";
+import { cn } from "../../lib/cn";
 import { fmtShortDate, fmtTime, sameDay } from "../../lib/dates";
-import type { NewsItem } from "../../lib/types";
-import { ArrowUpRight } from "../icons";
+import type { NewsDigest, NewsItem } from "../../lib/types";
+import { showToast } from "../../stores/toastStore";
+import { ArrowUpRight, RefreshIcon } from "../icons";
 import { SkeletonRows } from "../Splash";
 
 /** Cuándo se preparó el resumen, dicho como lo diría una persona. */
@@ -20,13 +22,23 @@ export function NewsView() {
   const items = data?.items ?? [];
   const field = data?.field ?? [];
   const updated = updatedLabel(data?.generated_at ?? null);
+  const refresh = useRefreshNews();
 
   return (
     <div className="mx-auto max-w-3xl">
-      <p className="text-[13px] font-semibold uppercase tracking-wide text-muted">Noticias</p>
+      {/* El botón, arriba a la derecha como en iOS sobre el título grande: al
+          lado del título lo partía en dos líneas en el móvil. */}
+      <div className="flex items-end justify-between gap-3 pt-1">
+        <p className="text-[13px] font-semibold uppercase tracking-wide text-muted">Noticias</p>
+        {data && <RefreshButton digest={data} busy={refresh.isPending} onRefresh={() => refresh.mutate()} />}
+      </div>
       <h1 className="text-[34px] font-bold leading-tight tracking-tight text-ink">Lo más importante</h1>
       <p className="mb-6 mt-1 text-[15px] text-muted">
-        {updated ? `${updated} · se renueva cada mañana` : "Se renueva cada mañana"}
+        {refresh.isPending
+          ? "Buscando las noticias de ahora…"
+          : updated
+            ? `${updated} · se renueva cada mañana`
+            : "Se renueva cada mañana"}
       </p>
 
       <Group title="Actualidad">
@@ -48,6 +60,49 @@ export function NewsView() {
         </Group>
       )}
     </div>
+  );
+}
+
+/** Actualizar a mano. El número pequeño es cuántas veces quedan sin dejar sin
+ *  IA el resumen de mañana (el cupo gratis de Gemini vuelve a las 9:00). Con
+ *  0 sigue pudiéndose tocar, pero solo para decir cuándo vuelve a haber. */
+function RefreshButton({ digest, busy, onRefresh }: { digest: NewsDigest; busy: boolean; onRefresh: () => void }) {
+  const left = digest.refreshes_left;
+  const none = left === 0;
+  const back = fmtTime(new Date(digest.refreshes_reset_at));
+  const label = none
+    ? `No quedan actualizaciones hasta las ${back}`
+    : left === null
+      ? "Actualizar noticias"
+      : `Actualizar noticias (quedan ${left})`;
+  return (
+    <button
+      onClick={() => {
+        if (busy) return;
+        if (none) showToast(`No quedan actualizaciones: vuelve a haber a las ${back}`);
+        else onRefresh();
+      }}
+      aria-label={label}
+      title={label}
+      aria-disabled={none || busy}
+      className={cn(
+        "relative grid size-9 shrink-0 place-items-center rounded-full bg-fill active:opacity-60",
+        none ? "text-faint" : "text-accent",
+      )}
+    >
+      <RefreshIcon width={19} height={19} className={cn(busy && "animate-spin motion-reduce:animate-pulse")} />
+      {left !== null && (
+        <span
+          aria-hidden
+          className={cn(
+            "absolute -right-1 -top-1 grid h-[18px] min-w-[18px] place-items-center rounded-full px-1 text-[11px] font-semibold tabular-nums leading-none text-white ring-2 ring-bg",
+            none ? "bg-faint" : "bg-accent",
+          )}
+        >
+          {left}
+        </span>
+      )}
+    </button>
   );
 }
 

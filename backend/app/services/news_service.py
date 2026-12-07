@@ -21,9 +21,10 @@ from email.utils import parsedate_to_datetime
 
 import httpx
 
-from app.agent.llm import LLMClient, LLMError
+from app.agent.llm import LLMClient, LLMError, configured_providers
 from app.config import get_settings
 from app.kv import kv_get, kv_set
+from app.services import ai_quota
 from app.timeutil import now_local
 
 log = logging.getLogger(__name__)
@@ -347,6 +348,49 @@ async def refresh(llm: LLMClient | None) -> dict | None:
 
 def _stored(article: Article) -> dict:
     return {**asdict(article), "published": article.published.astimezone(timezone.utc).isoformat()}
+
+
+# ── Actualizar a mano ───────────────────────────────────────────────
+# Consultas de Gemini que no se tocan con el botón: por si hay que
+# reintentar o el chat tira de Gemini porque Groq ha fallado.
+SPARE = 2
+
+
+class NoRefreshLeft(Exception):
+    pass
+
+
+def _next_digest(now: datetime) -> datetime:
+    """Cuándo toca el próximo resumen automático."""
+    today = _scheduled(now)
+    digest = load_digest()
+    done_today = bool(digest) and digest.get("date") == now.date().isoformat()
+    return today + timedelta(days=1) if done_today else today
+
+
+def refreshes_left(now: datetime | None = None) -> int | None:
+    """Cuántas veces se puede actualizar a mano sin dejar sin IA el resumen
+    de la mañana. El cupo de Gemini vuelve a las 9:00 y el resumen se hace a
+    las 8:30, antes: si el próximo cae antes de que vuelva el cupo, se le
+    guarda una consulta. None = las noticias no usan Gemini (sin límite que
+    contar)."""
+    if "gemini" not in configured_providers(get_settings()):
+        return None
+    now = now or now_local()
+    reserve = 1 if _next_digest(now) < ai_quota.next_reset(now) else 0
+    return max(0, ai_quota.limit() - ai_quota.used(now) - reserve - SPARE)
+
+
+def refresh_resets_at(now: datetime | None = None) -> datetime:
+    return ai_quota.next_reset(now or now_local())
+
+
+async def refresh_now(llm: LLMClient | None) -> dict | None:
+    """El botón de actualizar: lo mismo que el resumen de la mañana, si
+    quedan consultas."""
+    if await asyncio.to_thread(refreshes_left) == 0:
+        raise NoRefreshLeft
+    return await refresh(llm)
 
 
 async def refresh_if_due(llm: LLMClient | None) -> bool:

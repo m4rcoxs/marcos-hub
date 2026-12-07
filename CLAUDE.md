@@ -88,6 +88,21 @@ proceso; nada de bucles en segundo plano. En local (`settings.serverless`
 falso) sí hay bucles: polling de Telegram, sync de iCloud y SSE en vivo.
 
 - `app/config.py` — variables de entorno (ver `backend/.env.example`).
+- **Registro de errores** (`errorlog`; `app/services/error_service.py`,
+  Ajustes → Errores en `Settings/ErrorsSection.tsx`; lo pidió Marcos para
+  arreglar fallos cuando pasan: Vercel Hobby solo guarda sus registros una
+  hora). Entra todo `log.warning`/`log.error` de los loggers `app.*`
+  (`ErrorLogHandler` en `main.py`: periódicos, IA, iCloud, Telegram…), los
+  fallos sin capturar de cualquier ruta (`exception_handler` en `main.py`,
+  con la traza) y los de la web en cada dispositivo (`lib/reportError.ts`:
+  `error`, `unhandledrejection` y `ErrorBoundary` → `/api/errors/report`).
+  Los repetidos son una fila con `count` (huella sin números); ✓ o deslizar
+  a la derecha lo marca resuelto (con deshacer) y reaparece si vuelve a
+  pasar; a los 30 días sin repetirse se borra. `scrub()` quita las claves
+  de la configuración y las contraseñas de URLs antes de guardar: si
+  añades un secreto nuevo, ponlo en `SECRET_FIELDS`. Usa `log.warning`
+  en lo nuevo que falle por algo de fuera, así sale ahí; para que un logger
+  nuevo tenga un nombre claro, añádelo a `AREAS`.
 - `app/auth.py` — login de un solo usuario (`APP_PASSWORD` + cookie firmada).
   Publicada sin contraseña, la API responde 503. Más de 10 contraseñas
   falsas en 15 minutos desde una IP → 429 (contadas en `kv`, no en memoria).
@@ -230,6 +245,16 @@ falso) sí hay bucles: polling de Telegram, sync de iCloud y SSE en vivo.
   `/noticias`, tras los titulares; el widget de Inicio no lo enseña.
   En Telegram los titulares salen **solo** con el botón
   "📰 Noticias" (`/noticias`), no en el check-in. Si el cron falla, `GET /api/news` lo prepara al abrir la sección.
+  **Botón de actualizar** (↻ arriba a la derecha en Noticias; lo pidió
+  Marcos): `POST /api/news/refresh` rehace el resumen. Lleva en pequeño
+  cuántas veces quedan (`refreshes_left`): Gemini gratis da unas 20
+  consultas al día (`GEMINI_DAILY_LIMIT`) y su día empieza a las 9:00 de
+  España (medianoche de California), pero el resumen de la mañana se hace a
+  las 8:30, con el cupo del día anterior: se le guarda una consulta y otras
+  2 de reserva (`SPARE`). Google no dice cuántas quedan: se cuenta cada
+  petición a Gemini (también las del chat cuando Groq falla) en `kv`
+  (`gemini.usage`, `app/services/ai_quota.py`), y un 429 "PerDay" de
+  Gemini lo pone a 0. Con 0, el botón solo dice cuándo vuelve a haber.
   En Inicio, el widget "Titulares de hoy" (`News/HeadlinesWidget.tsx`) enseña 3
   titulares de temas distintos, sin resumen, y "Ver todas" lleva a Noticias.
   Marcos decidió no "reestructurar" más: Noticias sigue como sección propia.

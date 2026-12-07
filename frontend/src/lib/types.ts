@@ -53,6 +53,22 @@ export interface AuthState {
   authenticated: boolean;
 }
 
+/** Un fallo guardado (Ajustes → Errores). Los repetidos van juntos. */
+export interface ErrorEntry {
+  id: number;
+  /** "servidor" | "web" */
+  origin: string;
+  /** Dónde: "Noticias", "IA", "Hábitos", "Web · iPhone · Safari"… */
+  area: string;
+  /** "error" | "aviso" (algo de fuera que no ha respondido, p. ej.) */
+  level: string;
+  message: string;
+  detail: string;
+  count: number;
+  first_seen: string;
+  last_seen: string;
+}
+
 /** Una sesión abierta (Ajustes → Sesiones). Fechas en ISO (UTC). */
 export interface AuthSessionInfo {
   /** "iPhone · Safari", "Windows · Edge"… */
@@ -131,6 +147,10 @@ export interface NewsDigest {
   items: NewsItem[];
   /** Ciberseguridad e IA, aparte: una de cada medio. */
   field: NewsItem[];
+  /** Cuántas veces se puede actualizar a mano sin dejar sin IA el resumen de
+   *  la mañana (null = sin límite que contar) y cuándo vuelve a haber. */
+  refreshes_left: number | null;
+  refreshes_reset_at: string;
 }
 
 /** Color de la app (el azul de siempre u otro color de sistema de Apple). */

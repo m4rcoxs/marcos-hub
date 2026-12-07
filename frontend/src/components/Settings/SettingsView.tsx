@@ -10,6 +10,7 @@ import { useUI, type Theme } from "../../stores/uiStore";
 import { showToast } from "../../stores/toastStore";
 import { useConfirmDelete } from "../Popover";
 import { Segmented } from "../Segmented";
+import { ErrorsSection } from "./ErrorsSection";
 import { MenuOrder } from "./MenuOrder";
 
 const THEMES: { value: Theme; label: string }[] = [
@@ -143,6 +144,8 @@ export function SettingsView() {
       </div>
 
       {status?.login && <SessionsSection />}
+
+      <ErrorsSection />
 
       {status?.login && (
         <div className="card mt-5 !py-1">

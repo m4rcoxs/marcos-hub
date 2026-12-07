@@ -2,13 +2,17 @@ import asyncio
 import logging
 from contextlib import asynccontextmanager
 
-from fastapi import Depends, FastAPI
+import traceback
+
+from fastapi import Depends, FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 
 from app import auth
 from app.api import (
     calendar,
     chat,
+    errors,
     events,
     habits,
     hooks,
@@ -26,11 +30,15 @@ from app.db import init_db
 from app.event_bus import bus
 from app.agent.llm import NAMES
 from app.runtime import get_llm, get_telegram
+from app.services import error_service
 from app.services.calendar_service import get_calendar_service
 
 logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
 # httpx registra cada URL a nivel INFO, y la de Telegram lleva el token.
 logging.getLogger("httpx").setLevel(logging.WARNING)
+# Los avisos y errores del código del HUB se guardan también en la base de
+# datos (Ajustes → Errores): Vercel solo los guarda una hora.
+logging.getLogger("app").addHandler(error_service.ErrorLogHandler())
 
 # Al importar y no en el arranque: una función serverless puede atender su
 # primera petición sin haber pasado por `lifespan`.
@@ -81,6 +89,17 @@ app.include_router(news.router, dependencies=private)
 app.include_router(preferences.router, dependencies=private)
 app.include_router(chat.router, dependencies=private)
 app.include_router(events.router, dependencies=private)
+app.include_router(errors.router, dependencies=private)
+
+
+@app.exception_handler(Exception)
+async def unexpected_error(request: Request, exc: Exception):
+    """Un fallo sin capturar (en la web: "el servidor no responde"): se
+    guarda con su traza para poder arreglarlo."""
+    message = f"{request.method} {request.url.path}: {type(exc).__name__}: {exc}"
+    detail = "".join(traceback.format_exception(exc))
+    error_service.record("servidor", error_service.area_for_path(request.url.path), "error", message, detail)
+    return JSONResponse({"detail": "Error interno del servidor"}, status_code=500)
 
 
 @app.get("/api/status", dependencies=private)

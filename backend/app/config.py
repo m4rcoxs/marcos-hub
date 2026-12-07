@@ -38,6 +38,10 @@ class Settings(BaseSettings):
     # Gemini, y cada uno hace de reserva del otro. Modelo vacío = el de siempre.
     gemini_api_key: str = ""
     gemini_model: str = ""
+    # Consultas gratis de Gemini al día (Google no lo publica; con
+    # gemini-2.5-flash eran 20 a finales de 2026). De aquí sale cuántas veces
+    # se pueden actualizar a mano las noticias.
+    gemini_daily_limit: int = 20
     groq_api_key: str = ""
     groq_model: str = ""
     # Modelo de Groq que pasa a texto las notas de voz de Telegram. Vacío = el de siempre.
