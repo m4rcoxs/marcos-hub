@@ -16,10 +16,11 @@ Todas las capturas usan datos inventados.
 </p>
 
 <p align="center">
-  <img src="docs/screenshots/mobile-home.png" alt="Inicio en el iPhone" width="24%">
-  <img src="docs/screenshots/mobile-notices.png" alt="Aviso con el plan de la mañana" width="24%">
-  <img src="docs/screenshots/mobile-habits.png" alt="Anillos de hábitos y pasos" width="24%">
-  <img src="docs/screenshots/mobile-news.png" alt="Resumen de noticias del día" width="24%">
+  <img src="docs/screenshots/mobile-home.png" alt="Inicio en el iPhone, con la barra de cristal" width="19%">
+  <img src="docs/screenshots/mobile-taskcenter.png" alt="Centro de tareas con subtareas" width="19%">
+  <img src="docs/screenshots/mobile-notices.png" alt="Aviso con el plan de la mañana" width="19%">
+  <img src="docs/screenshots/mobile-habits.png" alt="Anillos de hábitos y pasos" width="19%">
+  <img src="docs/screenshots/mobile-news.png" alt="Resumen de noticias del día" width="19%">
 </p>
 
 ## Qué hace
@@ -35,8 +36,16 @@ Todas las capturas usan datos inventados.
 - **Plan de la mañana**: un solo aviso al día (notificación web, Web Push),
   escrito por la IA: lo que viene en las dos próximas semanas, cómo voy en
   cada asignatura y qué adelantar hoy, cuánto rato y por qué.
-- **Centro de tareas**: kanban (Tareas / En progreso / Hecho hoy) con arrastrar
-  y soltar entre columnas, con ratón y en táctil.
+- **Centro de tareas**: cada tarea con sus **subtareas**, desplegadas justo
+  debajo del título (un diseño que dibujé en el iPad). Marcar la última
+  subtarea completa la tarea; completar la tarea las completa todas, y
+  deshacer recupera justo lo que cambió.
+- **Tablero**: las mismas tareas en un kanban (Tareas / En progreso / Hecho
+  hoy) con arrastrar y soltar entre columnas, con ratón y en táctil; las
+  subtareas se despliegan dentro de cada tarjeta.
+- **Entregas de la universidad, solas**: cada pocas horas lee el calendario
+  exportado del Campus Virtual (Moodle) y convierte las fechas de entrega en
+  entregas, sin pisar nada de lo que ya he completado, movido o borrado.
 - **Notas**: asignaturas con media normal o ponderada; si solo queda un
   examen, dice qué nota hace falta para aprobar.
 - **Hábitos**: anillos semanales al estilo del Apple Watch, rachas y un anillo
@@ -51,7 +60,8 @@ Todas las capturas usan datos inventados.
   servidor, la IA, las integraciones y el navegador de cada dispositivo).
 
 <p align="center">
-  <img src="docs/screenshots/desktop-taskboard.png" alt="Centro de tareas" width="49%">
+  <img src="docs/screenshots/desktop-taskcenter.png" alt="Centro de tareas con subtareas" width="49%">
+  <img src="docs/screenshots/desktop-taskboard.png" alt="Tablero: kanban con subtareas" width="49%">
   <img src="docs/screenshots/desktop-habits.png" alt="Hábitos y pasos" width="49%">
   <img src="docs/screenshots/desktop-grades.png" alt="Notas con la nota necesaria para aprobar" width="49%">
   <img src="docs/screenshots/desktop-projects.png" alt="Proyectos" width="49%">
@@ -76,14 +86,25 @@ Todas las capturas usan datos inventados.
   "portero" (Routing Middleware de Vercel) no entrega la interfaz a quien no
   tenga una cookie firmada; sesiones en el servidor que se pueden cerrar de
   verdad ("cerrar las demás sesiones"); límite de intentos de contraseña
-  guardado en la BD; aviso al entrar desde un dispositivo nuevo; CSP estricta
-  y cabeceras de seguridad.
+  guardado en la BD y contado de golpe, para que los intentos simultáneos no
+  se cuelen; aviso al entrar desde un dispositivo nuevo; CSP estricta y
+  cabeceras de seguridad. Auditada en busca de fallos y de seguridad en
+  diciembre de 2026.
+- **Rápida al abrir.** La función corre en la misma región que la base de
+  datos (Dublín), los archivos con huella se guardan un año en el
+  dispositivo, la letra va dentro de la web en vez de venir de Google Fonts
+  y al abrir no se despierta ninguna función del servidor que no haga
+  falta. Una pantalla de carga animada, pintada en un canvas fuera de
+  React, se queda hasta que la sección abierta tiene sus datos.
 - **Web Push sin configurar nada.** Las claves VAPID se crean solas la primera
   vez y se guardan en la base de datos; los dispositivos que ya no responden
   se olvidan solos.
 - **Calendario de iCloud por CalDAV** (solo lectura), con caché en Postgres y
   una huella del contenido para no reescribir nada si nada ha cambiado.
-- **PWA que se siente nativa.** Animaciones con muelles sin rebote, deslizar
+- **PWA que se siente nativa.** En el iPhone, una barra de pestañas de
+  "cristal líquido" como la de iOS 26, cuya burbuja se arrastra de una
+  pestaña a otra (y se vuelve lupa), y la barra del asistente justo encima
+  del teclado. Animaciones con muelles sin rebote, deslizar
   para completar o borrar, ordenar manteniendo pulsado, ruedas de fecha como
   las de iOS, `prefers-reduced-motion`, deshacer al completar y al borrar, y
   muchos arreglos para rarezas de iOS 26 y iPadOS (explicados en

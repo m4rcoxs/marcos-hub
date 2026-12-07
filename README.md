@@ -15,10 +15,11 @@ The interface is in Spanish. All screenshots use made-up demo data.
 </p>
 
 <p align="center">
-  <img src="docs/screenshots/mobile-home.png" alt="Home on iPhone" width="24%">
-  <img src="docs/screenshots/mobile-notices.png" alt="Morning plan notice" width="24%">
-  <img src="docs/screenshots/mobile-habits.png" alt="Habit rings and steps" width="24%">
-  <img src="docs/screenshots/mobile-news.png" alt="Daily news digest" width="24%">
+  <img src="docs/screenshots/mobile-home.png" alt="Home on iPhone, with the glass tab bar" width="19%">
+  <img src="docs/screenshots/mobile-taskcenter.png" alt="Task center with subtasks" width="19%">
+  <img src="docs/screenshots/mobile-notices.png" alt="Morning plan notice" width="19%">
+  <img src="docs/screenshots/mobile-habits.png" alt="Habit rings and steps" width="19%">
+  <img src="docs/screenshots/mobile-news.png" alt="Daily news digest" width="19%">
 </p>
 
 ## What it does
@@ -34,8 +35,16 @@ The interface is in Spanish. All screenshots use made-up demo data.
 - **Morning plan** — one notification a day (Web Push), written by the AI:
   what's coming in the next two weeks, how each subject is going, and what to
   get ahead on today, for how long and why.
-- **Task center** — kanban board (To do / In progress / Done today) with drag
-  and drop between columns, on desktop and touch.
+- **Task center** — every task with its **subtasks**, unfolded right under
+  its title (a design I sketched on my iPad). Completing the last subtask
+  completes the task; completing the task completes them all, and undo
+  brings back exactly what it changed.
+- **Board** — the same tasks as a kanban (To do / In progress / Done today)
+  with drag and drop between columns, on desktop and touch; subtasks unfold
+  inside each card.
+- **University deadlines, automatically** — it reads my university's Moodle
+  calendar export every few hours and turns assignment due dates into
+  deadlines, without overwriting anything I've completed, moved or deleted.
 - **Grades** — subjects with plain or weighted averages; when only one exam is
   left, it tells you the grade you need to pass.
 - **Habits** — Apple Watch-style rings per week, streaks, and a daily steps
@@ -50,7 +59,8 @@ The interface is in Spanish. All screenshots use made-up demo data.
   integrations and each device's browser errors, deduplicated).
 
 <p align="center">
-  <img src="docs/screenshots/desktop-taskboard.png" alt="Task center kanban" width="49%">
+  <img src="docs/screenshots/desktop-taskcenter.png" alt="Task center with subtasks" width="49%">
+  <img src="docs/screenshots/desktop-taskboard.png" alt="Board: kanban with subtasks" width="49%">
   <img src="docs/screenshots/desktop-habits.png" alt="Habits and steps" width="49%">
   <img src="docs/screenshots/desktop-grades.png" alt="Grades with the grade needed to pass" width="49%">
   <img src="docs/screenshots/desktop-projects.png" alt="Projects" width="49%">
@@ -72,13 +82,22 @@ The interface is in Spanish. All screenshots use made-up demo data.
 - **Security for a single-user app on the public internet.** A Vercel Routing
   Middleware gatekeeper keeps the UI bundle from anyone without a signed
   cookie; server-side sessions that can really be revoked ("sign out other
-  sessions"); login rate limiting stored in the DB; new-device login alerts;
-  strict CSP and security headers.
+  sessions"); login rate limiting stored in the DB, counted atomically so
+  parallel attempts can't slip through; new-device login alerts; strict CSP
+  and security headers. Audited for bugs and security issues in December 2026.
+- **Fast to open.** The function runs in the same region as the database
+  (Dublin), hashed assets are cached for a year, the font is bundled instead
+  of loaded from Google Fonts, and opening the app wakes no server function
+  it doesn't need. An animated loading screen, drawn on a canvas outside
+  React, stays until the open section actually has its data.
 - **Web Push without configuration.** VAPID keys are generated on first use and
   stored in the database; dead subscriptions are dropped automatically.
 - **iCloud Calendar over CalDAV** (read-only), cached in Postgres with a
   content signature so nothing is rewritten when nothing changed.
-- **Native-feeling PWA.** Spring animations without bounce, swipe actions,
+- **Native-feeling PWA.** On the iPhone, an iOS 26-style "Liquid Glass" tab
+  bar whose bubble you can drag between tabs (it turns into a magnifying
+  lens), and an assistant bar that sits right above the keyboard. Spring
+  animations without bounce, swipe actions,
   long-press reordering, iOS-style date wheels, `prefers-reduced-motion`,
   undo toasts for every completion and deletion, and many fixes for iOS 26 and
   iPadOS quirks (documented in [`CLAUDE.md`](CLAUDE.md)).
