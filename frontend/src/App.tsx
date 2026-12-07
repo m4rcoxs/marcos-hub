@@ -10,6 +10,7 @@ import { MenuButton, Sidebar } from "./components/Menu/Menu";
 import { HeadlinesWidget } from "./components/News/HeadlinesWidget";
 import { NoticeBell } from "./components/Notices/NoticeBell";
 import { SkeletonRows, Splash } from "./components/Splash";
+import { TabBar } from "./components/TabBar/TabBar";
 import { ToastHost } from "./components/Toast";
 import { TodoList } from "./components/TodoList/TodoList";
 import { usePreferenceSync } from "./hooks/usePreferences";
@@ -163,7 +164,12 @@ function Shell() {
             mide 0). */}
         <header className="sticky top-0 z-20 bg-bg pt-[env(safe-area-inset-top)]">
           <div className="flex h-14 items-center px-3 sm:px-5">
-            {!sidebarOpen && <MenuButton />}
+            {/* En el móvil se navega con la barra de abajo. */}
+            {!sidebarOpen && (
+              <div className="max-md:hidden">
+                <MenuButton />
+              </div>
+            )}
             <div className="ml-auto">
               <NoticeBell />
             </div>
@@ -229,6 +235,7 @@ function Shell() {
         </main>
 
         <ChatBar />
+        <TabBar />
       </div>
 
       <EntregaMenu />

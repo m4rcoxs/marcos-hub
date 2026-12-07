@@ -9,7 +9,7 @@ const SUGGESTIONS = ["¿Qué tengo hoy?", "Añade a tareas comprar cartón pluma
 const isMac = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform);
 
 export function ChatBar() {
-  const { turns, pending, expanded, setExpanded, send, reset } = useChat();
+  const { turns, pending, expanded, setExpanded, send, reset, open, setOpen } = useChat();
   const sidebarOpen = useUI((s) => s.sidebarOpen);
   const [input, setInput] = useState("");
   const [focused, setFocused] = useState(false);
@@ -40,24 +40,43 @@ export function ChatBar() {
   };
 
   const showPanel = expanded && turns.length > 0;
+  // En el móvil se pliega del todo (vuelve a ser el botón "IA" de abajo).
+  const close = () => {
+    setExpanded(false);
+    setOpen(false);
+    inputRef.current?.blur();
+  };
 
   return (
+    <>
+    {/* Móvil: con el asistente abierto, la página se atenúa y tocarla lo cierra. */}
+    <div
+      onClick={close}
+      className={cn(
+        "fixed inset-0 z-[25] bg-black/30 transition-opacity duration-300 md:hidden",
+        open ? "opacity-100" : "pointer-events-none opacity-0",
+      )}
+    />
     <div
       className={cn(
-        "pointer-events-none fixed inset-x-0 bottom-0 z-30 px-4 pb-[max(1rem,env(safe-area-inset-bottom))] transition-[left] duration-300",
+        "pointer-events-none fixed inset-x-0 bottom-0 z-30 px-4 pb-[max(1rem,env(safe-area-inset-bottom))] transition-[left,opacity,translate] duration-300",
+        // Móvil: encima de la barra de pestañas, y solo si se ha tocado "IA".
+        "max-md:bottom-[calc(var(--tab-top)+0.5rem)] max-md:pb-0",
+        !open && "max-md:translate-y-3 max-md:opacity-0 max-md:[&_*]:!pointer-events-none",
         sidebarOpen && "lg:left-72",
       )}
     >
       {/* Degradado para que el contenido se funda bajo la barra */}
       {/* Fondo opaco hasta el borde superior de la barra y fundido solo por
-          encima: así el contenido no se transparenta ni asoma por debajo. */}
-      <div className="absolute inset-x-0 bottom-0 h-[calc(max(1rem,env(safe-area-inset-bottom))+5.75rem)] bg-linear-to-t from-bg from-[72%] to-transparent" />
+          encima: así el contenido no se transparenta ni asoma por debajo.
+          En el móvil lo pone la barra de pestañas. */}
+      <div className="absolute inset-x-0 bottom-0 h-[calc(max(1rem,env(safe-area-inset-bottom))+5.75rem)] bg-linear-to-t from-bg from-[72%] to-transparent max-md:hidden" />
       {/* Safari de iOS 26 rellena lo que hay bajo su barra flotante con el
           color del elemento fijo que encuentra junto al borde de abajo, pero
           atraviesa lo que lleva `pointer-events: none` (toda esta barra): sin
           esta franja que sí recibe toques y tiene color liso, se veía la
           página por debajo. Sigue hacia abajo por si Safari mira más allá. */}
-      <div className="pointer-events-auto absolute inset-x-0 -bottom-[100vh] h-[calc(100vh+max(1rem,env(safe-area-inset-bottom)))] bg-bg" />
+      <div className="pointer-events-auto absolute inset-x-0 -bottom-[100vh] h-[calc(100vh+max(1rem,env(safe-area-inset-bottom)))] bg-bg max-md:hidden" />
 
       <div className="pointer-events-auto relative mx-auto max-w-2xl">
         <AnimatePresence>
@@ -67,13 +86,13 @@ export function ChatBar() {
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: 8 }}
               transition={{ duration: 0.16 }}
-              className="material mb-2 overflow-hidden rounded-3xl border border-line shadow-xl shadow-black/10"
+              className="material mb-2 overflow-hidden rounded-3xl border border-line shadow-xl shadow-black/10 max-md:bg-surface"
             >
               <div className="flex items-center justify-between border-b border-line px-4 py-2.5">
                 <span className="text-[15px] font-semibold text-ink">Asistente</span>
                 <div className="flex items-center gap-4 text-[15px] text-accent">
                   <button onClick={reset} className="active:opacity-60">Nueva</button>
-                  <button onClick={() => setExpanded(false)} aria-label="Plegar" className="text-muted active:opacity-60">
+                  <button onClick={close} aria-label="Plegar" className="text-muted active:opacity-60">
                     <XIcon width={18} height={18} />
                   </button>
                 </div>
@@ -127,7 +146,7 @@ export function ChatBar() {
                 key={s}
                 onMouseDown={(e) => e.preventDefault()} // no quitar el foco a la barra
                 onClick={() => submit(s)}
-                className="material rounded-full border border-line px-3.5 py-1.5 text-[13px] text-accent transition active:opacity-60"
+                className="material rounded-full border border-line px-3.5 py-1.5 text-[13px] text-accent transition active:opacity-60 max-md:bg-surface"
               >
                 {s}
               </button>
@@ -145,6 +164,7 @@ export function ChatBar() {
           <SparkleIcon className={cn("shrink-0 text-accent", pending && "animate-pulse")} />
           <input
             ref={inputRef}
+            id="chat-input"
             value={input}
             onChange={(e) => setInput(e.target.value)}
             onFocus={() => {
@@ -153,10 +173,7 @@ export function ChatBar() {
             }}
             onBlur={() => setFocused(false)}
             onKeyDown={(e) => {
-              if (e.key === "Escape") {
-                setExpanded(false);
-                inputRef.current?.blur();
-              }
+              if (e.key === "Escape") close();
             }}
             placeholder="Pídele algo a tu asistente…"
             className="h-8 min-w-0 flex-1 bg-transparent text-[15px] text-ink outline-none placeholder:text-muted"
@@ -176,6 +193,7 @@ export function ChatBar() {
         </form>
       </div>
     </div>
+    </>
   );
 }
 

@@ -104,6 +104,9 @@ export const PhoneIcon = (p: SVGProps<SVGSVGElement>) => (
 export const CopyIcon = (p: SVGProps<SVGSVGElement>) => (
   <svg {...base(p)}><rect x="8.5" y="8.5" width="12" height="12" rx="2.5" /><path d="M15.5 8.5V6a2.5 2.5 0 0 0-2.5-2.5H6A2.5 2.5 0 0 0 3.5 6v7A2.5 2.5 0 0 0 6 15.5h2.5" /></svg>
 );
-export const NoteIcon = (p: SVGProps<SVGSVGElement>) => (
+export const MoreIcon = (p: SVGProps<SVGSVGElement>) => (
+  <svg {...base(p)}><circle cx="12" cy="12" r="8.5" /><path d="M8 12h.01M12 12h.01M16 12h.01" strokeWidth={2.6} /></svg>
+);
+export const NoteIcon =(p: SVGProps<SVGSVGElement>) => (
   <svg {...base(p)}><rect x="4.5" y="3.5" width="15" height="17" rx="2.5" /><path d="M8.5 8.5h7M8.5 12h7M8.5 15.5h4" /></svg>
 );

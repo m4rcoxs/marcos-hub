@@ -20,6 +20,9 @@ interface ChatState {
   pending: boolean;
   expanded: boolean;
   setExpanded: (v: boolean) => void;
+  /** En el móvil la barra del asistente solo sale al tocar "IA" abajo. */
+  open: boolean;
+  setOpen: (v: boolean) => void;
   send: (text: string) => Promise<void>;
   reset: () => void;
 }
@@ -36,6 +39,8 @@ export const useChat = create<ChatState>((set, get) => ({
   pending: false,
   expanded: false,
   setExpanded: (expanded) => set({ expanded }),
+  open: false,
+  setOpen: (open) => set({ open }),
 
   reset: () => {
     controller?.abort();

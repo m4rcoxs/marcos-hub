@@ -58,7 +58,7 @@ export function useSetPreferences() {
       api.updatePreferences({ ...qc.getQueryData<Preferences>(KEY), ...changes }),
     onMutate: (changes) => {
       const previous = qc.getQueryData<Preferences>(KEY) ?? readCache();
-      const next = { accent: "blue" as Accent, menu_order: [], ...previous, ...changes };
+      const next = { accent: "blue" as Accent, menu_order: [], tab_bar: [], ...previous, ...changes };
       qc.setQueryData(KEY, next);
       writeCache(next);
       applyAccent(next.accent);

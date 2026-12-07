@@ -12,6 +12,7 @@ import { useConfirmDelete } from "../Popover";
 import { Segmented } from "../Segmented";
 import { ErrorsSection } from "./ErrorsSection";
 import { MenuOrder } from "./MenuOrder";
+import { TabBarSettings } from "./TabBarSettings";
 
 const THEMES: { value: Theme; label: string }[] = [
   { value: "system", label: "Sistema" },
@@ -79,6 +80,9 @@ export function SettingsView() {
 
       <SectionTitle>Menú lateral</SectionTitle>
       <MenuOrder />
+
+      <SectionTitle>Barra de abajo</SectionTitle>
+      <TabBarSettings />
 
       <PushSection />
 

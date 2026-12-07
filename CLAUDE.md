@@ -321,6 +321,19 @@ falso) sí hay bucles: polling de Telegram, sync de iCloud y SSE en vivo.
   áreas en Ajustes (`Settings/MenuOrder.tsx`); Inicio arriba y General abajo
   son fijos. **Escolar** (la página del área) muestra solo "Próximos" arriba y
   el calendario debajo: Marcos quitó de ahí la lista de tareas.
+- **Barra de pestañas del móvil** (`components/TabBar/`, por debajo de 768
+  px; pedida por Marcos en diciembre de 2026, "como la de WhatsApp pero
+  opaca", sin efecto cristal): cinco huecos, Inicio siempre en el centro.
+  Los otros cuatro (por defecto IA, Noticias, Más y Ajustes) se eligen en
+  Ajustes → Barra de abajo (`TabBarSettings.tsx`; elegir algo que ya está
+  en otro hueco los cambia de sitio; "Más" no se puede quitar, que es por
+  donde se llega al resto). Se guardan en las preferencias (`tab_bar`, se
+  comprueban con `normalizeTabs`). "Más" abre un menú con lo que no está en
+  la barra. En el móvil no hay botón del menú lateral y la barra del
+  asistente solo sale al tocar "IA" (`open` en `chatStore.ts`), encima de
+  la barra y con la página atenuada; sin conversación, el mismo toque
+  enfoca el campo (`#chat-input`: si no, el iPhone no saca el teclado). En
+  el iPad y el portátil todo sigue como antes.
 - **Proyectos** (`project`; `project_service.py`,
   `components/Projects/ProjectsView.tsx`): **solo la web**, sin Telegram ni
   asistente (lo pidió Marcos; hay un test que lo comprueba). Cuadrícula de
@@ -462,7 +475,8 @@ Trampas ya vividas:
   `background-color` liso; los degradados no cuentan) y **atraviesa lo que
   tiene `pointer-events: none`**. Si no encuentra nada, se ve la página por
   debajo (las tareas asomaban bajo el asistente). Por eso `ChatBar.tsx` lleva
-  abajo una franja `pointer-events-auto bg-bg`; no se la quites. Alargar un
+  abajo una franja `pointer-events-auto bg-bg` (en el móvil la lleva
+  `TabBar.tsx`); no se la quites. Alargar un
   fondo hacia abajo no sirve: Safari lo recorta.
 - **App instalada en iOS 26**: con `apple-mobile-web-app-status-bar-style`
   `black-translucent`, iOS pone un difuminado sobre la parte de arriba que no

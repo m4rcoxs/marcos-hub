@@ -161,6 +161,8 @@ export interface Preferences {
   accent: Accent;
   /** Vistas del menú lateral en el orden elegido; vacío = el de siempre. */
   menu_order: string[];
+  /** Los cuatro huecos de la barra de abajo del móvil; vacío = los de siempre. */
+  tab_bar: string[];
 }
 
 /** En qué check-in de Telegram se pregunta: el sueño, al despertar; el resto, por la noche. */

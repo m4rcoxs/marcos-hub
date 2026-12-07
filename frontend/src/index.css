@@ -160,6 +160,13 @@
    iOS a veces ignora esto y `user-scalable=no`: main.tsx frena además sus
    gestos de zoom (gesturestart). `clip` (no `hidden`) para no convertir
    `body` en otra zona con scroll propio. */
+/* Barra de pestañas del móvil (TabBar.tsx): hueco bajo ella y su borde de
+   arriba. Algo más baja que el área segura, como las de iOS. */
+:root {
+  --tab-pad: max(0.75rem, calc(env(safe-area-inset-bottom) - 0.5rem));
+  --tab-top: calc(var(--tab-pad) + 4rem);
+}
+
 html {
   touch-action: pan-y;
   overflow-x: clip;
