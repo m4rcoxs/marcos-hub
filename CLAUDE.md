@@ -332,8 +332,13 @@ falso) sí hay bucles: polling de Telegram, sync de iCloud y SSE en vivo.
   la barra. En el móvil no hay botón del menú lateral y la barra del
   asistente solo sale al tocar "IA" (`open` en `chatStore.ts`), encima de
   la barra y con la página atenuada; sin conversación, el mismo toque
-  enfoca el campo (`#chat-input`: si no, el iPhone no saca el teclado). En
-  el iPad y el portátil todo sigue como antes.
+  enfoca el campo (`#chat-input`: si no, el iPhone no saca el teclado). La
+  burbuja de la pestaña elegida se desliza de una a otra y se puede
+  arrastrar con el dedo por la barra (al soltar se abre la de debajo), como
+  en iOS. En el iPad y el portátil todo sigue como antes.
+- **El teclado del iPhone no encoge la página**: lo fijo abajo se queda
+  detrás de él. Mientras se escribe en el asistente, `useKeyboard()` de
+  `ChatBar.tsx` (con `visualViewport`) lo sube justo encima del teclado.
 - **Proyectos** (`project`; `project_service.py`,
   `components/Projects/ProjectsView.tsx`): **solo la web**, sin Telegram ni
   asistente (lo pidió Marcos; hay un test que lo comprueba). Cuadrícula de

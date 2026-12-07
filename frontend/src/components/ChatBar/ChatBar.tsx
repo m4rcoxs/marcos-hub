@@ -15,6 +15,11 @@ export function ChatBar() {
   const [focused, setFocused] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
   const logRef = useRef<HTMLDivElement>(null);
+  const keyboard = useKeyboard();
+  // Escribiendo con el teclado de la pantalla (iPhone, iPad): la barra sube
+  // justo encima del teclado y la conversación ocupa lo que queda a la vista.
+  // Solo con el foco aquí: si se escribe en otro campo, no se mueve.
+  const lifted = focused && keyboard.inset > 0;
 
   // ⌘K / Ctrl+K enfoca la barra desde cualquier sitio. Esc la pliega.
   useEffect(() => {
@@ -62,9 +67,11 @@ export function ChatBar() {
         "pointer-events-none fixed inset-x-0 bottom-0 z-30 px-4 pb-[max(1rem,env(safe-area-inset-bottom))] transition-[left,opacity,translate] duration-300",
         // Móvil: encima de la barra de pestañas, y solo si se ha tocado "IA".
         "max-md:bottom-[calc(var(--tab-top)+0.5rem)] max-md:pb-0",
+        lifted && "!pb-2",
         !open && "max-md:translate-y-3 max-md:opacity-0 max-md:[&_*]:!pointer-events-none",
         sidebarOpen && "lg:left-72",
       )}
+      style={lifted ? { bottom: keyboard.inset } : undefined}
     >
       {/* Degradado para que el contenido se funda bajo la barra */}
       {/* Fondo opaco hasta el borde superior de la barra y fundido solo por
@@ -98,7 +105,12 @@ export function ChatBar() {
                 </div>
               </div>
 
-              <div ref={logRef} className="max-h-[45dvh] space-y-3 overflow-y-auto px-4 py-4">
+              <div
+                ref={logRef}
+                className="max-h-[45dvh] space-y-3 overflow-y-auto px-4 py-4"
+                // Con el teclado: lo que queda entre el borde de arriba y la barra.
+                style={lifted ? { maxHeight: Math.max(120, keyboard.height - 150) } : undefined}
+              >
                 {turns.map((turn) =>
                   turn.role === "user" ? (
                     <p
@@ -195,6 +207,30 @@ export function ChatBar() {
     </div>
     </>
   );
+}
+
+/** Cuánto tapa el teclado de la pantalla por abajo y cuánto queda a la vista.
+ *  El iPhone no encoge la página al sacar el teclado: lo fijo abajo se queda
+ *  detrás de él. `visualViewport` dice la parte que se ve de verdad. */
+function useKeyboard() {
+  const [state, setState] = useState({ inset: 0, height: 0 });
+  useEffect(() => {
+    const vv = window.visualViewport;
+    if (!vv) return;
+    const update = () => {
+      const inset = Math.round(window.innerHeight - vv.height - vv.offsetTop);
+      // Menos de 60 px son barras del navegador que aparecen y se van, no el teclado.
+      setState({ inset: inset > 60 ? inset : 0, height: vv.height });
+    };
+    update();
+    vv.addEventListener("resize", update);
+    vv.addEventListener("scroll", update);
+    return () => {
+      vv.removeEventListener("resize", update);
+      vv.removeEventListener("scroll", update);
+    };
+  }, []);
+  return state;
 }
 
 function Thinking() {

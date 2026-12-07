@@ -1,5 +1,5 @@
-import { AnimatePresence } from "motion/react";
-import { useState, type ReactNode } from "react";
+import { animate, AnimatePresence, motion, useMotionValue, useReducedMotion } from "motion/react";
+import { useLayoutEffect, useRef, useState, type PointerEvent, type ReactNode } from "react";
 import { usePreferences } from "../../hooks/usePreferences";
 import { cn } from "../../lib/cn";
 import { useChat } from "../../stores/chatStore";
@@ -8,10 +8,23 @@ import { CheckIcon, HomeIcon } from "../icons";
 import { Popover } from "../Popover";
 import { allTabs, normalizeTabs, type Tab, type TabId } from "./tabs";
 
+const PAD = 4; // hueco entre el borde de la barra y los botones (p-1)
+const SPRING = { type: "spring", bounce: 0, duration: 0.38 } as const;
+
+interface Item {
+  id: TabId | "dashboard";
+  label: string;
+  icon: ReactNode;
+  action: (el: HTMLElement) => void;
+}
+
 /** Barra de pestañas del móvil (como la de WhatsApp en iOS, pero opaca):
  *  cuatro huecos que se eligen en Ajustes e Inicio siempre en el centro.
  *  "IA" abre el asistente encima de la barra; "Más", el resto de secciones.
- *  Solo por debajo de 768 px: en el iPad y el portátil sigue el menú lateral. */
+ *  La burbuja de la pestaña elegida se desliza de una a otra y, como en iOS,
+ *  se puede arrastrar con el dedo por la barra: al soltar, se abre la de
+ *  debajo. Solo por debajo de 768 px: en el iPad y el portátil sigue el menú
+ *  lateral. */
 export function TabBar() {
   const { view, setView } = useUI();
   const { open: chatOpen, setOpen: setChatOpen, turns, setExpanded } = useChat();
@@ -46,24 +59,89 @@ export function TabBar() {
     return id === view;
   };
 
-  const button = (tab: { id: TabId | "dashboard"; label: string; icon: ReactNode }, onClick: (el: HTMLElement) => void) => (
-    <button
-      key={tab.id}
-      onClick={(e) => onClick(e.currentTarget)}
-      aria-current={selected(tab.id) ? "page" : undefined}
-      aria-expanded={tab.id === "more" ? !!more : undefined}
-      className={cn(
-        "flex h-full min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-full transition-colors active:opacity-60",
-        selected(tab.id) ? "bg-fill text-accent" : "text-ink",
-      )}
-    >
-      <span className="[&>svg]:size-6">{tab.icon}</span>
-      <span className="max-w-full truncate px-1 text-[10px] font-medium leading-tight">{tab.label}</span>
-    </button>
-  );
+  const items: Item[] = [
+    ...slots.map((tab) => ({
+      ...tab,
+      action: (el: HTMLElement) => (tab.id === "more" ? setMore(more ? null : anchorOf(el)) : choose(tab)),
+    })),
+  ];
+  items.splice(2, 0, { id: "dashboard", label: "Inicio", icon: <HomeIcon />, action: () => go("dashboard") });
+  const active = items.findIndex((item) => selected(item.id));
 
-  const slot = (tab: Tab) =>
-    button(tab, (el) => (tab.id === "more" ? setMore(more ? null : anchorOf(el)) : choose(tab)));
+  // La burbuja: su posición es un valor de Motion (sin repintar React a cada
+  // píxel). Se mide el ancho de un hueco para colocarla.
+  const barRef = useRef<HTMLDivElement>(null);
+  const buttons = useRef<(HTMLButtonElement | null)[]>([]);
+  const [slotWidth, setSlotWidth] = useState(0);
+  const x = useMotionValue(0);
+  const reduceMotion = useReducedMotion();
+  useLayoutEffect(() => {
+    const bar = barRef.current;
+    if (!bar) return;
+    const measure = () => setSlotWidth((bar.clientWidth - PAD * 2) / items.length);
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(bar);
+    return () => observer.disconnect();
+  }, [items.length]);
+
+  // Arrastre por la barra: `hover` es el hueco bajo el dedo mientras se arrastra.
+  const [hover, setHover] = useState<number | null>(null);
+  const gesture = useRef<{ startX: number; dragging: boolean } | null>(null);
+  const swallowClick = useRef(false);
+
+  const placed = useRef(false);
+  useLayoutEffect(() => {
+    if (!slotWidth || hover !== null || active < 0) return;
+    const target = active * slotWidth;
+    // La primera vez, sin animación: ya está donde toca.
+    if (!placed.current || reduceMotion) {
+      x.set(target);
+      placed.current = true;
+    } else animate(x, target, SPRING);
+  }, [active, slotWidth, hover, reduceMotion, x]);
+
+  const indexAt = (clientX: number) => {
+    const left = barRef.current!.getBoundingClientRect().left + PAD;
+    const pos = Math.min(Math.max(clientX - left - slotWidth / 2, 0), slotWidth * (items.length - 1));
+    return { pos, index: Math.round(pos / slotWidth) };
+  };
+  const onPointerDown = (e: PointerEvent) => {
+    if (e.pointerType === "mouse") return; // con ratón, solo clics
+    gesture.current = { startX: e.clientX, dragging: false };
+  };
+  const onPointerMove = (e: PointerEvent) => {
+    const g = gesture.current;
+    if (!g || !slotWidth) return;
+    if (!g.dragging) {
+      if (Math.abs(e.clientX - g.startX) < 8) return;
+      g.dragging = true;
+      barRef.current!.setPointerCapture(e.pointerId);
+    }
+    const { pos, index } = indexAt(e.clientX);
+    x.set(pos);
+    setHover(index);
+  };
+  const onPointerUp = (e: PointerEvent) => {
+    const g = gesture.current;
+    gesture.current = null;
+    if (!g?.dragging) return;
+    // Lo de debajo del dedo se abre al soltar (dentro del mismo toque, para
+    // que "IA" pueda sacar el teclado); el clic que viene detrás se ignora.
+    const { index } = indexAt(e.clientX);
+    swallowClick.current = true;
+    setTimeout(() => (swallowClick.current = false), 0);
+    setHover(null);
+    const item = items[index];
+    if (index === active && item.id !== "more" && item.id !== "assistant") animate(x, index * slotWidth, SPRING);
+    else item.action(buttons.current[index]!);
+  };
+  const onPointerCancel = () => {
+    gesture.current = null;
+    setHover(null);
+  };
+
+  const highlighted = hover ?? active;
 
   return (
     <nav
@@ -90,10 +168,48 @@ export function TabBar() {
         )}
       />
 
-      <div className="relative mx-auto flex h-16 max-w-md items-stretch gap-0.5 rounded-full border border-line bg-surface p-1 shadow-[0_8px_30px_rgb(0_0_0/0.12)]">
-        {slots.slice(0, 2).map(slot)}
-        {button({ id: "dashboard", label: "Inicio", icon: <HomeIcon /> }, () => go("dashboard"))}
-        {slots.slice(2).map(slot)}
+      <div
+        ref={barRef}
+        onPointerDown={onPointerDown}
+        onPointerMove={onPointerMove}
+        onPointerUp={onPointerUp}
+        onPointerCancel={onPointerCancel}
+        onClickCapture={(e) => {
+          if (!swallowClick.current) return;
+          e.stopPropagation();
+          e.preventDefault();
+        }}
+        className="relative mx-auto flex h-16 max-w-md touch-none items-stretch rounded-full border border-line bg-surface p-1 shadow-[0_8px_30px_rgb(0_0_0/0.12)] select-none"
+      >
+        {/* La burbuja, detrás de los botones. Al arrastrarla crece un poco,
+            como la lupa de las barras de iOS. */}
+        {slotWidth > 0 && active >= 0 && (
+          <motion.div
+            aria-hidden
+            style={{ x, width: slotWidth }}
+            animate={{ scale: hover !== null ? 1.12 : 1 }}
+            transition={SPRING}
+            className="absolute inset-y-1 left-1 rounded-full bg-fill"
+          />
+        )}
+        {items.map((item, i) => (
+          <button
+            key={item.id}
+            ref={(el) => {
+              buttons.current[i] = el;
+            }}
+            onClick={(e) => item.action(e.currentTarget)}
+            aria-current={selected(item.id) ? "page" : undefined}
+            aria-expanded={item.id === "more" ? !!more : undefined}
+            className={cn(
+              "relative flex h-full min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-full transition-colors duration-200",
+              i === highlighted ? "text-accent" : "text-ink",
+            )}
+          >
+            <span className="[&>svg]:size-6">{item.icon}</span>
+            <span className="max-w-full truncate px-1 text-[10px] font-medium leading-tight">{item.label}</span>
+          </button>
+        ))}
       </div>
 
       <AnimatePresence>
