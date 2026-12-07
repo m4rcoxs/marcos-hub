@@ -220,42 +220,100 @@ body {
   .card {
     @apply rounded-3xl bg-surface p-5 shadow-[0_1px_2px_rgb(0_0_0/0.04)] sm:p-6;
   }
-  /* Cristal líquido al estilo de iOS 26 (barra de pestañas del móvil):
-     transparente, con poco desenfoque y mucho color de lo que pasa por
-     detrás, y un brillo en el borde de arriba como el de un cristal. */
+  /* Cristal líquido al estilo de iOS 26 (barra de pestañas del móvil).
+     Lo que lo distingue de un simple desenfoque, imitado con lo que Safari
+     sabe pintar:
+     - poco relleno y poco desenfoque, con mucho color: lo de detrás se
+       reconoce, no se convierte en niebla;
+     - el borde concentra la luz (la "lente"): un brillo interior que se
+       apaga hacia el centro;
+     - un reflejo especular en el canto, fuerte arriba a la izquierda y
+       abajo a la derecha, más tenue en los lados (`::before`);
+     - un filo oscuro finísimo por fuera y una sombra suave que lo despega. */
   .glass {
-    background: color-mix(in srgb, var(--color-surface) 52%, transparent);
-    -webkit-backdrop-filter: blur(14px) saturate(190%) brightness(1.05);
-    backdrop-filter: blur(14px) saturate(190%) brightness(1.05);
-    border: 1px solid rgb(255 255 255 / 0.6);
+    isolation: isolate;
+    background: color-mix(in srgb, var(--color-surface) 34%, transparent);
+    -webkit-backdrop-filter: blur(9px) saturate(210%) brightness(1.06);
+    backdrop-filter: blur(9px) saturate(210%) brightness(1.06);
     box-shadow:
-      inset 0 1px 1.5px rgb(255 255 255 / 0.85),
-      inset 0 -1px 1px rgb(255 255 255 / 0.25),
-      0 10px 34px rgb(0 0 0 / 0.14);
+      inset 0 0 18px -4px rgb(255 255 255 / 0.75),
+      inset 0 -10px 18px -12px rgb(255 255 255 / 0.5),
+      0 0 0 0.5px rgb(0 0 0 / 0.07),
+      0 2px 6px rgb(0 0 0 / 0.06),
+      0 12px 32px rgb(0 0 0 / 0.12);
   }
   .dark .glass {
-    background: color-mix(in srgb, var(--color-surface) 50%, transparent);
-    -webkit-backdrop-filter: blur(14px) saturate(170%) brightness(0.95);
-    backdrop-filter: blur(14px) saturate(170%) brightness(0.95);
-    border-color: rgb(255 255 255 / 0.13);
+    /* En oscuro, algo más de relleno: los iconos son blancos y sobre colores
+       vivos se perdían. */
+    background: color-mix(in srgb, var(--color-surface) 55%, transparent);
+    -webkit-backdrop-filter: blur(9px) saturate(180%) brightness(0.8);
+    backdrop-filter: blur(9px) saturate(180%) brightness(0.8);
     box-shadow:
-      inset 0 1px 1px rgb(255 255 255 / 0.18),
-      0 10px 34px rgb(0 0 0 / 0.55);
+      inset 0 0 16px -4px rgb(255 255 255 / 0.16),
+      inset 0 -10px 18px -12px rgb(255 255 255 / 0.12),
+      0 0 0 0.5px rgb(0 0 0 / 0.6),
+      0 2px 6px rgb(0 0 0 / 0.3),
+      0 12px 32px rgb(0 0 0 / 0.5);
   }
-  /* La burbuja mientras se arrastra: una lupa de cristal más clara. */
+  /* El canto del cristal: un aro de 1,5 px (máscara que deja solo el borde)
+     con la luz entrando en diagonal. */
+  .glass::before,
+  .glass-lens::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    border-radius: inherit;
+    padding: 1.5px;
+    pointer-events: none;
+    background: linear-gradient(
+      135deg,
+      rgb(255 255 255 / 0.95) 0%,
+      rgb(255 255 255 / 0.35) 22%,
+      rgb(255 255 255 / 0.08) 45%,
+      rgb(255 255 255 / 0.08) 58%,
+      rgb(255 255 255 / 0.4) 80%,
+      rgb(255 255 255 / 0.85) 100%
+    );
+    -webkit-mask:
+      linear-gradient(#000 0 0) content-box,
+      linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor;
+    mask:
+      linear-gradient(#000 0 0) content-box exclude,
+      linear-gradient(#000 0 0);
+  }
+  .dark .glass::before,
+  .dark .glass-lens::before {
+    background: linear-gradient(
+      135deg,
+      rgb(255 255 255 / 0.5) 0%,
+      rgb(255 255 255 / 0.14) 22%,
+      rgb(255 255 255 / 0.03) 45%,
+      rgb(255 255 255 / 0.03) 58%,
+      rgb(255 255 255 / 0.12) 80%,
+      rgb(255 255 255 / 0.38) 100%
+    );
+  }
+  /* La burbuja mientras se arrastra: una gota de cristal transparente que
+     aumenta lo de debajo (lo hace TabBar agrandando el icono). */
   .glass-lens {
-    background: rgb(255 255 255 / 0.35);
+    background: rgb(255 255 255 / 0.18);
+    -webkit-backdrop-filter: saturate(160%) brightness(1.08);
+    backdrop-filter: saturate(160%) brightness(1.08);
     box-shadow:
-      inset 0 0 0 1px rgb(255 255 255 / 0.7),
-      inset 0 2px 4px rgb(255 255 255 / 0.6),
-      0 6px 20px rgb(0 0 0 / 0.18);
+      inset 0 0 10px -2px rgb(255 255 255 / 0.85),
+      inset 0 -4px 8px -4px rgb(0 0 0 / 0.12),
+      0 8px 22px rgb(0 0 0 / 0.18);
   }
   .dark .glass-lens {
-    background: rgb(255 255 255 / 0.14);
+    background: rgb(255 255 255 / 0.08);
+    -webkit-backdrop-filter: saturate(160%) brightness(1.25);
+    backdrop-filter: saturate(160%) brightness(1.25);
     box-shadow:
-      inset 0 0 0 1px rgb(255 255 255 / 0.22),
-      inset 0 2px 4px rgb(255 255 255 / 0.12),
-      0 6px 20px rgb(0 0 0 / 0.5);
+      inset 0 0 10px -2px rgb(255 255 255 / 0.25),
+      inset 0 -4px 8px -4px rgb(0 0 0 / 0.4),
+      0 8px 22px rgb(0 0 0 / 0.5);
   }
   /* Material translúcido (barras y paneles) */
   .material {
