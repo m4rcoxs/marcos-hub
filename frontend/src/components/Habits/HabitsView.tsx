@@ -24,6 +24,8 @@ const GOALS = [1, 2, 3, 4, 5, 6, 7].map((n) => ({ value: String(n), label: Strin
 
 const spring = { type: "spring", bounce: 0, duration: 0.9 } as const;
 const progressOf = (h: Habit) => Math.min(h.days.length / h.goal, 1);
+/** 8432 → "8.432" (toLocaleString no separa los miles de 4 cifras en español). */
+const thousands = (n: number) => String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ".");
 
 /** Hábitos: cada uno es un anillo, como los de Actividad del Apple Watch, que
  *  se cierra al cumplirlo los días de su objetivo en la semana. Debajo, la
@@ -45,6 +47,7 @@ export function HabitsView() {
   const title = isCurrent ? "Esta semana" : weeksAgo === 1 ? "La semana pasada" : fmtRange(weekStart, addDays(weekStart, 6));
   const habits = data?.habits ?? [];
   const menuHabit = menu && habits.find((h) => h.id === menu.id);
+  const stepsHabit = habits.find((h) => h.ask === "health");
 
   const askDelete = (habit: Habit, from: Element) =>
     confirmDelete.ask(from, {
@@ -87,7 +90,20 @@ export function HabitsView() {
         </div>
       </div>
 
-      <RingsCard habits={habits} loading={isLoading} />
+      {data && (stepsHabit || Object.keys(data.steps).length > 0) ? (
+        <div className="grid items-start gap-5 lg:grid-cols-2">
+          <RingsCard habits={habits} loading={isLoading} />
+          <StepsCard
+            steps={data.steps}
+            goal={data.steps_goal}
+            color={stepsHabit?.color ?? "green"}
+            weekStart={weekStart}
+            today={today}
+          />
+        </div>
+      ) : (
+        <RingsCard habits={habits} loading={isLoading} />
+      )}
 
       <section className="card mt-5">
         <h2 className="mb-1 text-[20px] font-bold tracking-tight text-ink">Tus hábitos</h2>
@@ -232,6 +248,107 @@ function RingsCard({ habits, loading }: { habits: Habit[]; loading: boolean }) {
           </ul>
         </div>
       )}
+    </section>
+  );
+}
+
+// ── Pasos ───────────────────────────────────────────────────────────
+/** Un anillo que se llena hasta `progress` (0-1), con la pista tenue debajo. */
+function ProgressRing({ size, stroke, progress }: { size: number; stroke: number; progress: number }) {
+  const reduceMotion = useReducedMotion();
+  const R = size / 2;
+  const r = R - stroke / 2;
+  return (
+    <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} aria-hidden className="shrink-0">
+      <g transform={`rotate(-90 ${R} ${R})`}>
+        <circle cx={R} cy={R} r={r} fill="none" stroke="var(--tc-solid)" strokeOpacity={0.2} strokeWidth={stroke} />
+        <motion.circle
+          cx={R}
+          cy={R}
+          r={r}
+          fill="none"
+          stroke="var(--tc-solid)"
+          strokeWidth={stroke}
+          strokeLinecap="round"
+          initial={{ pathLength: 0, opacity: 0 }}
+          animate={{ pathLength: progress, opacity: progress > 0 ? 1 : 0 }}
+          transition={reduceMotion ? { duration: 0 } : spring}
+        />
+      </g>
+    </svg>
+  );
+}
+
+/** Los pasos de cada día (los manda el atajo del iPhone desde Salud): un
+ *  anillo grande con los del día elegido y, debajo, uno pequeño por día de la
+ *  semana. Tocar un día lo enseña arriba. */
+function StepsCard({
+  steps,
+  goal,
+  color,
+  weekStart,
+  today,
+}: {
+  steps: Record<string, number>;
+  goal: number;
+  color: string;
+  weekStart: Date;
+  today: Date;
+}) {
+  const days = Array.from({ length: 7 }, (_, i) => addDays(weekStart, i));
+  // Hoy, o el último día de la semana si es una pasada.
+  const fallback = isoDate(days.find((d) => sameDay(d, today)) ?? days[6]);
+  const [chosen, setChosen] = useState<string | null>(null);
+  const picked = chosen && days.some((d) => isoDate(d) === chosen) ? chosen : fallback;
+  const pickedDate = new Date(`${picked}T00:00:00`);
+  const value = steps[picked] ?? 0;
+  const label = sameDay(pickedDate, today)
+    ? "Hoy"
+    : `${WEEKDAYS[(pickedDate.getDay() + 6) % 7]} ${pickedDate.getDate()}`;
+
+  return (
+    <section className="card" data-task-color={color}>
+      <div className="mb-3 flex items-baseline justify-between gap-3">
+        <h2 className="text-[20px] font-bold tracking-tight text-ink">Pasos</h2>
+        <span className="text-[13px] font-medium capitalize text-muted">{label}</span>
+      </div>
+      <div className="relative mx-auto grid w-fit place-items-center">
+        <ProgressRing size={148} stroke={16} progress={Math.min(value / goal, 1)} />
+        <div className="absolute inset-0 grid place-content-center text-center">
+          <p className="text-[26px] font-bold leading-none tabular-nums text-ink">{thousands(value)}</p>
+          <p className="mt-1 text-[13px] font-medium tabular-nums text-muted">de {thousands(goal)}</p>
+        </div>
+      </div>
+
+      <div className="mt-4 grid grid-cols-7 gap-1" role="group" aria-label="Pasos de la semana">
+        {days.map((day, i) => {
+          const iso = isoDate(day);
+          const n = steps[iso];
+          return (
+            <button
+              key={iso}
+              disabled={day > today}
+              onClick={() => setChosen(iso)}
+              aria-pressed={iso === picked}
+              aria-label={`${WEEKDAYS[i]} ${day.getDate()}: ${n ? `${thousands(n)} pasos` : "sin datos"}`}
+              className={cn(
+                "flex flex-col items-center gap-1 rounded-xl pb-1.5 pt-2 transition-colors disabled:opacity-35",
+                iso === picked ? "bg-fill" : "pointer-fine:hover:bg-fill/70",
+              )}
+            >
+              <ProgressRing size={30} stroke={5} progress={Math.min((n ?? 0) / goal, 1)} />
+              <span
+                className={cn(
+                  "text-[12px] tabular-nums",
+                  sameDay(day, today) ? "font-bold text-[var(--tc)]" : "font-medium text-muted",
+                )}
+              >
+                {LETTERS[i]}
+              </span>
+            </button>
+          );
+        })}
+      </div>
     </section>
   );
 }

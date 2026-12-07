@@ -30,6 +30,8 @@ class SummaryOut(BaseModel):
     today: date
     week_start: date
     habits: list[HabitOut]
+    steps: dict[date, int]  # pasos de cada día de la semana (los que han llegado del iPhone)
+    steps_goal: int
 
 
 class DeletedHabit(BaseModel):

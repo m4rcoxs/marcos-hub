@@ -129,6 +129,14 @@ class HabitCheck(SQLModel, table=True):
     day: date = Field(index=True)
 
 
+class StepDay(SQLModel, table=True):
+    """Los pasos de un día según la app Salud del iPhone (los manda un atajo,
+    varias veces al día: se guarda el mayor)."""
+
+    day: date = Field(primary_key=True)
+    steps: int = 0
+
+
 class Mood(SQLModel, table=True):
     """Cómo está Marcos de energía y ánimo ese día: 1 = sin ganas de nada,
     5 = enérgico."""

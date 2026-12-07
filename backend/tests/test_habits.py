@@ -73,8 +73,11 @@ def test_steps_from_the_iphone_mark_the_steps_habit(client, monkeypatch):
     assert result == {"habit": "10.000 pasos", "day": today.isoformat(), "steps": 8432, "done": False}
     result = client.post(url, json={"steps": 10250.4}, headers=auth).json()
     assert result["done"] and result["steps"] == 10250
-    # Más tarde con menos pasos (otro conteo) no lo desmarca.
-    assert client.post(url, json={"steps": 50}, headers=auth).json()["done"]
+    # Más tarde con menos pasos (otro conteo) no baja ni lo desmarca.
+    result = client.post(url, json={"steps": 50}, headers=auth).json()
+    assert result["done"] and result["steps"] == 10250
+    summary = client.get("/api/habits").json()
+    assert summary["steps"][today.isoformat()] == 10250 and summary["steps_goal"] == 10000
 
     yesterday = today - timedelta(days=1)
     client.post(url, json={"steps": 11000, "day": yesterday.isoformat()}, headers=auth)

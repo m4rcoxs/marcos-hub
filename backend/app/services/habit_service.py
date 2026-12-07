@@ -16,7 +16,7 @@ from sqlmodel import Session, col, func, select
 
 from app.event_bus import bus
 from app.kv import kv_get, kv_set
-from app.models import TASK_COLORS, Habit, HabitCheck
+from app.models import TASK_COLORS, Habit, HabitCheck, StepDay
 from app.timeutil import now_local
 
 ASKS = ("morning", "evening", "health")
@@ -101,7 +101,7 @@ def streak(days: set[date], until: date) -> int:
 # ── Lectura ─────────────────────────────────────────────────────────
 def summary(session: Session, week: date | None = None) -> dict:
     """La semana (de lunes a domingo) que contiene `week`: cada hábito con los
-    días cumplidos y su racha. Es lo que devuelve
+    días cumplidos y su racha, y los pasos de cada día. Es lo que devuelve
     cada ruta, así la interfaz no repite cuentas."""
     now = today()
     start = monday_of(week or now)
@@ -123,6 +123,8 @@ def summary(session: Session, week: date | None = None) -> dict:
             }
             for h in habits
         ],
+        "steps": {s.day.isoformat(): s.steps for s in session.exec(select(StepDay).where(StepDay.day >= start, StepDay.day <= end))},
+        "steps_goal": STEPS_GOAL,
     }
 
 
@@ -260,13 +262,34 @@ def set_done(session: Session, habit_id: int, day: date, done: bool) -> None:
 
 
 def record_steps(session: Session, day: date, steps: int) -> dict:
-    """Los pasos de un día, que manda el atajo del iPhone desde la app Salud.
+    """Los pasos de un día, que manda el atajo del iPhone desde la app Salud
+    (varias veces al día). Se guarda el mayor recibido: los pasos solo suben.
     Con `STEPS_GOAL` o más, marca el hábito de pasos (si no hay, lo crea).
-    Nunca lo desmarca: el atajo puede llegar antes de acabar el día con menos
-    pasos, y Marcos puede haberlo marcado a mano."""
+    Nunca lo desmarca: Marcos puede haberlo marcado a mano."""
+    if day > today():
+        raise HabitRuleError("No se pueden apuntar pasos de un día que aún no ha llegado")
     habit = next((h for h in list_habits(session) if h.ask == "health"), None)
     if habit is None:
         habit = create(session, **STEPS_HABIT)
-    if steps >= STEPS_GOAL:
-        set_done(session, habit.id, day, True)
-    return {"habit": habit.name, "day": day.isoformat(), "steps": steps, "done": is_done(session, habit.id, day)}
+    habit_id, name = habit.id, habit.name
+    stored = session.get(StepDay, day)
+    if stored is None:
+        stored = StepDay(day=day, steps=steps)
+    else:
+        stored.steps = max(stored.steps, steps)
+    total = stored.steps
+    session.add(stored)
+    try:
+        session.commit()
+    except IntegrityError:  # dos envíos a la vez: el otro ya ha creado el día
+        session.rollback()
+        stored = session.get(StepDay, day)
+        stored.steps = max(stored.steps, steps)
+        total = stored.steps
+        session.add(stored)
+        session.commit()
+    if total >= STEPS_GOAL:
+        set_done(session, habit_id, day, True)
+    else:
+        _notify()  # que la web vea los pasos nuevos aunque el anillo no cambie
+    return {"habit": name, "day": day.isoformat(), "steps": total, "done": is_done(session, habit_id, day)}

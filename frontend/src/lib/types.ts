@@ -154,6 +154,10 @@ export interface HabitWeek {
   /** Lunes de la semana. */
   week_start: string;
   habits: Habit[];
+  /** Pasos de cada día de la semana (YYYY-MM-DD), los que han llegado del iPhone. */
+  steps: Record<string, number>;
+  /** Pasos para dar el día por cumplido (10.000). */
+  steps_goal: number;
 }
 
 export type NewHabit = Pick<Habit, "name"> & Partial<Pick<Habit, "color" | "goal" | "ask" | "days">>;

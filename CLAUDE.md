@@ -149,7 +149,12 @@ falso) sí hay bucles: polling de Telegram, sync de iCloud y SSE en vivo.
   `POST /api/health/steps` (`Authorization: Bearer <HEALTH_SECRET>`, cuerpo
   `{"steps": n}`; sin `HEALTH_SECRET` en Vercel, la ruta da 404). Con
   `STEPS_GOAL` (10.000) o más se marca el de `ask=health` (si no hay, se
-  crea); nunca desmarca. Una web no puede leer Salud: por eso el atajo. La
+  crea); nunca desmarca. Además, los pasos de cada día se guardan en
+  `stepday` (el mayor que llega: el atajo corre varias veces al día) y la
+  web los enseña en la tarjeta "Pasos" (`StepsCard`: un anillo grande con
+  la cantidad del día elegido y uno pequeño por cada día de la semana; lo
+  pidió Marcos, no le bastaba con "hecho o no"). Una web no puede leer
+  Salud: por eso el atajo. La
   energía (`mood`) se quitó en diciembre de 2026 porque Marcos no la marcaba:
   la tabla sigue con sus datos, pero nada la pregunta ni la enseña. Las
   rutas aceptan `?week=` y devuelven esa semana entera; borrar devuelve el
