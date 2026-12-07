@@ -1,6 +1,6 @@
-import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { useState } from "react";
-import { useHabitActions, useHabitHistory, useHabits } from "../../hooks/useHabits";
+import { animate, AnimatePresence, motion, useMotionValue, useReducedMotion } from "motion/react";
+import { useEffect, useRef, useState } from "react";
+import { useHabitActions, useHabits } from "../../hooks/useHabits";
 import { useToday } from "../../hooks/useToday";
 import { cn } from "../../lib/cn";
 import { addDays, fmtRange, isoDate, sameDay, startOfWeek } from "../../lib/dates";
@@ -11,7 +11,7 @@ import { CheckIcon, ChevronLeft, ChevronRight, TrashIcon, XIcon } from "../icons
 import { Popover, useConfirmDelete } from "../Popover";
 import { Segmented } from "../Segmented";
 import { SkeletonRows } from "../Splash";
-import { SwipeBackdrop, useSwipeActions } from "../Swipe";
+import { DECIDE, SwipeBackdrop, useSwipeActions } from "../Swipe";
 import { ColorDots } from "../TodoList/ColorDots";
 
 const LETTERS = ["L", "M", "X", "J", "V", "S", "D"];
@@ -48,6 +48,7 @@ export function HabitsView() {
   const habits = data?.habits ?? [];
   const menuHabit = menu && habits.find((h) => h.id === menu.id);
   const stepsHabit = habits.find((h) => h.ask === "health");
+  const swipe = useWeekSwipe((step) => setWeekStart((start) => addDays(start, step * 7)), !isCurrent);
 
   const askDelete = (habit: Habit, from: Element) =>
     confirmDelete.ask(from, {
@@ -57,7 +58,7 @@ export function HabitsView() {
     });
 
   return (
-    <div className="mx-auto max-w-4xl">
+    <div ref={swipe.ref} className="mx-auto max-w-4xl overflow-x-clip">
       <p className="text-[13px] font-semibold uppercase tracking-wide text-muted">
         Hábitos · {fmtRange(weekStart, addDays(weekStart, 6))}
       </p>
@@ -90,6 +91,7 @@ export function HabitsView() {
         </div>
       </div>
 
+      <motion.div style={{ x: swipe.x }}>
       {data && (stepsHabit || Object.keys(data.steps).length > 0) ? (
         <div className="grid items-start gap-5 lg:grid-cols-2">
           <RingsCard habits={habits} loading={isLoading} />
@@ -112,7 +114,7 @@ export function HabitsView() {
           <p className="py-6 text-center text-[15px] text-muted">Añade un hábito para empezar a cerrar anillos.</p>
         )}
         {habits.length > 0 && (
-          <ul className="divide-y divide-line">
+          <ul data-no-week-swipe className="divide-y divide-line">
             {habits.map((habit) => (
               <HabitRow
                 key={habit.id}
@@ -158,16 +160,7 @@ export function HabitsView() {
           )}
         </form>
       </section>
-
-      <HistoryCard
-        habits={habits}
-        weekStart={weekStart}
-        today={today}
-        onPick={(start) => {
-          setWeekStart(start);
-          window.scrollTo({ top: 0, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
-        }}
-      />
+      </motion.div>
 
       <AnimatePresence>
         {menu && menuHabit && (
@@ -186,6 +179,90 @@ export function HabitsView() {
       {confirmDelete.dialog}
     </div>
   );
+}
+
+// ── Deslizar entre semanas ──────────────────────────────────────────
+/** Lo que hay que deslizar para cambiar de semana (o menos, si es rápido). */
+const WEEK_SWIPE = 70;
+
+/** Cambiar de semana deslizando a los lados (móvil y iPad), como en el
+ *  Calendario del iPhone: hacia la derecha, la anterior; hacia la izquierda,
+ *  la siguiente (la actual no tiene siguiente: cede un poco y vuelve). Igual
+ *  que las filas de `Swipe.tsx`, va a mano con los eventos de toque y solo
+ *  cuenta si el gesto empieza en horizontal. En la lista de hábitos
+ *  (`data-no-week-swipe`) no, que allí deslizar es borrar. */
+function useWeekSwipe(onChange: (step: -1 | 1) => void, canNext: boolean) {
+  const ref = useRef<HTMLDivElement>(null);
+  const x = useMotionValue(0);
+  const reduceMotion = useReducedMotion();
+  const latest = useRef({ onChange, canNext, reduceMotion });
+  latest.current = { onChange, canNext, reduceMotion };
+
+  useEffect(() => {
+    const page = ref.current;
+    if (!page) return;
+    let start: { x: number; y: number; t: number } | null = null;
+    let swiping: boolean | null = null; // null = aún sin decidir
+    const settle = { type: "spring", bounce: 0, duration: 0.35 } as const;
+
+    const onStart = (e: TouchEvent) => {
+      const target = e.target as Element;
+      const editingField = target instanceof HTMLInputElement && target === document.activeElement;
+      if (e.touches.length !== 1 || editingField || target.closest("[data-no-week-swipe]")) return;
+      start = { x: e.touches[0].clientX, y: e.touches[0].clientY, t: e.timeStamp };
+      swiping = null;
+    };
+    const onMove = (e: TouchEvent) => {
+      if (!start) return;
+      const dx = e.touches[0].clientX - start.x;
+      const dy = e.touches[0].clientY - start.y;
+      if (swiping === null) {
+        if (Math.abs(dx) < DECIDE && Math.abs(dy) < DECIDE) return;
+        swiping = Math.abs(dx) > Math.abs(dy);
+      }
+      if (!swiping) return;
+      e.preventDefault(); // mientras se desliza, la página no hace scroll
+      x.set(dx < 0 && !latest.current.canNext ? dx * 0.2 : dx);
+    };
+    const onEnd = (e: TouchEvent) => {
+      if (swiping && start) {
+        const dx = x.get();
+        const step = dx > 0 ? -1 : 1;
+        const far = Math.abs(dx) > WEEK_SWIPE || (Math.abs(dx) > 30 && e.timeStamp - start.t < 250);
+        if (far && (step === -1 || latest.current.canNext)) {
+          if (latest.current.reduceMotion) {
+            x.set(0);
+            latest.current.onChange(step);
+          } else {
+            // La semana se va por un lado y la nueva entra por el otro.
+            const width = page.clientWidth;
+            animate(x, -step * width, { duration: 0.16, ease: "easeIn" }).then(() => {
+              latest.current.onChange(step);
+              x.set(step * width);
+              animate(x, 0, settle);
+            });
+          }
+        } else {
+          animate(x, 0, latest.current.reduceMotion ? { duration: 0 } : settle);
+        }
+      }
+      start = null;
+      swiping = null;
+    };
+
+    page.addEventListener("touchstart", onStart, { passive: true });
+    page.addEventListener("touchmove", onMove, { passive: false });
+    page.addEventListener("touchend", onEnd);
+    page.addEventListener("touchcancel", onEnd);
+    return () => {
+      page.removeEventListener("touchstart", onStart);
+      page.removeEventListener("touchmove", onMove);
+      page.removeEventListener("touchend", onEnd);
+      page.removeEventListener("touchcancel", onEnd);
+    };
+  }, [x]);
+
+  return { ref, x };
 }
 
 // ── Anillos ─────────────────────────────────────────────────────────
@@ -359,86 +436,6 @@ function StepsCard({
           );
         })}
       </div>
-    </section>
-  );
-}
-
-// ── Historial ───────────────────────────────────────────────────────
-const HISTORY_SHOWN = 8;
-
-/** Todas las semanas con algo apuntado, de la actual hacia atrás: un anillo
- *  pequeño por hábito (cuánto lo cumplió) y la media de pasos. Tocar una
- *  semana la abre arriba, con sus días. */
-function HistoryCard({
-  habits,
-  weekStart,
-  today,
-  onPick,
-}: {
-  habits: Habit[];
-  weekStart: Date;
-  today: Date;
-  onPick: (start: Date) => void;
-}) {
-  const { data } = useHabitHistory();
-  const [all, setAll] = useState(false);
-  const weeks = data ?? [];
-  if (weeks.length <= 1 && !weeks[0]?.habits.some((h) => h.done) && weeks[0]?.steps_average == null) return null;
-  const byId = new Map(habits.map((h) => [h.id, h]));
-  const current = startOfWeek(today);
-  const shown = all ? weeks : weeks.slice(0, HISTORY_SHOWN);
-
-  return (
-    <section className="card mt-5">
-      <h2 className="mb-1 text-[20px] font-bold tracking-tight text-ink">Historial</h2>
-      <ul className="divide-y divide-line">
-        {shown.map((week) => {
-          const start = new Date(`${week.week_start}T00:00:00`);
-          const ago = Math.round((current.getTime() - start.getTime()) / (7 * 864e5));
-          const label = ago === 0 ? "Esta semana" : ago === 1 ? "La semana pasada" : fmtRange(start, addDays(start, 6));
-          const closed = week.habits.filter((h) => h.done >= h.goal).length;
-          return (
-            <li key={week.week_start}>
-              <button
-                onClick={() => onPick(start)}
-                aria-current={sameDay(start, weekStart) ? "true" : undefined}
-                className={cn(
-                  "flex min-h-14 w-full items-center gap-3 rounded-xl px-2 py-2 text-left transition-colors",
-                  sameDay(start, weekStart) ? "bg-fill" : "pointer-fine:hover:bg-fill/70 active:bg-fill",
-                )}
-              >
-                <span className="min-w-0 flex-1">
-                  <span className="block text-[15px] font-medium text-ink">{label}</span>
-                  <span className="block text-[13px] tabular-nums text-muted">
-                    {closed} de {week.habits.length} anillos
-                    {week.steps_average != null && ` · ${thousands(week.steps_average)} pasos/día`}
-                  </span>
-                </span>
-                <span className="flex shrink-0 items-center gap-1">
-                  {week.habits.map((h) => (
-                    <span
-                      key={h.id}
-                      data-task-color={byId.get(h.id)?.color ?? "green"}
-                      title={`${byId.get(h.id)?.name ?? ""}: ${h.done}/${h.goal}`}
-                    >
-                      <ProgressRing size={24} stroke={4} progress={Math.min(h.done / h.goal, 1)} />
-                    </span>
-                  ))}
-                </span>
-                <ChevronRight width={16} height={16} className="shrink-0 text-faint" />
-              </button>
-            </li>
-          );
-        })}
-      </ul>
-      {weeks.length > HISTORY_SHOWN && (
-        <button
-          onClick={() => setAll(!all)}
-          className="mt-1 w-full rounded-xl py-2 text-[15px] font-medium text-accent active:bg-fill pointer-fine:hover:bg-fill/70"
-        >
-          {all ? "Ver menos" : `Ver las ${weeks.length} semanas`}
-        </button>
-      )}
     </section>
   );
 }

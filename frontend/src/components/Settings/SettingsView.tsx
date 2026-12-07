@@ -1,8 +1,9 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import type { ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { usePreferences, useSetPreferences } from "../../hooks/usePreferences";
 import { api } from "../../lib/api";
 import { cn } from "../../lib/cn";
+import { disablePush, enablePush, pushState, type PushState } from "../../lib/push";
 import type { Accent } from "../../lib/types";
 import { useUI, type Theme } from "../../stores/uiStore";
 import { Segmented } from "../Segmented";
@@ -74,6 +75,8 @@ export function SettingsView() {
 
       <SectionTitle>Menú lateral</SectionTitle>
       <MenuOrder />
+
+      <PushSection />
 
       <SectionTitle>Conexiones</SectionTitle>
       <div className="card divide-y divide-line !py-1">
@@ -151,6 +154,69 @@ export function SettingsView() {
         Las credenciales se configuran en el servidor y nunca llegan al navegador.
       </p>
     </section>
+  );
+}
+
+const PUSH_NOTES: Record<PushState, string> = {
+  on: "Cada mañana te llega a este dispositivo el plan del día. Cada dispositivo se activa por separado.",
+  off: "Actívalas para que te llegue a este dispositivo el plan de cada mañana. Cada dispositivo se activa por separado.",
+  install:
+    "Para que te lleguen al iPhone, añade el HUB a la pantalla de inicio (Compartir → Añadir a pantalla de inicio) y ábrelo desde ahí.",
+  denied: "Están bloqueadas en este dispositivo. En el iPhone: Ajustes → Notificaciones → HUB.",
+  unsupported: "Este navegador no puede recibir notificaciones. Los avisos siguen saliendo en la campana de arriba.",
+};
+
+/** Las notificaciones en ESTE dispositivo (cada uno se activa aparte; en el
+ *  iPhone, pedir permiso exige un toque). Los avisos en sí están en la campana. */
+function PushSection() {
+  const [state, setState] = useState<PushState | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState(false);
+  useEffect(() => {
+    pushState().then(setState, () => setState("unsupported"));
+  }, []);
+
+  const on = state === "on";
+  const toggle = () => {
+    setBusy(true);
+    setError(false);
+    (on ? disablePush : enablePush)()
+      .then(setState)
+      .catch(() => setError(true))
+      .finally(() => setBusy(false));
+  };
+
+  return (
+    <>
+      <SectionTitle>Avisos</SectionTitle>
+      <div className="card !py-1">
+        <Row label="Notificaciones">
+          <button
+            role="switch"
+            aria-checked={on}
+            aria-label="Notificaciones en este dispositivo"
+            disabled={busy || (state !== "on" && state !== "off")}
+            onClick={toggle}
+            className={cn(
+              "relative h-[31px] w-[51px] shrink-0 rounded-full transition-colors duration-200 disabled:opacity-50 motion-reduce:transition-none",
+              on ? "bg-[#34c759]" : "bg-fill",
+            )}
+          >
+            <span
+              className={cn(
+                "absolute left-0.5 top-0.5 size-[27px] rounded-full bg-white shadow-[0_3px_8px_rgb(0_0_0/0.15),0_1px_1px_rgb(0_0_0/0.16)] transition-transform duration-200 motion-reduce:transition-none",
+                on && "translate-x-5",
+              )}
+            />
+          </button>
+        </Row>
+      </div>
+      {state && (
+        <p className={cn("mt-2 px-4 text-[13px]", error ? "text-danger" : "text-muted")}>
+          {error ? "No se han podido activar. Prueba otra vez." : PUSH_NOTES[state]}
+        </p>
+      )}
+    </>
   );
 }
 

@@ -6,10 +6,6 @@ import { showToast } from "../stores/toastStore";
 const MUTATION = ["habits", "change"] as const;
 const key = (week: string) => ["habits", week] as const;
 
-/** Cada semana en una línea, de la actual hacia atrás. Su clave empieza por
- *  "habits": se refresca con todo lo de Hábitos. */
-export const useHabitHistory = () => useQuery({ queryKey: ["habits", "history"], queryFn: api.habitHistory });
-
 /** La semana que empieza el lunes `week` (YYYY-MM-DD). */
 export const useHabits = (week: string) =>
   useQuery({ queryKey: key(week), queryFn: () => api.habits(week), placeholderData: (previous) => previous });
@@ -26,7 +22,6 @@ export function useHabitActions(week: string) {
     mutationKey: MUTATION,
     onSuccess: (summary: HabitWeek) => {
       if (qc.isMutating({ mutationKey: MUTATION }) <= 1) qc.setQueryData(key(week), summary);
-      qc.invalidateQueries({ queryKey: ["habits", "history"] });
     },
     onError: () => qc.invalidateQueries({ queryKey: ["habits"] }),
   };

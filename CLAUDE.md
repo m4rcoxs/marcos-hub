@@ -33,8 +33,9 @@ en el día a día **antes de hacer correcciones o implementaciones**:
   nada que se lo registre) y 10.000 pasos (automático desde Salud). Ese
   mismo día pidió además que los avisos vengan de la propia web (con un
   panel donde estén todos) en vez de Telegram, un anillo con los pasos de
-  cada día y un historial de las semanas de hábitos. Si vuelve a decir que
-  no lo usa, menos es más: quita antes de añadir.
+  cada día y un historial de las semanas de hábitos (al probarlo, el
+  historial le sobró: cambia de semana con las flechas o deslizando). Si
+  vuelve a decir que no lo usa, menos es más: quita antes de añadir.
 - Lo que puede romperse solo, sin que nadie toque nada: un modelo de Groq o
   Gemini retirado o con otros límites (el asistente deja de contestar, o los
   audios dan error: se cambia `GROQ_MODEL` o `GROQ_TRANSCRIBE_MODEL` en Vercel), un medio que cambia la dirección de su RSS
@@ -161,21 +162,24 @@ falso) sí hay bucles: polling de Telegram, sync de iCloud y SSE en vivo.
   energía (`mood`) se quitó en diciembre de 2026 porque Marcos no la marcaba:
   la tabla sigue con sus datos, pero nada la pregunta ni la enseña. Las
   rutas aceptan `?week=` y devuelven esa semana entera; borrar devuelve el
-  hábito con todos sus días para que "Deshacer" lo recree igual. Debajo de
-  la lista, el **Historial** (`HistoryCard`, `GET /api/habits/history`):
-  una fila por semana, de la actual hacia atrás hasta la primera con algo
-  apuntado (como mucho 26), con un anillo pequeño por hábito y la media de
-  pasos; tocarla abre esa semana arriba. Nada se borra al cambiar de semana:
-  las flechas de arriba también navegan.
+  hábito con todos sus días para que "Deshacer" lo recree igual. Las
+  semanas anteriores se ven con las flechas de arriba o **deslizando a los
+  lados** en el móvil y el iPad (`useWeekSwipe`: a la derecha, la anterior;
+  la actual no tiene siguiente). En la lista de hábitos (`data-no-week-swipe`)
+  no cambia de semana, que allí deslizar es borrar. Hubo una tarjeta
+  "Historial" con todas las semanas: Marcos la quitó por innecesaria.
 - **Avisos** (`notice`, `pushsubscription`; `app/services/notify_service.py`,
   `components/Notices/NoticeBell.tsx`): el plan de la mañana y el resumen
   del domingo (`run_due` en `checkin.py`, que llama el cron) se guardan
   como avisos y llegan al móvil como **notificación de la web** (Web Push,
   con `pywebpush`; en el iPhone solo con el HUB añadido a la pantalla de
   inicio). Una campana en la cabecera con los sin leer abre el panel con
-  todos (90 días); bajo el plan de hoy van los botones de los hábitos de
-  la mañana (el sueño). Cada dispositivo se activa desde ese panel (pedir
-  permiso exige un toque); al activarlo llega un primer aviso de prueba.
+  todos; no caducan: se quedan hasta que Marcos quita cada uno con su ✓
+  (arriba a la derecha) o deslizándolo, con "Deshacer" (`/api/notices/restore`
+  lo recrea sin volver a mandarlo). Bajo el plan de hoy van los botones de
+  los hábitos de la mañana (el sueño). Cada dispositivo se activa en
+  **Ajustes → Avisos** (un interruptor, `PushSection`; pedir permiso exige
+  un toque), no en el panel; al activarlo llega un primer aviso de prueba.
   Las claves VAPID se crean solas y se guardan en `kv` (`push.vapid`): no
   hay nada que configurar en Vercel. Un dispositivo que responde 404/410 se
   olvida. Tocar la notificación abre la app con `?avisos` (o, si ya está

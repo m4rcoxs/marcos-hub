@@ -233,20 +233,3 @@ def test_webhook_learns_to_receive_button_taps_once(client):
     webhook = next(p for m, p in calls if m == "setWebhook")
     assert webhook["url"] == "https://hub.example/api/telegram/webhook"
     assert "callback_query" in webhook["allowed_updates"]
-
-
-def test_history_lists_every_week_back_to_the_first_mark(client):
-    habits = _reset(client)
-    today = now_local().date()
-    monday = today - timedelta(days=today.weekday())
-    hid = habits["Leer"]["id"]
-    for day in (today, monday - timedelta(days=1), monday - timedelta(days=8)):
-        client.put(f"/api/habits/{hid}/days/{day}", json={"done": True})
-
-    weeks = client.get("/api/habits/history").json()
-    assert weeks[0]["week_start"] == monday.isoformat()  # la actual primero
-    assert len(weeks) == 3  # hasta la semana de la primera marca, sin ir más atrás
-    leer = [next(h for h in w["habits"] if h["id"] == hid)["done"] for w in weeks]
-    assert leer == [1, 1, 1] and weeks[0]["habits"][0]["goal"] >= 1
-    assert client.get("/api/habits/history?weeks=1").json()[0]["week_start"] == monday.isoformat()
-    assert len(client.get("/api/habits/history?weeks=1").json()) == 1

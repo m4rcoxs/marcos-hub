@@ -5,7 +5,7 @@ import { CheckIcon, TrashIcon } from "./icons";
 /** Cuánto hay que deslizar una fila para que cuente (en píxeles). */
 const SWIPE = 84;
 /** Movimiento mínimo antes de decidir si el gesto es horizontal o vertical. */
-const DECIDE = 10;
+export const DECIDE = 10;
 
 // Deslizar es cosa de pantallas táctiles; en el ordenador están los botones.
 export const isTouch = () => matchMedia("(pointer: coarse)").matches;

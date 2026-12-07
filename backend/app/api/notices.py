@@ -1,6 +1,8 @@
 """El panel de avisos de la web y los dispositivos que reciben notificaciones."""
 
-from fastapi import APIRouter, Depends
+from datetime import date, datetime
+
+from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 from sqlmodel import Session
 
@@ -23,6 +25,17 @@ class NoticeOut(BaseModel):
 class NoticesOut(BaseModel):
     items: list[NoticeOut]
     unread: int
+
+
+class NoticeIn(BaseModel):
+    """Un aviso quitado que vuelve con "Deshacer"."""
+
+    kind: str = Field(min_length=1, max_length=20)
+    title: str = Field(min_length=1, max_length=200)
+    body: str = Field(max_length=20000)
+    day: date
+    read: bool = True
+    created_at: datetime
 
 
 class Keys(BaseModel):
@@ -49,6 +62,20 @@ def list_notices(session: Session = Depends(get_session)):
 @router.post("/api/notices/read", response_model=NoticesOut)
 def read_notices(session: Session = Depends(get_session)):
     notify_service.mark_all_read(session)
+    return notify_service.summary(session)
+
+
+@router.delete("/api/notices/{notice_id}", response_model=NoticesOut)
+def remove_notice(notice_id: int, session: Session = Depends(get_session)):
+    """El ✓ de cada aviso: lo quita del panel."""
+    if not notify_service.remove(session, notice_id):
+        raise HTTPException(404, "Ese aviso ya no está")
+    return notify_service.summary(session)
+
+
+@router.post("/api/notices/restore", response_model=NoticesOut, status_code=201)
+def restore_notice(body: NoticeIn, session: Session = Depends(get_session)):
+    notify_service.restore(session, **body.model_dump())
     return notify_service.summary(session)
 
 

@@ -11,7 +11,7 @@ primera vez y se guardan en `kv`: Marcos no tiene que configurar nada.
 import base64
 import json
 import logging
-from datetime import date, timedelta
+from datetime import date, datetime, timezone
 
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import ec
@@ -21,12 +21,10 @@ from app.config import get_settings
 from app.event_bus import bus
 from app.kv import kv_get, kv_set
 from app.models import Notice, PushSubscription
-from app.timeutil import now_utc
 
 log = logging.getLogger(__name__)
 
 VAPID_KEY = "push.vapid"
-KEEP = timedelta(days=90)  # los avisos más viejos se borran solos
 PUSH_BODY_LIMIT = 1500  # la notificación lleva como mucho esto (el panel, el texto entero)
 GONE = {404, 410}  # el dispositivo ya no acepta avisos: se olvida
 
@@ -120,7 +118,6 @@ def publish(session: Session, kind: str, title: str, body: str, day: date) -> No
     """Guarda el aviso y lo manda a los dispositivos."""
     notice = Notice(kind=kind, title=title, body=body, day=day)
     session.add(notice)
-    session.execute(delete(Notice).where(col(Notice.created_at) < now_utc() - KEEP))
     session.commit()
     session.refresh(notice)
     text = body if len(body) <= PUSH_BODY_LIMIT else body[:PUSH_BODY_LIMIT].rsplit(" ", 1)[0] + "…"
@@ -146,6 +143,28 @@ def summary(session: Session, limit: int = 50) -> dict:
     notices = session.exec(select(Notice).order_by(col(Notice.created_at).desc(), col(Notice.id).desc()).limit(limit))
     unread = session.exec(select(func.count()).select_from(Notice).where(Notice.read == False)).one()  # noqa: E712
     return {"items": [notice_out(n) for n in notices], "unread": unread}
+
+
+def remove(session: Session, notice_id: int) -> bool:
+    """Quitar un aviso del panel (el ✓ de cada uno). Los avisos no caducan:
+    se quedan hasta que Marcos los quita."""
+    notice = session.get(Notice, notice_id)
+    if not notice:
+        return False
+    session.delete(notice)
+    session.commit()
+    bus.publish("notices.changed")
+    return True
+
+
+def restore(session: Session, kind: str, title: str, body: str, day: date, read: bool, created_at: datetime) -> None:
+    """"Deshacer" tras quitar un aviso: vuelve igual, en su sitio, y sin
+    mandarse otra vez al móvil."""
+    if created_at.tzinfo:
+        created_at = created_at.astimezone(timezone.utc).replace(tzinfo=None)
+    session.add(Notice(kind=kind, title=title, body=body, day=day, read=read, created_at=created_at))
+    session.commit()
+    bus.publish("notices.changed")
 
 
 def mark_all_read(session: Session) -> None:

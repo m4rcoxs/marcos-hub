@@ -1,16 +1,17 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { AnimatePresence } from "motion/react";
+import { AnimatePresence, motion } from "motion/react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useHabitActions, useHabits } from "../../hooks/useHabits";
 import { useToday } from "../../hooks/useToday";
 import { api } from "../../lib/api";
 import { cn } from "../../lib/cn";
 import { addDays, fmtShortDate, fmtTime, isoDate, sameDay, startOfWeek } from "../../lib/dates";
-import { disablePush, enablePush, pushState, type PushState } from "../../lib/push";
 import type { Notice, Notices } from "../../lib/types";
+import { showToast } from "../../stores/toastStore";
 import { anchorOf, type Anchor } from "../../stores/uiStore";
 import { BellIcon, CheckIcon } from "../icons";
 import { Popover } from "../Popover";
+import { SwipeBackdrop, useSwipeActions } from "../Swipe";
 
 const KEY = ["notices"] as const;
 
@@ -87,21 +88,45 @@ export function NoticeBell() {
   );
 }
 
+/** Quitar un aviso (su ✓ o deslizarlo a la izquierda) se ve al instante y
+ *  se puede deshacer unos segundos. Se quedan hasta que se quitan. */
+function useRemoveNotice() {
+  const qc = useQueryClient();
+  const restore = useMutation({
+    mutationFn: api.restoreNotice,
+    onSuccess: (notices) => qc.setQueryData(KEY, notices),
+  });
+  const remove = useMutation({
+    mutationFn: (notice: Notice) => api.removeNotice(notice.id),
+    onMutate: (notice) =>
+      qc.setQueryData<Notices>(KEY, (old) => old && { ...old, items: old.items.filter((n) => n.id !== notice.id) }),
+    onSuccess: (notices, notice) => {
+      qc.setQueryData(KEY, notices);
+      showToast("Aviso quitado", () => restore.mutate(notice));
+    },
+    onError: () => qc.invalidateQueries({ queryKey: KEY }),
+  });
+  return (notice: Notice) => remove.mutate(notice);
+}
+
 function NoticePanel({ notices, fresh }: { notices: Notice[]; fresh: Set<number> }) {
+  const remove = useRemoveNotice();
   return (
-    <div className="flex max-h-[min(78dvh,640px)] flex-col">
-      <div className="border-b border-line/80 px-4 pb-2.5 pt-3">
-        <p className="text-[17px] font-semibold text-ink">Avisos</p>
-        <PushSwitch />
-      </div>
+    <div className="flex max-h-[min(78dvh,640px)] flex-col bg-surface">
+      <p className="border-b border-line/80 px-4 pb-2.5 pt-3 text-[17px] font-semibold text-ink">Avisos</p>
       {notices.length === 0 ? (
         <p className="px-4 py-8 text-center text-[15px] text-muted">
-          Aún no hay avisos. Cada mañana te llegará aquí el plan del día.
+          No hay avisos. Cada mañana te llegará aquí el plan del día.
         </p>
       ) : (
         <ul className="divide-y divide-line/80 overflow-y-auto overscroll-contain">
           {notices.map((notice) => (
-            <NoticeItem key={notice.id} notice={notice} unread={fresh.has(notice.id)} />
+            <NoticeItem
+              key={notice.id}
+              notice={notice}
+              unread={fresh.has(notice.id)}
+              onRemove={() => remove(notice)}
+            />
           ))}
         </ul>
       )}
@@ -116,17 +141,31 @@ function when(iso: string, today: Date) {
   return `${day}, ${fmtTime(d)}`;
 }
 
-function NoticeItem({ notice, unread }: { notice: Notice; unread: boolean }) {
+function NoticeItem({ notice, unread, onRemove }: { notice: Notice; unread: boolean; onRemove: () => void }) {
   const today = useToday();
+  const swipe = useSwipeActions<HTMLDivElement>({ onLeft: onRemove });
   return (
-    <li className="relative px-4 py-3">
-      {unread && <span aria-label="Nuevo" className="absolute left-1.5 top-[18px] size-2 rounded-full bg-accent" />}
-      <div className="flex items-baseline justify-between gap-3">
-        <p className="min-w-0 text-[15px] font-semibold text-ink">{notice.title}</p>
-        <span className="shrink-0 text-[12px] tabular-nums text-muted">{when(notice.created_at, today)}</span>
-      </div>
-      <p className="mt-1 whitespace-pre-line text-[15px] leading-snug text-ink/90">{notice.body}</p>
-      {notice.kind === "morning" && notice.day === isoDate(today) && <MorningHabits />}
+    <li className="relative isolate overflow-hidden">
+      {swipe.touch && <SwipeBackdrop x={swipe.x} remove className="" />}
+      <motion.div ref={swipe.ref} style={{ x: swipe.x }} className="relative bg-surface py-3 pl-4 pr-2">
+        {unread && <span aria-label="Nuevo" className="absolute left-1.5 top-[18px] size-2 rounded-full bg-accent" />}
+        <div className="flex items-start gap-2">
+          <div className="min-w-0 flex-1">
+            <p className="text-[15px] font-semibold text-ink">{notice.title}</p>
+            <p className="text-[12px] tabular-nums text-muted">{when(notice.created_at, today)}</p>
+          </div>
+          <button
+            onClick={onRemove}
+            aria-label="Quitar aviso"
+            title="Quitar"
+            className="-mt-0.5 grid size-8 shrink-0 place-items-center rounded-full text-muted transition-colors active:bg-fill pointer-fine:hover:bg-fill pointer-fine:hover:text-accent"
+          >
+            <CheckIcon width={18} height={18} strokeWidth={2.4} />
+          </button>
+        </div>
+        <p className="mt-1 pr-2 whitespace-pre-line text-[15px] leading-snug text-ink/90">{notice.body}</p>
+        {notice.kind === "morning" && notice.day === isoDate(today) && <MorningHabits />}
+      </motion.div>
     </li>
   );
 }
@@ -165,55 +204,6 @@ function MorningHabits() {
           </button>
         );
       })}
-    </div>
-  );
-}
-
-const HINTS: Partial<Record<PushState, string>> = {
-  install:
-    "Para que te lleguen al iPhone, añade el HUB a la pantalla de inicio (Compartir → Añadir a pantalla de inicio) y ábrelo desde ahí.",
-  denied: "Los avisos están bloqueados en este dispositivo. En el iPhone: Ajustes → Notificaciones → HUB.",
-};
-
-/** Activar o quitar los avisos en ESTE dispositivo (cada uno se activa aparte). */
-function PushSwitch() {
-  const [state, setState] = useState<PushState | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState(false);
-  useEffect(() => {
-    pushState().then(setState, () => setState("unsupported"));
-  }, []);
-
-  const run = (action: () => Promise<PushState>) => {
-    setBusy(true);
-    setError(false);
-    action()
-      .then(setState)
-      .catch(() => setError(true))
-      .finally(() => setBusy(false));
-  };
-
-  if (state === null || state === "unsupported") return null;
-  if (HINTS[state]) return <p className="mt-1 text-[13px] leading-snug text-muted">{HINTS[state]}</p>;
-  return (
-    <div className="mt-1 flex items-center justify-between gap-3">
-      <span className="text-[13px] text-muted">
-        {error
-          ? "No se han podido activar. Prueba otra vez."
-          : state === "on"
-            ? "Te llegan a este dispositivo."
-            : "Recíbelos también como notificación."}
-      </span>
-      <button
-        disabled={busy}
-        onClick={() => run(state === "on" ? disablePush : enablePush)}
-        className={cn(
-          "shrink-0 rounded-full px-3 py-1 text-[14px] font-semibold transition active:opacity-60 disabled:opacity-50",
-          state === "on" ? "text-muted pointer-fine:hover:bg-fill" : "bg-accent text-white",
-        )}
-      >
-        {state === "on" ? "Desactivar" : "Activar"}
-      </button>
     </div>
   );
 }

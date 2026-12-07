@@ -160,15 +160,6 @@ export interface HabitWeek {
   steps_goal: number;
 }
 
-/** Una semana del historial de Hábitos (de la actual hacia atrás). */
-export interface HabitHistoryWeek {
-  /** Lunes de la semana. */
-  week_start: string;
-  habits: { id: number; done: number; goal: number }[];
-  /** Media de pasos de los días con datos del iPhone. */
-  steps_average: number | null;
-}
-
 export type NewHabit = Pick<Habit, "name"> & Partial<Pick<Habit, "color" | "goal" | "ask" | "days">>;
 
 export type ProjectStatus = "active" | "paused" | "done";

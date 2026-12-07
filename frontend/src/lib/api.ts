@@ -5,10 +5,10 @@ import type {
   CalEvent,
   ChatStreamEvent,
   GradeMode,
-  HabitHistoryWeek,
   HabitWeek,
   NewHabit,
   NewsDigest,
+  Notice,
   Notices,
   Preferences,
   Project,
@@ -121,7 +121,6 @@ export const api = {
 
   // ── Hábitos ── (cada ruta devuelve la semana que se está viendo, ya recalculada)
   habits: (week: string) => request<HabitWeek>(`/api/habits?week=${week}`),
-  habitHistory: () => request<HabitHistoryWeek[]>("/api/habits/history"),
   createHabit: (habit: NewHabit, week: string) =>
     request<HabitWeek>(`/api/habits?week=${week}`, { method: "POST", body: json(habit) }),
   updateHabit: (id: number, changes: Partial<Omit<NewHabit, "days">>, week: string) =>
@@ -134,6 +133,9 @@ export const api = {
   // ── Avisos ── (el plan de la mañana, el resumen del domingo) y su envío al móvil
   notices: () => request<Notices>("/api/notices"),
   readNotices: () => request<Notices>("/api/notices/read", { method: "POST" }),
+  removeNotice: (id: number) => request<Notices>(`/api/notices/${id}`, { method: "DELETE" }),
+  restoreNotice: ({ id: _id, ...notice }: Notice) =>
+    request<Notices>("/api/notices/restore", { method: "POST", body: JSON.stringify(notice) }),
   pushKey: () => request<{ key: string }>("/api/push/key"),
   pushSubscribe: (subscription: { endpoint: string; keys: { p256dh: string; auth: string } }) =>
     request<{ ok: boolean; delivered: boolean }>("/api/push/subscribe", { method: "POST", body: json(subscription) }),

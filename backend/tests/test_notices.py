@@ -110,3 +110,22 @@ def test_cron_morning_goes_to_notices_not_telegram_once_a_device_is_on(client, p
     finally:
         monkeypatch.undo()
         runtime.get_telegram.cache_clear()
+
+
+def test_a_notice_stays_until_ticked_and_undo_puts_it_back(client, pushed):
+    with Session(engine) as session:
+        old = notify_service.publish(session, "weekly", "📊 Tu semana", "Semana tranquila.", now_local().date())
+        notify_service.publish(session, "morning", "☀️ Tu plan de hoy", "Física, una hora.", now_local().date())
+        old_id = old.id
+    pushed.clear()
+    first = client.get("/api/notices").json()["items"]
+    gone = next(n for n in first if n["id"] == old_id)
+
+    after = client.delete(f"/api/notices/{old_id}").json()
+    assert [n["title"] for n in after["items"]] == ["☀️ Tu plan de hoy"]
+    assert client.delete(f"/api/notices/{old_id}").status_code == 404
+
+    # Deshacer: vuelve igual y en su sitio, sin mandarse otra vez al móvil.
+    back = client.post("/api/notices/restore", json={k: v for k, v in gone.items() if k != "id"}).json()
+    assert [(n["title"], n["created_at"]) for n in back["items"]] == [(n["title"], n["created_at"]) for n in first]
+    assert pushed == []
