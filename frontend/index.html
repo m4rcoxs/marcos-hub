@@ -28,28 +28,97 @@
     <!-- Tema y color antes de pintar (archivo aparte: la política de seguridad no deja código dentro del HTML). -->
     <script src="/theme.js"></script>
     <!-- Pantalla de carga: se ve desde el primer instante, antes de que llegue
-         el código de la app, y React la sustituye al arrancar. -->
+         el código de la app. Va FUERA de #root (React no la toca, así no se
+         reinicia al arrancar) y la quita `hideSplash()` (lib/splash.ts)
+         cuando la sección abierta ya tiene sus datos. Mientras carga, los
+         puntos del logo giran alrededor de la "M" sobre una aurora con los
+         mismos colores; al acabar frenan en su sitio, aparece el cuadrado
+         azul (el icono queda formado) y se abre la app. -->
     <style>
       html { background: #f2f2f7; }
       html.dark { background: #000; }
-      .splash {
-        position: fixed; inset: 0; display: grid; place-content: center; justify-items: center; gap: 22px;
-        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+      html:has(#splash) { scrollbar-width: none; }
+      #splash {
+        --sp-bg: #f2f2f7; --sp-spoke: rgb(60 60 67 / 0.22); --sp-glow: 0.55;
+        position: fixed; inset: 0; z-index: 1000; display: grid; place-items: center;
+        background: var(--sp-bg); overflow: hidden;
       }
-      .splash img { width: 76px; height: 76px; border-radius: 21px; box-shadow: 0 8px 24px rgb(0 0 0 / 0.14); }
-      .splash i {
-        width: 22px; height: 22px; border-radius: 50%;
-        border: 2.5px solid rgb(128 128 128 / 0.25); border-top-color: rgb(128 128 128 / 0.9);
-        animation: splash-spin 0.8s linear infinite;
+      html.dark #splash { --sp-bg: #000; --sp-spoke: rgb(255 255 255 / 0.28); --sp-glow: 0.42; }
+      .sp-aurora { position: absolute; inset: 0; }
+      .sp-aurora i {
+        position: absolute; width: 96vmax; height: 96vmax; margin: -48vmax; border-radius: 50%;
+        background: radial-gradient(closest-side, var(--c), transparent); opacity: var(--sp-glow);
+        will-change: transform;
       }
-      @keyframes splash-spin { to { transform: rotate(360deg); } }
-      @media (prefers-reduced-motion: reduce) { .splash i { animation-duration: 2.4s; } }
+      .sp-aurora i:nth-child(1) { --c: #ff9f0a; left: 0; top: 0; animation: sp-a 13s ease-in-out infinite alternate; }
+      .sp-aurora i:nth-child(2) { --c: #30d158; left: 100%; top: 0; animation: sp-b 16s ease-in-out infinite alternate; }
+      .sp-aurora i:nth-child(3) { --c: #ffd60a; left: 0; top: 100%; animation: sp-b 15s ease-in-out infinite alternate-reverse; }
+      .sp-aurora i:nth-child(4) { --c: #ff375f; left: 100%; top: 100%; animation: sp-a 17s ease-in-out infinite alternate-reverse; }
+      .sp-aurora i:nth-child(5) { --c: #0a84ff; left: 50%; top: 50%; animation: sp-c 9s ease-in-out infinite alternate; }
+      @keyframes sp-a { to { transform: translate(16vmin, 12vmin) scale(1.15); } }
+      @keyframes sp-b { to { transform: translate(-14vmin, 16vmin) scale(0.9); } }
+      @keyframes sp-c { from { transform: scale(0.5); } to { transform: translate(5vmin, -6vmin) scale(0.72); } }
+
+      .sp-logo { position: relative; width: 124px; height: 124px; overflow: visible; }
+      .sp-logo g { transform-box: view-box; transform-origin: 50% 50%; }
+      .sp-orbit { animation: sp-spin 1.4s linear infinite; }
+      .sp-core { animation: sp-breathe 0.7s ease-in-out infinite alternate; }
+      .sp-spokes { stroke: var(--sp-spoke); transition: stroke 0.4s; }
+      .sp-tile { opacity: 0; transform: scale(0.5); transition: opacity 0.3s ease, transform 0.55s cubic-bezier(0.2, 0.9, 0.25, 1); }
+      @keyframes sp-spin { to { transform: rotate(360deg); } }
+      @keyframes sp-breathe { to { transform: scale(0.9); } }
+
+      .sp-done .sp-tile { opacity: 1; transform: none; }
+      .sp-done .sp-spokes { stroke: rgb(255 255 255 / 0.4); }
+      #splash.sp-out { opacity: 0; pointer-events: none; transition: opacity 0.4s ease; }
+      .sp-out .sp-logo { transform: scale(1.18); transition: transform 0.45s cubic-bezier(0.4, 0, 0.6, 1); }
+
+      /* Sin movimiento: el logo ya formado, que se ilumina despacio. */
+      @media (prefers-reduced-motion: reduce) {
+        .sp-aurora i, .sp-orbit, .sp-core { animation: none; }
+        .sp-tile { opacity: 1; transform: none; }
+        .sp-spokes { stroke: rgb(255 255 255 / 0.4); }
+        .sp-logo { animation: sp-glow 1.2s ease-in-out infinite alternate; }
+        .sp-out .sp-logo { transform: none; }
+        @keyframes sp-glow { to { opacity: 0.6; } }
+      }
     </style>
   </head>
   <body>
-    <div id="root">
-      <div class="splash" role="status" aria-label="Cargando"><img src="/icons/icon-192.png" alt="" /><i></i></div>
+    <div id="splash" role="status" aria-label="Cargando">
+      <div class="sp-aurora" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+      <svg class="sp-logo" viewBox="0 0 140 140" aria-hidden="true">
+        <defs>
+          <linearGradient id="sp-bg" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stop-color="#40A6FF" />
+            <stop offset="1" stop-color="#0062E0" />
+          </linearGradient>
+        </defs>
+        <g class="sp-tile">
+          <rect width="140" height="140" rx="32" fill="url(#sp-bg)" />
+          <g fill="#002E7A" fill-opacity="0.35">
+            <circle cx="36" cy="39" r="12.5" /><circle cx="104" cy="39" r="12.5" />
+            <circle cx="36" cy="107" r="12.5" /><circle cx="104" cy="107" r="12.5" />
+          </g>
+        </g>
+        <circle cx="70" cy="74" r="28" fill="#002E7A" fill-opacity="0.3" />
+        <g class="sp-orbit">
+          <g class="sp-spokes" stroke-width="5" stroke-linecap="round">
+            <line x1="70" y1="70" x2="36" y2="36" /><line x1="70" y1="70" x2="104" y2="36" />
+            <line x1="70" y1="70" x2="36" y2="104" /><line x1="70" y1="70" x2="104" y2="104" />
+          </g>
+          <circle cx="36" cy="36" r="12" fill="#FF9F0A" />
+          <circle cx="104" cy="36" r="12" fill="#30D158" />
+          <circle cx="36" cy="104" r="12" fill="#FFD60A" />
+          <circle cx="104" cy="104" r="12" fill="#FF375F" />
+        </g>
+        <g class="sp-core">
+          <circle cx="70" cy="70" r="27" fill="#FFFFFF" />
+          <path d="M49 89 V51 H58 L70 79 L82 51 H91 V89 H83 V64 L74 89 H66 L57 64 V89 Z" fill="#0A84FF" transform="translate(70 70) scale(0.62) translate(-70 -70)" />
+        </g>
+      </svg>
     </div>
+    <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

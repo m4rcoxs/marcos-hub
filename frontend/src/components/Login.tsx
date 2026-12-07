@@ -1,6 +1,7 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { api } from "../lib/api";
+import { hideSplash } from "../lib/splash";
 
 export function Login() {
   const qc = useQueryClient();
@@ -9,6 +10,7 @@ export function Login() {
     mutationFn: api.login,
     onSuccess: () => qc.invalidateQueries(),
   });
+  useEffect(hideSplash, []);
 
   return (
     <div className="grid min-h-dvh place-items-center px-6 pb-[env(safe-area-inset-bottom)] pt-[env(safe-area-inset-top)]">

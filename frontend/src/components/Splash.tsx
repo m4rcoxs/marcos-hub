@@ -1,13 +1,5 @@
-/** Pantalla de carga. Usa las mismas clases que la de index.html (definidas
- *  allí, en línea), para que al arrancar React no se note el relevo. */
-export function Splash() {
-  return (
-    <div className="splash" role="status" aria-label="Cargando">
-      <img src="/icons/icon-192.png" alt="" />
-      <i />
-    </div>
-  );
-}
+// La pantalla de carga está en index.html (fuera de React) y la quita
+// `hideSplash()` de lib/splash.ts.
 
 /** Filas grises que ocupan el sitio de una lista mientras llegan sus datos. */
 export function SkeletonRows({ count = 3 }: { count?: number }) {

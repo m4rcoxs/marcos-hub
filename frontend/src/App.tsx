@@ -1,4 +1,4 @@
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useIsFetching, useQuery, useQueryClient } from "@tanstack/react-query";
 import { lazy, Suspense, useEffect, useRef } from "react";
 import { Calendar } from "./components/Calendar/Calendar";
 import { EntregaMenu } from "./components/Calendar/EntregaMenu";
@@ -9,7 +9,7 @@ import { Login } from "./components/Login";
 import { MenuButton, Sidebar } from "./components/Menu/Menu";
 import { HeadlinesWidget } from "./components/News/HeadlinesWidget";
 import { NoticeBell } from "./components/Notices/NoticeBell";
-import { SkeletonRows, Splash } from "./components/Splash";
+import { SkeletonRows } from "./components/Splash";
 import { TabBar } from "./components/TabBar/TabBar";
 import { ToastHost } from "./components/Toast";
 import { TodoList } from "./components/TodoList/TodoList";
@@ -18,6 +18,7 @@ import { useServerEvents } from "./hooks/useServerEvents";
 import { useToday } from "./hooks/useToday";
 import { api, setUnauthorizedHandler } from "./lib/api";
 import { fmtLongDate, sameDay } from "./lib/dates";
+import { hideSplash } from "./lib/splash";
 import { applyTheme, useUI } from "./stores/uiStore";
 
 // Las secciones se descargan al entrar en ellas: así la app abre antes, con
@@ -88,7 +89,13 @@ export default function App() {
     if (authenticated !== undefined) rememberSession(authenticated);
   }, [authenticated]);
 
-  if (auth.isPending) return hadSession() ? <Shell /> : <Splash />;
+  // Sin conexión con el servidor: fuera la pantalla de carga, que se vea el aviso.
+  useEffect(() => {
+    if (auth.isError) hideSplash();
+  }, [auth.isError]);
+
+  // Mientras, se ve la pantalla de carga de index.html (fuera de React).
+  if (auth.isPending) return hadSession() ? <Shell /> : null;
   if (auth.isError) {
     return (
       <div className="grid min-h-dvh place-items-center px-6 text-center">
@@ -102,6 +109,20 @@ export default function App() {
     );
   }
   return auth.data.authenticated ? <Shell /> : <Login />;
+}
+
+/** Quita la pantalla de carga cuando la sección abierta ya está pintada (va
+ *  dentro del Suspense: no existe mientras se descarga su código) y no
+ *  queda nada pidiéndose al servidor (también la sesión). Antes la app
+ *  entraba enseguida y se veía vacía hasta que llegaban los datos. */
+function SplashGate() {
+  const fetching = useIsFetching();
+  useEffect(() => {
+    if (fetching > 0) return;
+    const timer = setTimeout(hideSplash, 150); // por si enseguida se pide algo más
+    return () => clearTimeout(timer);
+  }, [fetching]);
+  return null;
 }
 
 function Shell() {
@@ -234,6 +255,7 @@ function Shell() {
               {view === "projects" && <ProjectsView />}
               {view === "habits" && <HabitsView />}
               {view === "settings" && <SettingsView />}
+              <SplashGate />
             </Suspense>
           </ErrorBoundary>
         </main>

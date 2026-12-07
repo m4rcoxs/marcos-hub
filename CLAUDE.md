@@ -439,6 +439,17 @@ abre también las ruedas de mes y año. `required` quita "Borrar" (entregas).
 Un menú que se abre desde dentro de otro (o de algo con `transform`) va con
 `<Popover portal>`, pintado en `<body>`.
 
+**Pantalla de carga** (diciembre de 2026; Marcos: "o ni aparece o se quita
+antes de tiempo y no hay nada cargado"; le dio libertad, pidió algo animado
+con el logo y un fondo chulo): está en `index.html`, **fuera de `#root`**
+(React no la toca y no se reinicia al arrancar), sin nada de JS hasta que
+`hideSplash()` (`lib/splash.ts`) la quita. Los puntos del logo giran
+alrededor de la "M" sobre una aurora con sus colores; al acabar frenan en su
+esquina, aparece el cuadrado azul (queda el icono) y se abre la app. La
+quita `SplashGate` (`App.tsx`, dentro del `Suspense`: la sección ya
+descargada y `useIsFetching()` a 0), `Login` al salir, el aviso de "No se
+puede conectar" o, como mucho, a los 12 s.
+
 Si un cambio no se guarda, la web avisa sola (`MutationCache` en
 `lib/queryClient.ts`): no hace falta un aviso de error en cada mutación. Sin
 conexión, TanStack deja el cambio en espera y lo manda al volver.
