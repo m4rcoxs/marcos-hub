@@ -398,8 +398,10 @@ Trampas ya vividas:
   unos píxeles por la derecha, recortadas por el `overflow-x: clip`
   ("está todo desplazado"). En el iPhone se nota más: su letra es más ancha.
 - **iPad, app instalada**: se pinta debajo de la barra de la hora y iOS la
-  difumina. La cabecera (`App.tsx`) empieza con una franja opaca `bg-bg` de
-  alto `env(safe-area-inset-top)` (en el iPhone mide 0).
+  difumina. La cabecera (`App.tsx`) es **opaca** (`bg-bg`, sin
+  `backdrop-blur`: lo que pasaba por debajo se veía borroso y a Marcos no le
+  gustaba) y empieza con el hueco `env(safe-area-inset-top)` (en el iPhone
+  mide 0).
 - En pantallas táctiles `index.css` fuerza 16 px en todos los campos (si no,
   el iPhone hace zoom al escribir). Un campo con letra más grande (el nombre
   de un proyecto) necesita `data-large-text` o se verá pequeño en el móvil.
