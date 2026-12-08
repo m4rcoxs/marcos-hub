@@ -14,10 +14,11 @@ export function AddTask({ onAdd, plain }: { onAdd: (task: NewTask) => void; plai
   const [value, setValue] = useState("");
   const input = useRef<HTMLInputElement>(null);
   const [planned, setPlanned] = useState<string | null>(null);
-  const [focused, setFocused] = useState(false);
 
-  // El día aparece al empezar a escribir, para no ocupar sitio antes.
-  const showDate = focused || !!value || !!planned;
+  // El día aparece al empezar a escribir, para no ocupar sitio antes. No
+  // depende del foco: al pulsar otra cosa (la ✕ de una tarea) la fila se
+  // quitaba, la lista subía y el clic caía en otro sitio o cerraba el aviso.
+  const showDate = !!value || !!planned;
 
   return (
     <form
@@ -29,10 +30,6 @@ export function AddTask({ onAdd, plain }: { onAdd: (task: NewTask) => void; plai
         setValue("");
         setPlanned(null);
       }}
-      // El foco se mira en todo el formulario: pasar del texto a la fecha no
-      // debe ocultarla.
-      onFocus={() => setFocused(true)}
-      onBlur={(e) => !e.currentTarget.contains(e.relatedTarget) && setFocused(false)}
       className="border-b border-line px-1 pb-1"
     >
       <div className="flex items-center gap-3">

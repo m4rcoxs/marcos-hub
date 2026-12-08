@@ -38,7 +38,10 @@ export function ToastHost() {
       <AnimatePresence custom={swiped}>
         {toast && (
           <ToastPill
-            key={toast.id}
+            // Siempre la misma cápsula: si llega otro aviso mientras se ve
+            // (borrar dos cosas seguidas), se renueva en su sitio en vez de
+            // salir una y entrar otra, que se veían las dos a la vez.
+            key="toast"
             toast={toast}
             onUndo={() => {
               toast.undo?.();
@@ -84,8 +87,22 @@ function ToastPill({ toast, onUndo, onSwipeAway }: { toast: Toast; onUndo: () =>
       onDragEnd={onDragEnd}
       className="pointer-events-auto flex touch-none items-center gap-3 rounded-full border border-line/80 bg-surface/90 py-2 pl-2.5 pr-2 shadow-[0_8px_30px_rgb(0_0_0/0.22)] backdrop-blur-2xl backdrop-saturate-150"
     >
-      <Countdown />
-      <span className="text-[15px] font-medium text-ink">{toast.message}</span>
+      {/* La cuenta atrás vuelve a empezar con cada aviso. */}
+      <Countdown key={toast.id} />
+      <span className="relative">
+        <AnimatePresence mode="popLayout" initial={false}>
+          <motion.span
+            key={toast.id}
+            className="block whitespace-nowrap text-[15px] font-medium text-ink"
+            initial={reduceMotion ? { opacity: 0 } : { opacity: 0, y: 6 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={reduceMotion ? { opacity: 0 } : { opacity: 0, y: -6 }}
+            transition={{ type: "spring", bounce: 0, duration: 0.25 }}
+          >
+            {toast.message}
+          </motion.span>
+        </AnimatePresence>
+      </span>
       {toast.undo ? (
         <button
           onClick={onUndo}
