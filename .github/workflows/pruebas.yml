@@ -1,0 +1,67 @@
+# Pruebas automáticas: en cada push y en cada pull request, GitHub ejecuta
+# las pruebas del servidor, compila la web y la usa con un navegador
+# automático (frontend/e2e). Si algo falla, el commit sale con una ✗ roja en
+# GitHub. Ojo: Vercel publica igualmente; esto avisa, no frena.
+name: Pruebas
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: pruebas-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  servidor:
+    name: Servidor (pytest)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: |
+            requirements.txt
+            backend/requirements.txt
+      - run: pip install -r backend/requirements.txt
+      - run: python -m pytest -q
+        working-directory: backend
+
+  web:
+    name: Web (compilar y probar en el navegador)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements.txt
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: pip install -r requirements.txt
+      - run: npm --prefix frontend ci
+      # Incluye la comprobación de tipos de TypeScript.
+      - run: npm --prefix frontend run build
+      - run: npx playwright install --with-deps chromium
+        working-directory: frontend
+      - run: npm run e2e
+        working-directory: frontend
+        env:
+          HUB_PYTHON: python
+      # Si falla, el informe (con capturas y la grabación de cada paso) queda
+      # para descargar en la página de la ejecución, en "Artifacts".
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: informe-pruebas-web
+          path: frontend/playwright-report
+          retention-days: 7

@@ -20,3 +20,7 @@ dist/
 .idea/
 *.tsbuildinfo
 .vercel/
+
+# Pruebas de la interfaz (Playwright)
+test-results/
+playwright-report/

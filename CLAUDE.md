@@ -52,6 +52,12 @@ calendario, además de cuidar los límites gratuitos de la IA con más gente.
 Es un cambio grande: no lo empieces hasta que Marcos lo pida, y entonces
 plantéaselo antes de tocar nada. Mientras tanto, no añadas nada que lo
 ponga más difícil (por ejemplo, más estado global de "el usuario").
+Para entonces hay preparada una rama **`migraciones`** (diciembre de 2026):
+pasa la base de datos de `SCHEMA_VERSION` a migraciones con Alembic (la
+de producción se "adopta" sin tocar sus datos; probado en un Postgres 17
+de prueba). Marcos decidió dejarla para cuando haga falta: separar los
+datos por persona exige cambiar tablas que ya tienen datos. Antes de
+usarla, actualízala con `main`.
 
 ## Producción
 
@@ -458,7 +464,9 @@ Comprueba siempre tamaño escritorio y móvil (375 px).
 (lo pidió Marcos); nunca `confirm()` del navegador ni "toca dos veces".
 Además, completar y borrar se pueden **deshacer** unos segundos con
 `showToast(mensaje, deshacer)` (`stores/toastStore.ts`; el aviso lleva un
-círculo con la cuenta atrás y en el móvil se quita bajándolo con el dedo): borrar es definitivo
+círculo con la cuenta atrás y en el móvil se quita bajándolo con el dedo;
+solo hay uno: si llega otro mientras se ve, se renueva en su sitio, que
+antes salían dos a la vez al borrar seguido): borrar es definitivo
 en el servidor, así que deshacer vuelve a crear lo borrado. Hazlo igual en lo nuevo.
 
 **Deslizar en el móvil** con `useSwipeActions` + `<SwipeBackdrop>` de
@@ -548,6 +556,11 @@ Trampas ya vividas:
   abierto); no se la quites. Debe medir **más de 10 px**: en la app
   instalada mide al menos 12 (la barra de estado suele medir 0 para la web y,
   con solo eso, la franja no existía y seguía borroso).
+- **Nada debe cambiar de tamaño al perder el foco**: el "Día" de "Añadir
+  tarea" salía al enfocar el campo, y al pulsar otra cosa (la ✕ de otra
+  tarea) se quitaba, la lista subía y el clic caía en otro sitio o cerraba
+  el "¿Eliminar?" (se cierra si la página se desplaza). Ahora sale solo
+  con algo escrito. Lo encontraron las pruebas de la interfaz.
 - En pantallas táctiles `index.css` fuerza 16 px en todos los campos (si no,
   el iPhone hace zoom al escribir). Un campo con letra más grande (el nombre
   de un proyecto) necesita `data-large-text` o se verá pequeño en el móvil.
@@ -587,6 +600,20 @@ Trampas ya vividas:
 
 - Tests del backend: `cd backend && .venv\Scripts\python -m pytest -q` (BD temporal, LLM falso).
 - Frontend: `npm --prefix frontend run build` (incluye el typecheck).
+- **Pruebas de la interfaz** (Playwright, `frontend/e2e/`; las pidió Marcos
+  en diciembre de 2026): `npm --prefix frontend run e2e` (unos 2-3 min).
+  Arrancan solas su propio backend (BD nueva, sin contraseña) y Vite en los
+  puertos 8020 y 5193, y usan la web como Marcos a 1280 px y en móvil (el
+  Edge instalado; en GitHub, Chromium). Esperan a que se vaya la pantalla
+  de carga (`#splash`), que tapa la página unos segundos. Si cambias algo
+  que ellas usan (textos de botones, "Añadir tarea", el aviso de
+  "Deshacer"), ajústalas; añade una cuando arregles un fallo que se pueda
+  reproducir así.
+- **GitHub Actions** (`.github/workflows/pruebas.yml`): en cada push a
+  `main` ejecuta pytest (Python 3.12, como Vercel), compila la web y pasa
+  las pruebas de la interfaz. Vercel publica igualmente aunque fallen:
+  avisan, no frenan. Si fallan, el informe con capturas queda en la
+  ejecución ("Artifacts").
 - Servidores de desarrollo: `.claude/launch.json` (backend :8000, frontend :5173).
   El `backend/.env` local tiene `APP_PASSWORD`, así que la API local pide login:
   para probar la interfaz arranca `backend-prueba` (mismo puerto; se lanza
