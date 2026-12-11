@@ -3,6 +3,7 @@ import { cn } from "../../lib/cn";
 import { usePreferences } from "../../hooks/usePreferences";
 import { isWide, useUI, type View } from "../../stores/uiStore";
 import {
+  AidIcon,
   BookIcon,
   CardIcon,
   FolderIcon,
@@ -45,6 +46,7 @@ export const SECTIONS: { title?: string; items: Item[] }[] = [
       { view: "news", label: "Noticias", icon: <NewsIcon /> },
       { view: "projects", label: "Proyectos", icon: <FolderIcon /> },
       { view: "habits", label: "Hábitos", icon: <RingIcon /> },
+      { view: "aids", label: "Ayudas", icon: <AidIcon /> },
     ],
   },
   {

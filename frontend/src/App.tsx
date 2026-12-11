@@ -32,6 +32,7 @@ const TaskCenter = named(() => import("./components/TaskCenter/TaskCenter"), "Ta
 const ProjectsView = named(() => import("./components/Projects/ProjectsView"), "ProjectsView");
 const HabitsView = named(() => import("./components/Habits/HabitsView"), "HabitsView");
 const SubscriptionsView = named(() => import("./components/Subscriptions/SubscriptionsView"), "SubscriptionsView");
+const AidsView = named(() => import("./components/Aids/AidsView"), "AidsView");
 const SettingsView = named(() => import("./components/Settings/SettingsView"), "SettingsView");
 
 /** Mientras llega una sección: el mismo esqueleto que usan las listas. */
@@ -262,6 +263,7 @@ function Shell() {
               {view === "news" && <NewsView />}
               {view === "projects" && <ProjectsView />}
               {view === "habits" && <HabitsView />}
+              {view === "aids" && <AidsView />}
               {view === "settings" && <SettingsView />}
               <SplashGate />
             </Suspense>

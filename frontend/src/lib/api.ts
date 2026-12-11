@@ -1,4 +1,6 @@
 import type {
+  Aid,
+  AidSummary,
   AppStatus,
   AuthSessionInfo,
   AuthState,
@@ -154,6 +156,17 @@ export const api = {
   updateProject: (id: number, changes: Partial<Omit<Project, "id">>) =>
     request<Project>(`/api/projects/${id}`, { method: "PATCH", body: json(changes) }),
   deleteProject: (id: number) => request<void>(`/api/projects/${id}`, { method: "DELETE" }),
+
+  // ── Ayudas ── (solo la web; cada cambio devuelve la lista entera)
+  aids: () => request<AidSummary>("/api/aids"),
+  createAid: (aid: Partial<Omit<Aid, "id">> & { name: string }) =>
+    request<AidSummary>("/api/aids", { method: "POST", body: json(aid) }),
+  updateAid: (id: number, changes: Partial<Omit<Aid, "id">>) =>
+    request<AidSummary>(`/api/aids/${id}`, { method: "PATCH", body: json(changes) }),
+  deleteAid: (id: number) => request<AidSummary>(`/api/aids/${id}`, { method: "DELETE" }),
+  restoreAid: (aid: Omit<Aid, "id">) => request<AidSummary>("/api/aids/restore", { method: "POST", body: json(aid) }),
+  aidDeadline: (id: number) => request<AidSummary>(`/api/aids/${id}/deadline`, { method: "POST" }),
+  aidProfile: (profile: string) => request<AidSummary>("/api/aids/profile", { method: "PUT", body: json({ profile }) }),
 
   // ── Noticias ── (si a su hora aún no está hecho, el servidor lo prepara al pedirlo)
   news: () => request<NewsDigest>("/api/news"),

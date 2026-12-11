@@ -34,3 +34,16 @@ def no_real_news(monkeypatch):
         return []
 
     monkeypatch.setattr(news_service, "fetch_articles", nothing)
+
+
+@pytest.fixture(autouse=True)
+def no_real_aid_pages(monkeypatch):
+    """Las ayudas tampoco van a internet (BOE, BOJA, páginas de la UMA)."""
+    import httpx
+
+    from app.services import aid_service
+
+    def offline(url, json_api=False):
+        raise httpx.ConnectError("sin internet en las pruebas")
+
+    monkeypatch.setattr(aid_service, "http_get", offline)

@@ -190,6 +190,44 @@ class Project(SQLModel, table=True):
     updated_at: NaiveDatetime = Field(default_factory=now_utc)
 
 
+class Aid(SQLModel, table=True):
+    """Una ayuda que Marcos puede pedir (beca, abono de transporte, ayuda
+    al alquiler…), con su plazo. Las fechas salen siempre de la web oficial:
+    las de la lista inicial las comprobó Claude, y cada semana el servidor
+    vuelve a leer `watch_url` y, si ha cambiado, la IA saca de ella el plazo
+    nuevo (solo si la frase con la fecha está de verdad en la página).
+    Las propuestas (`review`) vienen del BOE, del BOJA y de las páginas de
+    becas de la UMA: Marcos las acepta o las descarta."""
+
+    id: int | None = Field(default=None, primary_key=True)
+    name: str
+    org: str = ""  # quién la da: "Ministerio de Educación", "UMA"…
+    category: str = "becas"  # "becas" | "transporte" | "vivienda" | "otras"
+    description: str = ""
+    amount: str = ""  # "Hasta 1.200 €": texto, cada ayuda lo dice a su manera
+    who: str = ""  # requisitos, en corto
+    url: str = ""  # dónde se pide o se lee entera
+    watch_url: str = ""  # la página que se revisa cada semana ("" = ninguna)
+    # Último plazo conocido (puede ser el del año pasado: entonces sale como
+    # cerrado y "vuelve hacia…"). Sin fechas y sin `always_open` = sin fecha aún.
+    opens: date | None = None
+    closes: date | None = None
+    always_open: bool = False  # se pide cuando quieras (abonos, carné joven)
+    note: str = ""  # lo que no cabe en las fechas: "Se aplica sola al matricularte"
+    # "" | "interesa" | "pedida" | "concedida" | "descartada" (= no me toca: va a Ocultas)
+    status: str = ""
+    review: bool = Field(default=False, index=True)  # propuesta nueva, sin aceptar aún
+    source: str = "catalog"  # "catalog" | "manual" | "boe" | "boja" | "uma"
+    task_id: int | None = None  # la entrega creada con "Apuntar el plazo"
+    page_hash: str = ""  # huella de lo que decía `watch_url` la última vez
+    checked_at: NaiveDatetime | None = None
+    changed_at: NaiveDatetime | None = None  # cuándo la revisión cambió el plazo
+    change_note: str = ""  # qué cambió, en una frase
+    notified_open: date | None = None  # el `opens` del que ya se avisó
+    position: float = Field(default=0.0, index=True)
+    created_at: NaiveDatetime = Field(default_factory=now_utc)
+
+
 class AuthSession(SQLModel, table=True):
     """Una sesión abierta (un navegador o la app de un dispositivo). La
     cookie lleva su `id` firmado: cerrarla aquí la invalida al momento.

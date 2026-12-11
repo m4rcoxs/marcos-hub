@@ -418,6 +418,39 @@ falso) sí hay bucles: polling de Telegram, sync de iCloud y SSE en vivo.
   (con `visualViewport`; la cuenta puede salir negativa y vale igual) lo
   coloca justo encima del teclado, y la barra de pestañas se aparta
   (`typing` en `chatStore.ts`).
+- **Ayudas** (`aid`; `aid_service.py`, `aid_catalog.py`,
+  `components/Aids/AidsView.tsx`, `/ayudas`; lo pidió Marcos el 11 de
+  diciembre de 2026: becas, transporte y vivienda con plazo y descripción).
+  **Solo la web** (sin asistente ni Telegram; hay un test). La primera vez
+  se crea la lista de `DEFAULTS` (comprobada a mano en las webs oficiales:
+  UMA, Ministerio, Junta, Renfe, Consorcio de Málaga); lo que Marcos borra
+  no vuelve. Cada ayuda guarda su **último plazo conocido** (`opens`,
+  `closes`; pueden ser del año pasado) y la web la coloca sola con
+  `useToday`: Abiertas ahora (días que quedan, en rojo con 7 o menos), Se
+  piden cuando quieras (`always_open`), Abren pronto y Esperando la próxima
+  convocatoria ("Suele abrir en abril"; si solía abrir hace menos de 45
+  días, va la primera: "Suele abrir por estas fechas"). Estado: Me
+  interesa / Pedida / Concedida, o "No me toca" (van plegadas abajo).
+  "Apuntar el plazo" crea una entrega (`task_id`) con la fecha de cierre.
+  Filtro: Todas, Becas, Transporte y Otras (Vivienda va en Otras para que
+  quepa en el móvil). **Revisión semanal** (`tick`, desde el cron, después
+  de las noticias y si queda tiempo): cada ayuda con `watch_url` se lee
+  cada 7 días; si la página no cambia (huella) no se gasta IA; si cambia,
+  Gemini lee las fechas (como mucho `AI_PER_DAY` al día, y nunca la
+  reserva de las noticias) y solo valen si **cita** una frase que está
+  de verdad en la página y la fecha aparece en ella (las fechas nunca se
+  inventan; una más antigua que la guardada se ignora). Además mira cada
+  día los títulos del BOJA (su feed) y del BOE (su API de datos
+  abiertos, hasta ayer) y cada semana los listados de becas de la UMA;
+  con lo nuevo que parezca una ayuda, una vez por semana la IA propone
+  hasta 3 con el perfil de Marcos (`aids.profile`, editable al final de
+  la sección): salen en "Nuevas, por revisar" (`review`) para añadirlas
+  o descartarlas. Los avisos (plazo nuevo, propuestas, "ya puedes pedir"
+  para las que le interesan) se juntan en **un aviso al día** como mucho
+  (`kind="aids"`, a partir de las 10:00). Lo que falla al leer una web se
+  reintenta al día siguiente y queda en Errores (área "Ayudas"). Si un
+  enlace deja de valer, se cambia a mano en `aid_catalog.py` o se borra
+  la ayuda y se apunta otra con el "+".
 - **Proyectos** (`project`; `project_service.py`,
   `components/Projects/ProjectsView.tsx`): **solo la web**, sin Telegram ni
   asistente (lo pidió Marcos; hay un test que lo comprueba). Cuadrícula de

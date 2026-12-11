@@ -43,6 +43,7 @@ AREAS = (
     ("app.integrations.calendar", "Calendario (iCloud)"),
     ("app.services.calendar_service", "Calendario (iCloud)"),
     ("app.services.campus_service", "Campus Virtual"),
+    ("app.services.aid_service", "Ayudas"),
     ("app.integrations.telegram", "Telegram"),
     ("app.services.notify_service", "Avisos"),
 )
@@ -57,6 +58,7 @@ SECTIONS = {
     "subscriptions": "Suscripciones",
     "notices": "Avisos",
     "projects": "Proyectos",
+    "aids": "Ayudas",
     "chat": "Asistente",
     "telegram": "Telegram",
     "cron": "Cron",

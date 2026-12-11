@@ -227,6 +227,45 @@ export interface Project {
   items: ProjectItem[];
 }
 
+export type AidCategory = "becas" | "transporte" | "vivienda" | "otras";
+/** "" = sin marcar; "descartada" = no me toca (va a Ocultas). */
+export type AidStatus = "" | "interesa" | "pedida" | "concedida" | "descartada";
+
+/** Una ayuda (beca, abono, ayuda al alquiler…) con su último plazo conocido. */
+export interface Aid {
+  id: number;
+  name: string;
+  org: string;
+  category: AidCategory;
+  description: string;
+  amount: string;
+  who: string;
+  url: string;
+  watch_url: string;
+  /** YYYY-MM-DD; pueden ser las del año pasado (entonces sale como cerrada). */
+  opens: string | null;
+  closes: string | null;
+  always_open: boolean;
+  note: string;
+  status: AidStatus;
+  /** Propuesta nueva (del BOE, del BOJA o de la UMA) sin aceptar aún. */
+  review: boolean;
+  source: "catalog" | "manual" | "boe" | "boja" | "uma";
+  task_id: number | null;
+  position: number;
+  checked_at: string | null;
+  changed_at: string | null;
+  change_note: string;
+}
+
+export interface AidSummary {
+  items: Aid[];
+  /** Lo que la IA sabe de Marcos para elegir propuestas. */
+  profile: string;
+  /** La última revisión de una página oficial. */
+  last_check: string | null;
+}
+
 /** Un aviso del HUB: sale en el panel de la campana y llega al móvil como notificación. */
 export interface Notice {
   id: number;

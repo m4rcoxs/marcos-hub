@@ -114,3 +114,6 @@ export const MoreIcon = (p: SVGProps<SVGSVGElement>) => (
 export const NoteIcon =(p: SVGProps<SVGSVGElement>) => (
   <svg {...base(p)}><rect x="4.5" y="3.5" width="15" height="17" rx="2.5" /><path d="M8.5 8.5h7M8.5 12h7M8.5 15.5h4" /></svg>
 );
+export const AidIcon = (p: SVGProps<SVGSVGElement>) => (
+  <svg {...base(p)}><circle cx="12" cy="12" r="8.5" /><path d="M14.8 9a3.6 3.6 0 1 0 0 6M8 11h5.5M8 13.2h5.5" /></svg>
+);

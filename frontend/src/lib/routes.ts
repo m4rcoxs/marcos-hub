@@ -13,6 +13,7 @@ export const PATHS: Record<View, string> = {
   news: "/noticias",
   projects: "/proyectos",
   habits: "/habitos",
+  aids: "/ayudas",
   settings: "/ajustes",
 };
 
@@ -26,6 +27,7 @@ const TITLES: Record<View, string> = {
   news: "Noticias",
   projects: "Proyectos",
   habits: "Hábitos",
+  aids: "Ayudas",
   settings: "Ajustes",
 };
 

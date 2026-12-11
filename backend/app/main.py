@@ -10,6 +10,7 @@ from fastapi.responses import JSONResponse
 
 from app import auth
 from app.api import (
+    aids,
     calendar,
     chat,
     errors,
@@ -85,6 +86,7 @@ app.include_router(subscriptions.router, dependencies=private)
 app.include_router(habits.router, dependencies=private)
 app.include_router(notices.router, dependencies=private)
 app.include_router(projects.router, dependencies=private)
+app.include_router(aids.router, dependencies=private)
 app.include_router(news.router, dependencies=private)
 app.include_router(preferences.router, dependencies=private)
 app.include_router(chat.router, dependencies=private)

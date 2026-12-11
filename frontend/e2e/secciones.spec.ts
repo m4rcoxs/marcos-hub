@@ -12,6 +12,7 @@ const SECCIONES: [ruta: string, titulo: string][] = [
   ["/noticias", "Noticias"],
   ["/proyectos", "Proyectos"],
   ["/habitos", "Hábitos"],
+  ["/ayudas", "Ayudas"],
   ["/ajustes", "Ajustes"],
 ];
 
