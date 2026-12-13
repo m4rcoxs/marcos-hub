@@ -22,6 +22,8 @@
 
 <br>
 
+https://github.com/user-attachments/assets/d767a77d-1efc-48ec-96ea-198808372759
+
 <p align="center">
   <img src="docs/screenshots/desktop-home.png" alt="Home: week calendar, upcoming events and deadlines, tasks" width="100%">
 </p>
