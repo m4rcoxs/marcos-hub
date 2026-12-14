@@ -233,3 +233,27 @@ def test_webhook_learns_to_receive_button_taps_once(client):
     webhook = next(p for m, p in calls if m == "setWebhook")
     assert webhook["url"] == "https://hub.example/api/telegram/webhook"
     assert "callback_query" in webhook["allowed_updates"]
+
+
+def test_completing_a_task_marks_studying(client):
+    """Hacer una tarea marca hoy el hábito de estudiar; deshacerla lo
+    desmarca si era la única de hoy."""
+    _reset(client)
+    today = now_local().date().isoformat()
+
+    def studied():
+        habits = client.get("/api/habits").json()["habits"]
+        study = [h for h in habits if h["name"] == "Estudiar"]
+        return bool(study) and today in study[0]["days"]
+
+    for t in client.get("/api/tasks?archived=true").json():  # que no quede ninguna hecha hoy de otros tests
+        client.delete(f"/api/tasks/{t['id']}")
+    first = client.post("/api/tasks", json={"title": "Ejercicios de redes"}).json()
+    second = client.post("/api/tasks", json={"title": "Leer tema 4"}).json()
+    client.patch(f"/api/tasks/{first['id']}", json={"completed": True})
+    assert studied()  # no existía: se crea
+    client.patch(f"/api/tasks/{second['id']}", json={"completed": True})
+    client.patch(f"/api/tasks/{second['id']}", json={"completed": False})
+    assert studied()  # queda otra hecha hoy
+    client.patch(f"/api/tasks/{first['id']}", json={"completed": False})
+    assert not studied()

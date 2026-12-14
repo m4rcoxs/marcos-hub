@@ -13,12 +13,13 @@ from sqlmodel import Session, col, func, select
 
 from app.event_bus import bus
 from app.models import DEFAULT_COLOR, Task
-from app.timeutil import now_utc
+from app.services import habit_service
+from app.timeutil import now_utc, to_utc_naive
 
 
 # En estos campos, pasar None a update_task significa "quitar la fecha".
 # Quien no quiera tocarlos no debe incluirlos en los cambios.
-DATE_FIELDS = ("due_date", "planned_date")
+DATE_FIELDS = ("due_date", "due_time", "planned_date")
 
 
 class TaskNotFound(Exception):
@@ -95,6 +96,7 @@ def create_task(
     planned_date: date | None = None,
     color: str | None = None,
     parent_id: int | None = None,
+    due_time: str | None = None,
 ) -> Task:
     if not title.strip():
         raise TaskRuleError("La tarea necesita un título")
@@ -123,6 +125,7 @@ def create_task(
         title=title.strip(),
         notes=notes,
         due_date=due_date,
+        due_time=due_time if due_date else None,
         planned_date=planned_date,
         color=color or DEFAULT_COLOR,
         position=position,
@@ -163,11 +166,25 @@ def update_task(session: Session, task_id: int, **changes) -> Task:
         _cascade_restore(session, task)
         task.completed_at = None
         task.archived = False
+    else:
+        completed = None  # no ha cambiado: el hábito tampoco
     session.add(task)
     session.commit()
+    if completed is not None:
+        _sync_study_habit(session, completed)
     session.refresh(task)
     _notify()
     return task
+
+
+def _sync_study_habit(session: Session, completed: bool) -> None:
+    """Hacer una tarea cuenta como estudiar hoy. Al deshacerla, se desmarca
+    solo si ya no queda ninguna completada hoy."""
+    if not completed:
+        since = to_utc_naive(habit_service.today())
+        if session.exec(select(Task.id).where(col(Task.completed_at) >= since)).first() is not None:
+            return
+    habit_service.mark_study(session, completed)
 
 
 def _cascade_complete(session: Session, task: Task) -> None:

@@ -20,6 +20,8 @@ class Task(SQLModel, table=True):
     # due_date = fecha de ENTREGA (no se puede pasar). planned_date = día en
     # que Marcos piensa hacerla; el asistente la mueve, nunca más allá de la entrega.
     due_date: date | None = None
+    # Hora límite de la entrega ("23:59"); de momento solo la traen las del Campus Virtual.
+    due_time: str | None = None
     planned_date: date | None = None
     # Color con el que su entrega se pinta en el calendario (ver TASK_COLORS).
     color: str = Field(default=DEFAULT_COLOR)

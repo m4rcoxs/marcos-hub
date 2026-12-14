@@ -23,6 +23,8 @@ from app.timeutil import now_local
 ASKS = ("morning", "evening", "health")
 STEPS_GOAL = 10_000  # pasos de un día para dar por cumplido el hábito de pasos
 STEPS_HABIT = {"name": "10.000 pasos", "color": "green", "goal": 5, "ask": "health"}
+# Se marca solo al completar una tarea (`mark_study`); se busca por el nombre.
+STUDY_HABIT = {"name": "Estudiar", "color": "orange", "goal": 5, "ask": "evening"}
 
 # Los que aparecen la primera vez. Si Marcos los borra, no vuelven.
 DEFAULTS = [
@@ -262,6 +264,17 @@ def set_done(session: Session, habit_id: int, day: date, done: bool) -> None:
         # Dos toques a la vez (web y Telegram): el otro ya lo ha marcado.
         session.rollback()
     _notify()
+
+
+def mark_study(session: Session, done: bool) -> None:
+    """Completar una tarea marca hoy el hábito de estudiar (si no hay, lo
+    crea); `done=False` lo desmarca (al deshacer la única tarea de hoy)."""
+    habit = next((h for h in list_habits(session) if "estudi" in _fold(h.name)), None)
+    if habit is None:
+        if not done:
+            return
+        habit = create(session, **STUDY_HABIT)
+    set_done(session, habit.id, today(), done)
 
 
 def record_steps(session: Session, day: date, steps: int) -> dict:

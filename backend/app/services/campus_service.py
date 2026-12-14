@@ -55,6 +55,7 @@ class CampusEvent:
     title: str
     due: date
     notes: str
+    time: str | None = None  # "23:59"; None si el evento es de todo el día
 
 
 def deadline_title(summary: str) -> str | None:
@@ -100,12 +101,11 @@ def parse(ics: bytes) -> list[CampusEvent]:
             # Algo que vence a las 00:00 se entrega, en realidad, la noche antes.
             due = (local - timedelta(minutes=1)).date()
             hour = "23:59" if local.hour == 0 and local.minute == 0 else local.strftime("%H:%M")
-            when = f"Hasta las {hour}"
         else:
-            due, when = value, ""
+            due, hour = value, None
         course = ", ".join(_courses(component))
-        notes = " · ".join(part for part in ("Campus Virtual", course, when) if part)
-        events.append(CampusEvent(uid=uid, title=title, due=due, notes=notes))
+        notes = " · ".join(part for part in ("Campus Virtual", course) if part)
+        events.append(CampusEvent(uid=uid, title=title, due=due, notes=notes, time=hour))
     return events
 
 
@@ -117,13 +117,23 @@ def sync(session: Session, events: list[CampusEvent], today: date) -> tuple[int,
     for event in events:
         due = event.due.isoformat()
         entry = seen.get(event.uid)
+        if entry is not None and entry.get("task") and entry.get("time") != event.time:
+            # La hora (las creadas antes de que se guardara, o si el profesor la cambia).
+            task = session.get(Task, entry["task"])
+            if task is not None and not task.archived:
+                # Las antiguas llevaban la hora en las notas: ya no hace falta.
+                notes = re.sub(r" · Hasta las \d\d:\d\d$", "", task.notes or "")
+                task_service.update_task(session, task.id, due_time=event.time, notes=notes)
+            entry["time"] = event.time
         if entry is None:
             if event.due < today:
                 # Ya pasada (la primera vez trae lo de los últimos días): no se crea.
                 seen[event.uid] = {"task": None, "due": due}
                 continue
-            task = task_service.create_task(session, event.title, notes=event.notes, due_date=event.due)
-            seen[event.uid] = {"task": task.id, "due": due}
+            task = task_service.create_task(
+                session, event.title, notes=event.notes, due_date=event.due, due_time=event.time
+            )
+            seen[event.uid] = {"task": task.id, "due": due, "time": event.time}
             created += 1
             continue
         if entry.get("due") != due:

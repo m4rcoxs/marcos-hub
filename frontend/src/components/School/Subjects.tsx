@@ -54,7 +54,7 @@ export function Subjects() {
   const allOpen = subjects.length > 0 && subjects.every((s) => open.includes(s.id));
 
   return (
-    <section className="card">
+    <section className="section">
       <header className="mb-1 flex items-baseline justify-between">
         <h2 className="text-[17px] font-semibold text-ink">Asignaturas</h2>
         {subjects.length > 0 && (

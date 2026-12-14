@@ -6,6 +6,8 @@ export interface Task {
   notes: string | null;
   /** Fecha de entrega (límite real). */
   due_date: string | null;
+  /** Hora límite de la entrega ("23:59"); de momento solo en las del Campus Virtual. */
+  due_time?: string | null;
   /** Día en que piensas hacerla; nunca posterior a la entrega. */
   planned_date: string | null;
   /** Color de su entrega en el calendario. */

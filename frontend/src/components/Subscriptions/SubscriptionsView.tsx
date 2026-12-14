@@ -53,7 +53,7 @@ export function SubscriptionsView() {
         </span>
       </h1>
 
-      <section className="card">
+      <section className="section">
         {isLoading && <SkeletonRows />}
         {!isLoading && subscriptions.length === 0 && (
           <p className="py-6 text-center text-[15px] text-muted">

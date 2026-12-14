@@ -137,15 +137,15 @@ export function AidsView() {
       <Segmented label="Tipo de ayuda" options={FILTERS} value={filter} onChange={setFilter} stretch className="mb-5" />
 
       {isLoading && (
-        <div className="card">
+        <div className="section">
           <SkeletonRows />
         </div>
       )}
 
       {proposals.length > 0 && (
-        <section className="mb-6">
+        <section className="mb-8">
           <h2 className="mb-2 px-1 text-[13px] font-semibold uppercase tracking-wide text-muted">Nuevas, por revisar</h2>
-          <ul className="card divide-y divide-line !py-1">
+          <ul className="section divide-y divide-line">
             {proposals.map((aid) => (
               <Proposal key={aid.id} aid={aid} actions={actions} />
             ))}
@@ -157,9 +157,9 @@ export function AidsView() {
         const group = sortGroup(phase, visible.filter((a) => phaseOf(a, today) === phase), today);
         if (!group.length) return null;
         return (
-          <section key={phase} className="mb-6">
+          <section key={phase} className="mb-8">
             <h2 className="mb-2 px-1 text-[13px] font-semibold uppercase tracking-wide text-muted">{title}</h2>
-            <ul className="card divide-y divide-line !py-1">
+            <ul className="section divide-y divide-line">
               {group.map((aid) => (
                 <AidRow key={aid.id} aid={aid} today={today} actions={actions} onDelete={askDelete(aid)} />
               ))}
@@ -169,11 +169,11 @@ export function AidsView() {
       })}
 
       {!isLoading && visible.length === 0 && hidden.length === 0 && (
-        <p className="card py-6 text-center text-[15px] text-muted">No hay ayudas de este tipo.</p>
+        <p className="section py-6 text-center text-[15px] text-muted">No hay ayudas de este tipo.</p>
       )}
 
       {hidden.length > 0 && (
-        <section className="mb-6">
+        <section className="mb-8">
           <button
             onClick={() => setShowHidden((v) => !v)}
             aria-expanded={showHidden}
@@ -183,7 +183,7 @@ export function AidsView() {
             No me tocan ({hidden.length})
           </button>
           {showHidden && (
-            <ul className="card divide-y divide-line !py-1">
+            <ul className="section divide-y divide-line">
               {hidden.map((aid) => (
                 <AidRow key={aid.id} aid={aid} today={today} actions={actions} onDelete={askDelete(aid)} />
               ))}
@@ -432,7 +432,7 @@ function AddAid({ actions, today, category }: { actions: Actions; today: string;
         setUrl("");
         setCloses(null);
       }}
-      className="card mb-6"
+      className="section mb-6"
     >
       <div className="flex items-center gap-3 px-1">
         <span className="grid size-[22px] shrink-0 place-items-center text-2xl font-light leading-none text-accent">+</span>

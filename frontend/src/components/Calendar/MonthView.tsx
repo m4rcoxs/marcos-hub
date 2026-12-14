@@ -198,7 +198,9 @@ export function MonthView({ gridStart, selected, events, tasks, onSelect, onOpen
                 >
                   <span className="h-8 w-1 shrink-0 rounded-full bg-[var(--tc-solid)]" />
                   <span className="min-w-0 flex-1 truncate text-[15px] font-medium text-ink">{t.title}</span>
-                  <span className="shrink-0 text-[13px] font-medium text-[var(--tc)]">Entrega</span>
+                  <span className="shrink-0 text-[13px] font-medium text-[var(--tc)]">
+                    {t.due_time ? `Hasta las ${t.due_time}` : "Entrega"}
+                  </span>
                 </button>
               </li>
             ))}

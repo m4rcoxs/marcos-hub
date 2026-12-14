@@ -63,14 +63,15 @@ export function Upcoming() {
     .map((t) => {
       const day = new Date(`${t.due_date}T00:00:00`);
       const overdue = t.due_date! < today;
+      const due = t.due_time ? new Date(`${t.due_date}T${t.due_time}:00`) : null;
       return {
         key: `t${t.id}`,
         title: t.title,
         subtitle: null,
         day,
-        // Una entrega no tiene hora: va la primera de su día.
-        sortAt: +day - 1,
-        when: overdue ? "Vencida" : "Entrega",
+        // Sin hora, va la primera de su día.
+        sortAt: due ? +due : +day - 1,
+        when: overdue ? "Vencida" : due ? `Hasta las ${t.due_time}` : "Entrega",
         taskId: t.id,
         color: t.color,
         overdue,
@@ -100,7 +101,7 @@ export function Upcoming() {
   const items = [...overdue, ...upcoming.slice(0, MAX_ITEMS)];
 
   return (
-    <section className="card">
+    <section className="section">
       <h2 className="mb-3 text-[13px] font-semibold uppercase tracking-wide text-muted">Próximos eventos y entregas</h2>
 
       {isLoading && items.length === 0 && <SkeletonRows />}

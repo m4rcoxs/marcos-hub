@@ -50,7 +50,7 @@ export function TodoList() {
   };
 
   return (
-    <section className="card flex min-h-0 flex-col">
+    <section className="section flex min-h-0 flex-col">
       <header className="mb-2 flex items-baseline justify-between">
         <h2 className="text-[17px] font-semibold text-ink">Tareas</h2>
         {tasks.length > 0 && <span className="text-[15px] font-semibold tabular-nums text-accent">{tasks.length}</span>}

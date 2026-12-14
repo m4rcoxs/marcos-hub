@@ -28,7 +28,7 @@ export function HeadlinesWidget() {
   if (!isLoading && items.length === 0) return null;
 
   return (
-    <section className="card">
+    <section className="section">
       <header className="mb-1 flex items-baseline justify-between gap-3">
         <h2 className="text-[13px] font-semibold uppercase tracking-wide text-muted">
           {today || isLoading ? "Titulares de hoy" : "Últimos titulares"}

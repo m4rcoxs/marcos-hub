@@ -215,11 +215,11 @@ function Shell() {
                   <h1 className="mb-6 text-[34px] font-bold leading-tight tracking-tight text-ink">
                     {greeting()}, Marcos
                   </h1>
-                  <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
+                  <div className="grid grid-cols-1 items-start gap-10 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)] lg:gap-12">
                     <div className="order-2 lg:order-1">
                       <Calendar />
                     </div>
-                    <div className="order-1 space-y-5 lg:order-2">
+                    <div className="order-1 space-y-10 lg:order-2">
                       <Upcoming />
                       <TodoList />
                       <HeadlinesWidget />
@@ -232,7 +232,7 @@ function Shell() {
                   <h1 className="mb-6 text-[34px] font-bold leading-tight tracking-tight text-ink">Escolar</h1>
                   {/* Sin la lista de tareas (están en Inicio y en el Centro de tareas):
                       lo próximo arriba y el calendario debajo. */}
-                  <div className="space-y-5">
+                  <div className="space-y-10">
                     <Upcoming />
                     <Calendar />
                   </div>

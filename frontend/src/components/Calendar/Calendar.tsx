@@ -108,7 +108,7 @@ export function Calendar() {
   const enterFrom = (dir: number) => (reduceMotion ? { opacity: 0 } : { opacity: 0, x: dir * 48 });
 
   return (
-    <section className="card relative flex min-h-0 flex-col overflow-hidden">
+    <section className="section relative flex min-h-0 flex-col overflow-hidden">
       {/* Dos filas fijas, como en Calendario de iOS: título y flechas arriba,
           y el selector de vista debajo a todo lo ancho. Nada cambia de sitio
           al pasar de una vista a otra, por largo que sea el título. */}

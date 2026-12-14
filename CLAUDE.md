@@ -230,8 +230,12 @@ falso) sí hay bucles: polling de Telegram, sync de iCloud y SSE en vivo.
   lo lee ya. Moodle no dice el tipo de evento: `deadline_title` se queda
   con los títulos que acaban en "vence", "cierra", "is due", "closes"… (o
   empiezan por "Vencimiento de", "Fecha límite"…) y cada uno entra como
-  una **entrega normal** (con notas "Campus Virtual · curso · Hasta las
-  23:59"; lo que vence a las 00:00 cuenta para el día antes). Cada evento
+  una **entrega normal** (con notas "Campus Virtual · curso" y su hora en
+  `task.due_time`, "23:59": sale como "Hasta las 23:59" en "Próximos", en
+  el día del calendario, en su menú y en el plan de la mañana; lo pidió
+  Marcos en diciembre de 2026; lo que vence a las 00:00 cuenta para el día
+  antes). Las creadas antes llevaban la hora en las notas: la siguiente
+  lectura se la pone y la quita de ahí. Cada evento
   se recuerda en `kv` (`campus.seen`, por su UID): lo que Marcos completa,
   borra o mueve no se pisa; solo si el profesor cambia la fecha se mueve
   una entrega sin completar. Lo ya pasado la primera vez no se crea. Los
@@ -254,6 +258,10 @@ falso) sí hay bucles: polling de Telegram, sync de iCloud y SSE en vivo.
   fila en `habitcheck`; no se marcan días futuros. Racha = días seguidos hasta
   hoy (o hasta ayer si hoy aún no). La primera vez se crean los de `DEFAULTS`
   (Dormir más de 8 horas y 10.000 pasos); si Marcos los borra no vuelven.
+  **Estudiar** se marca solo: completar cualquier tarea (web, IA o
+  Telegram) marca hoy el hábito cuyo nombre lleva "estudi" (si no hay, se
+  crea, como el de pasos); deshacer lo desmarca solo si no queda ninguna
+  tarea completada hoy (`mark_study`, `_sync_study_habit` en `task_service.py`).
   `ask` dice en qué check-in de Telegram se pregunta cada hábito (el sueño,
   por la mañana) o `health`: no se pregunta, lo marca un **atajo del iPhone**
   (app Atajos, cada noche) que lee los pasos del día en Salud y los manda a
@@ -481,6 +489,15 @@ falso) sí hay bucles: polling de Telegram, sync de iCloud y SSE en vivo.
   El tema claro/oscuro es de cada dispositivo.
 
 ## Estilo de interfaz
+
+**Secciones sin recuadro** (diciembre de 2026; Marcos: el Centro de tareas
+sin fondo "queda mucho más clean"): las secciones de cada área (calendario,
+Próximos, Tareas, titulares, hábitos, notas, suscripciones, noticias,
+ayudas, columnas del Tablero, ficha de proyecto) usan `.section` en vez de
+`.card`: van sobre el fondo de la página y lo de dentro pintado
+`bg-surface` toma el color del fondo (los menús, `.popover`, no). `.card`
+queda para las listas agrupadas de Ajustes y las tarjetas de proyectos.
+En modo claro, el texto secundario y los separadores van algo más oscuros.
 
 Estilo Apple (usa la skill `apple-design` si está disponible): tokens de color
 en `frontend/src/index.css` (`--color-*` y `[data-task-color]`). El acento

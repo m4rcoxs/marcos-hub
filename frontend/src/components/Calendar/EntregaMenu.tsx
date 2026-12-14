@@ -133,15 +133,18 @@ function Existing({ task, onClose, onDelete }: { task: Task; onClose: () => void
         }}
       />
       <Setting label="Fecha">
-        <DateChip
-          label="Fecha de entrega"
-          icon={null}
-          value={task.due_date}
-          // No se puede dejar vacía: sin fecha dejaría de ser una entrega.
-          required
-          onChange={(due_date) => due_date && setDates.mutate({ id: task.id, due_date })}
-          className={`${dateChip} text-[var(--tc)]`}
-        />
+        <div className="flex items-center gap-2">
+          <DateChip
+            label="Fecha de entrega"
+            icon={null}
+            value={task.due_date}
+            // No se puede dejar vacía: sin fecha dejaría de ser una entrega.
+            required
+            onChange={(due_date) => due_date && setDates.mutate({ id: task.id, due_date })}
+            className={`${dateChip} text-[var(--tc)]`}
+          />
+          {task.due_time && <span className="text-[15px] text-muted">{task.due_time}</span>}
+        </div>
       </Setting>
       <Setting label="Color">
         <ColorDots value={task.color} onChange={(color) => setDates.mutate({ id: task.id, color })} />

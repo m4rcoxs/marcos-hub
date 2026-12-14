@@ -70,7 +70,7 @@ export function Popover({
         exit={hidden}
         transition={{ type: "spring", bounce: 0, duration: 0.26 }}
         style={{ left, top, width, transformOrigin: origin, visibility: height ? "visible" : "hidden" }}
-        className="fixed z-[61] overflow-hidden rounded-2xl border border-line/80 bg-surface/85 shadow-[0_12px_44px_rgb(0_0_0/0.28)] backdrop-blur-2xl backdrop-saturate-150"
+        className="popover fixed z-[61] overflow-hidden rounded-2xl border border-line/80 bg-surface/85 shadow-[0_12px_44px_rgb(0_0_0/0.28)] backdrop-blur-2xl backdrop-saturate-150"
       >
         {children}
       </motion.div>

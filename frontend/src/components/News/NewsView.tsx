@@ -98,8 +98,8 @@ function RefreshButton({ digest, busy, onRefresh }: { digest: NewsDigest; busy: 
 function Group({ title, className = "", children }: { title: string; className?: string; children: ReactNode }) {
   return (
     <section className={className}>
-      <h2 className="mb-2 px-4 text-[13px] font-semibold uppercase tracking-wide text-muted">{title}</h2>
-      <div className="card">{children}</div>
+      <h2 className="mb-2 text-[13px] font-semibold uppercase tracking-wide text-muted">{title}</h2>
+      <div className="section">{children}</div>
     </section>
   );
 }

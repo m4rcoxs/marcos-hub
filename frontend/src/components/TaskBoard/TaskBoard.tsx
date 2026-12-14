@@ -342,7 +342,7 @@ function Column({
     <section
       ref={setNodeRef}
       aria-label={label}
-      className={cn("card flex min-w-0 flex-col transition-shadow duration-200", isOver && "ring-2 ring-accent/50")}
+      className={cn("section flex min-w-0 flex-col rounded-2xl transition-shadow duration-200", isOver && "ring-2 ring-accent/50")}
     >
       <header className="mb-2 flex items-center gap-2">
         <StageGlyph stage={stage} small />

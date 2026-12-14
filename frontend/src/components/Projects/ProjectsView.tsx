@@ -275,13 +275,13 @@ function ProjectDetail({ id }: { id: number }) {
         <ColorDots custom label="Color del proyecto" value={project.color} onChange={(color) => change({ color })} />
       </div>
 
-      <div className="space-y-5">
-        <section className="card space-y-4">
+      <div className="space-y-10">
+        <section className="section space-y-4">
           <ProgressField value={project.progress} onCommit={(progress) => change({ progress })} />
           <MainLink url={project.url} onCommit={(url) => change({ url })} />
         </section>
 
-        <section className="card">
+        <section className="section">
           <h2 className="mb-2 text-[20px] font-bold tracking-tight text-ink">Descripción</h2>
           <Description value={project.description} onCommit={(description) => change({ description })} />
         </section>
@@ -520,7 +520,7 @@ function ItemsCard({ project, onItems }: { project: Project; onItems: (items: Pr
   };
 
   return (
-    <section className="card">
+    <section className="section">
       <h2 className="mb-1 text-[20px] font-bold tracking-tight text-ink">Enlaces y contacto</h2>
       <div className="divide-y divide-line">
         {(Object.keys(KINDS) as ProjectItemKind[]).map((kind) => {

@@ -93,7 +93,7 @@ export function HabitsView() {
 
       <motion.div style={{ x: swipe.x }}>
       {data && (stepsHabit || Object.keys(data.steps).length > 0) ? (
-        <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-2">
+        <div className="grid grid-cols-1 items-start gap-10 lg:grid-cols-2">
           <RingsCard habits={habits} loading={isLoading} />
           <StepsCard
             steps={data.steps}
@@ -107,7 +107,7 @@ export function HabitsView() {
         <RingsCard habits={habits} loading={isLoading} />
       )}
 
-      <section className="card mt-5">
+      <section className="section mt-10">
         <h2 className="mb-1 text-[20px] font-bold tracking-tight text-ink">Tus hábitos</h2>
         {isLoading && <SkeletonRows />}
         {!isLoading && habits.length === 0 && (
@@ -306,7 +306,7 @@ function Rings({ habits, size, stroke: fixed }: { habits: Habit[]; size: number;
 function RingsCard({ habits, loading }: { habits: Habit[]; loading: boolean }) {
   const closed = habits.filter((h) => h.days.length >= h.goal).length;
   return (
-    <section className="card">
+    <section className="section">
       <div className="mb-3 flex items-baseline justify-between gap-3">
         <h2 className="text-[20px] font-bold tracking-tight text-ink">Anillos</h2>
         {habits.length > 0 && (
@@ -394,7 +394,7 @@ function StepsCard({
     : `${WEEKDAYS[(pickedDate.getDay() + 6) % 7]} ${pickedDate.getDate()}`;
 
   return (
-    <section className="card" data-task-color={color}>
+    <section className="section" data-task-color={color}>
       <div className="mb-3 flex items-baseline justify-between gap-3">
         <h2 className="text-[20px] font-bold tracking-tight text-ink">Pasos</h2>
         <span className="text-[13px] font-medium capitalize text-muted">{label}</span>

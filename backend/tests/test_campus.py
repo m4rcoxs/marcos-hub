@@ -68,8 +68,8 @@ def test_parse_dates_course_and_midnight():
         ("1@campus", "Práctica 2", date(2026, 12, 14)),
         ("2@campus", "Memoria", date(2026, 12, 15)),
     ]
-    assert events[0].notes == "Campus Virtual · Redes de Computadores · Hasta las 23:59"
-    assert events[1].notes.endswith("Hasta las 23:59")
+    assert events[0].notes == "Campus Virtual · Redes de Computadores"
+    assert [e.time for e in events] == ["23:59", "23:59"]
 
 
 def test_sync_creates_once_and_respects_marcos():
@@ -88,7 +88,8 @@ def test_sync_creates_once_and_respects_marcos():
         seen = json.loads(kv_get(SEEN_KEY))
         a = session.get(Task, seen["a@campus"]["task"])
         b = session.get(Task, seen["b@campus"]["task"])
-        assert (a.title, a.due_date) == ("Práctica 2", date(2026, 12, 14))
+        assert (a.title, a.due_date, a.due_time) == ("Práctica 2", date(2026, 12, 14), "23:59")
+        assert b.due_time == "13:00"
         assert seen["old@campus"]["task"] is None
 
         # Marcos borra una y completa la otra: ninguna vuelve.
@@ -151,3 +152,16 @@ def test_refresh_throttles_and_hides_the_key(monkeypatch, client):
 def test_without_url_nothing_happens(monkeypatch):
     monkeypatch.setattr(campus_service.httpx, "get", lambda *a, **k: pytest.fail("no debe leer nada"))
     assert campus_service.refresh(force=True)["campus"] is False
+
+
+def test_sync_adds_time_to_old_entregas():
+    """Las creadas antes de guardar la hora la llevaban en las notas."""
+    today = date(2026, 12, 7)
+    with Session(engine) as session:
+        old = task_service.create_task(
+            session, "Práctica 2", notes="Campus Virtual · Redes · Hasta las 23:59", due_date=date(2026, 12, 14)
+        )
+        kv_set(SEEN_KEY, json.dumps({"a@campus": {"task": old.id, "due": "2026-12-14"}}))
+        sync(session, parse(ics(("a@campus", "Práctica 2 vence", "20261214T225900Z"))), today)
+        session.refresh(old)
+        assert (old.due_time, old.notes) == ("23:59", "Campus Virtual · Redes")

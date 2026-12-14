@@ -42,6 +42,7 @@ class TaskOut(BaseModel):
     title: str
     notes: str | None
     due_date: date | None
+    due_time: str | None = None
     planned_date: date | None
     color: str
     in_progress: bool

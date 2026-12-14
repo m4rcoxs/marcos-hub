@@ -186,7 +186,7 @@ def grade_lines(session: Session) -> list[str]:
 
 
 def _titles(tasks: list[Task]) -> str:
-    return "\n".join(f"  • {t.title}" for t in tasks)
+    return "\n".join(f"  • {t.title}" + (f" (hasta las {t.due_time})" if t.due_time else "") for t in tasks)
 
 
 def facts_text(facts: DayFacts) -> str:
@@ -328,7 +328,11 @@ def gather_week(session: Session, calendar: CalendarService) -> WeekFacts:
 
 def _with_day(tasks: list[Task], attr: str, today: date) -> str:
     """Títulos con su día ("• Práctica de redes (jueves 29 de octubre (en 4 días))")."""
-    return "\n".join(f"  • {t.title} ({human_day(getattr(t, attr), today)})" for t in tasks)
+    return "\n".join(
+        f"  • {t.title} ({human_day(getattr(t, attr), today)}"
+        + (f", hasta las {t.due_time})" if attr == "due_date" and t.due_time else ")")
+        for t in tasks
+    )
 
 
 def _bullets(items: list[str]) -> str:
