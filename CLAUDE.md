@@ -61,8 +61,10 @@ antes con `main`.
   Irlanda): antes iba en Washington y cada consulta cruzaba el Atlántico.
   Si algún día se mueve la base de datos, mueve también esto.
 - Repo público (portfolio, desde el 7 de diciembre de 2026): github.com/m4rcoxs/marcos-hub. Rama `main` = producción:
-  cada push despliega. **Marcos hace él los `git push`**; tú dejas commits
-  locales y le das el comando.
+  cada push despliega. **Subes tú los cambios** (lo pidió Marcos el 14 de
+  diciembre de 2026; antes los subía él): cuando algo está terminado y
+  probado (tests, build y pruebas de la interfaz si toca la web), commit y
+  `git push` a `main`, y se lo dices.
 - Base de datos: Postgres de Supabase (proyecto "Personal HUB"), vía pooler en
   modo transacción. En Supabase hay además tablas antiguas suyas
   (`academic_grades`, `academic_tasks`, `daily_metrics`, `projects_and_roles`)
@@ -692,5 +694,5 @@ Trampas ya vividas:
 - Vite a veces se queda con una versión vieja de un archivo tras varias
   ediciones seguidas: si el navegador muestra un error que no cuadra con el
   código, toca el archivo (`LastWriteTime`) y recarga.
-- Commits: en español, explicando el porqué. Deja el commit en local y dile a
-  Marcos que haga `git push`.
+- Commits: en español, explicando el porqué. Al terminar y probar, haz
+  `git push` tú mismo (ver Producción).
