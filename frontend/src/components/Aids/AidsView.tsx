@@ -1,4 +1,5 @@
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { AreaIcon } from "../Menu/Menu";
 import { useState } from "react";
 import { useAidActions, useAids } from "../../hooks/useAids";
 import { useToday } from "../../hooks/useToday";
@@ -128,7 +129,7 @@ export function AidsView() {
 
   return (
     <div className="mx-auto max-w-3xl">
-      <h1 className="text-[34px] font-bold leading-tight tracking-tight text-ink">Ayudas</h1>
+      <h1 className="flex items-center gap-3 text-[34px] font-bold leading-tight tracking-tight text-ink"><AreaIcon view="aids" size="lg" />Ayudas</h1>
       <p className="mb-5 mt-1 text-[15px] text-muted">
         Becas, transporte y vivienda. Se revisan cada semana en sus webs oficiales
         {data?.last_check && <> (la última vez, {lastCheck(data.last_check, today)})</>}.

@@ -1,4 +1,5 @@
 import { motion, useReducedMotion } from "motion/react";
+import { AreaIcon } from "../Menu/Menu";
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { useProjectActions, useProjects } from "../../hooks/useProjects";
 import { cn } from "../../lib/cn";
@@ -102,7 +103,7 @@ function ProjectGrid() {
       <p className="text-[13px] font-semibold uppercase tracking-wide text-muted">
         {projects.length > 0 ? `${projects.filter((p) => p.status === "active").length} en curso` : "Áreas"}
       </p>
-      <h1 className="mb-6 text-[34px] font-bold leading-tight tracking-tight text-ink">Proyectos</h1>
+      <h1 className="mb-6 flex items-center gap-3 text-[34px] font-bold leading-tight tracking-tight text-ink"><AreaIcon view="projects" size="lg" />Proyectos</h1>
 
       {isLoading ? (
         <div className="card">

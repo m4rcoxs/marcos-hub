@@ -1,4 +1,5 @@
 import { animate, AnimatePresence, motion, useMotionValue, useReducedMotion } from "motion/react";
+import { AreaIcon } from "../Menu/Menu";
 import { useLayoutEffect, useRef, useState, type PointerEvent, type ReactNode } from "react";
 import { usePreferences } from "../../hooks/usePreferences";
 import { cn } from "../../lib/cn";
@@ -248,7 +249,11 @@ export function TabBar() {
                     }}
                     className="flex min-h-11 w-full items-center gap-3 px-4 text-left text-[17px] text-ink transition-colors active:bg-fill"
                   >
-                    <span className="text-accent [&>svg]:size-5">{tab.icon}</span>
+                    {tab.id === "assistant" ? (
+                      <span className="grid size-7 place-items-center text-accent [&>svg]:size-5">{tab.icon}</span>
+                    ) : (
+                      <AreaIcon view={tab.id as View} />
+                    )}
                     <span className="flex-1">{tab.name}</span>
                     {current && <CheckIcon width={16} height={16} className="text-accent" />}
                   </button>

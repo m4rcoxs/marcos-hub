@@ -1,4 +1,5 @@
 import { animate, AnimatePresence, motion, useMotionValue, useReducedMotion } from "motion/react";
+import { AreaIcon } from "../Menu/Menu";
 import { useEffect, useRef, useState } from "react";
 import { useHabitActions, useHabits } from "../../hooks/useHabits";
 import { useToday } from "../../hooks/useToday";
@@ -60,7 +61,7 @@ export function HabitsView() {
         Hábitos · {fmtRange(weekStart, addDays(weekStart, 6))}
       </p>
       <div className="mb-6 flex items-center justify-between gap-3">
-        <h1 className="text-[34px] font-bold leading-tight tracking-tight text-ink">{title}</h1>
+        <h1 className="flex items-center gap-3 text-[34px] font-bold leading-tight tracking-tight text-ink"><AreaIcon view="habits" size="lg" />{title}</h1>
         <div className="flex shrink-0 items-center gap-1">
           {!isCurrent && (
             <button

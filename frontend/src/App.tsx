@@ -7,7 +7,7 @@ import { Home } from "./components/Home/Home";
 import { Upcoming } from "./components/Calendar/Upcoming";
 import { ChatBar } from "./components/ChatBar/ChatBar";
 import { Login } from "./components/Login";
-import { MenuButton, Sidebar } from "./components/Menu/Menu";
+import { AreaIcon, MenuButton, Sidebar } from "./components/Menu/Menu";
 import { NoticeBell } from "./components/Notices/NoticeBell";
 import { TodayPlan } from "./components/Notices/TodayPlan";
 import { SkeletonRows } from "./components/Splash";
@@ -220,7 +220,7 @@ function Shell() {
               )}
               {view === "school" && (
                 <>
-                  <h1 className="mb-6 text-[34px] font-bold leading-tight tracking-tight text-ink">Escolar</h1>
+                  <h1 className="mb-6 flex items-center gap-3 text-[34px] font-bold leading-tight tracking-tight text-ink"><AreaIcon view="school" size="lg" />Escolar</h1>
                   {/* Sin la lista de tareas (están en Inicio y en el Centro de tareas):
                       el plan de hoy, lo próximo y el calendario debajo. */}
                   <div className="space-y-10">
@@ -233,21 +233,21 @@ function Shell() {
               {view === "grades" && (
                 <div className="mx-auto max-w-3xl">
                   <p className="text-[13px] font-semibold uppercase tracking-wide text-muted">Escolar</p>
-                  <h1 className="mb-6 text-[34px] font-bold leading-tight tracking-tight text-ink">Notas</h1>
+                  <h1 className="mb-6 flex items-center gap-3 text-[34px] font-bold leading-tight tracking-tight text-ink"><AreaIcon view="grades" size="lg" />Notas</h1>
                   <Subjects />
                 </div>
               )}
               {view === "tasks" && (
                 <div className="mx-auto max-w-3xl">
                   <p className="text-[13px] font-semibold uppercase tracking-wide text-muted">Escolar</p>
-                  <h1 className="mb-6 text-[34px] font-bold leading-tight tracking-tight text-ink">Centro de tareas</h1>
+                  <h1 className="mb-6 flex items-center gap-3 text-[34px] font-bold leading-tight tracking-tight text-ink"><AreaIcon view="tasks" size="lg" />Centro de tareas</h1>
                   <TaskCenter />
                 </div>
               )}
               {view === "taskboard" && (
                 <div className="mx-auto max-w-6xl">
                   <p className="text-[13px] font-semibold uppercase tracking-wide text-muted">Escolar</p>
-                  <h1 className="mb-6 text-[34px] font-bold leading-tight tracking-tight text-ink">Tablero</h1>
+                  <h1 className="mb-6 flex items-center gap-3 text-[34px] font-bold leading-tight tracking-tight text-ink"><AreaIcon view="taskboard" size="lg" />Tablero</h1>
                   <TaskBoard />
                 </div>
               )}

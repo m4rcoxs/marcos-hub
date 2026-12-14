@@ -5,7 +5,8 @@ import { useTasks } from "../../hooks/useTasks";
 import { useToday } from "../../hooks/useToday";
 import { cn } from "../../lib/cn";
 import { isoDate, startOfWeek } from "../../lib/dates";
-import { anchorOf, useUI } from "../../stores/uiStore";
+import { anchorOf, useUI, type View } from "../../stores/uiStore";
+import { AreaIcon } from "../Menu/Menu";
 import { Calendar } from "../Calendar/Calendar";
 import { Rings } from "../Habits/Rings";
 import { TodoList } from "../TodoList/TodoList";
@@ -45,6 +46,16 @@ function Tile({ children, className, ...rest }: { children: ReactNode; className
   );
 }
 
+/** Cabecera de un widget: el icono de su área, en su color, y el nombre. */
+function Label({ view, children }: { view: View; children: ReactNode }) {
+  return (
+    <span className="flex items-center gap-1.5 self-stretch text-[13px] font-semibold text-muted">
+      <AreaIcon view={view} size="sm" />
+      {children}
+    </span>
+  );
+}
+
 function Widgets({ today }: { today: Date }) {
   const setView = useUI((s) => s.setView);
   const { data } = useHabits(isoDate(startOfWeek(today)));
@@ -56,13 +67,14 @@ function Widgets({ today }: { today: Date }) {
   return (
     <div className="grid grid-cols-2 gap-3">
       <Tile onClick={() => setView("habits")} aria-label={`Hábitos: ${closed} de ${habits.length} anillos cerrados`} className="items-center gap-2">
+        <Label view="habits">Hábitos</Label>
         <Rings habits={habits} size={76} />
         <span className="text-[13px] font-medium tabular-nums text-muted">
-          {habits.length ? `${closed} de ${habits.length} cerrados` : "Hábitos"}
+          {habits.length ? `${closed} de ${habits.length} cerrados` : "Sin hábitos"}
         </span>
       </Tile>
       <Tile onClick={() => setView("news")} aria-label="Abrir Noticias" className="gap-1">
-        <span className="text-[13px] font-medium text-muted">Noticias</span>
+        <Label view="news">Noticias</Label>
         {headline ? (
           <>
             <span className="truncate text-[12px] font-semibold uppercase tracking-wide text-accent">{headline.category}</span>

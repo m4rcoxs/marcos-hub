@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { AreaIcon } from "../Menu/Menu";
 import { useEffect, useState, type ReactNode } from "react";
 import { usePreferences, useSetPreferences } from "../../hooks/usePreferences";
 import { api } from "../../lib/api";
@@ -54,7 +55,7 @@ export function SettingsView() {
 
   return (
     <section className="mx-auto max-w-2xl">
-      <h1 className="text-[34px] font-bold leading-tight tracking-tight text-ink">Ajustes</h1>
+      <h1 className="flex items-center gap-3 text-[34px] font-bold leading-tight tracking-tight text-ink"><AreaIcon view="settings" size="lg" />Ajustes</h1>
 
       <SectionTitle>Apariencia</SectionTitle>
       <div className="card divide-y divide-line !py-1">

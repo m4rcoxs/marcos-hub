@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { AreaIcon } from "../Menu/Menu";
 import { useNews, useRefreshNews } from "../../hooks/useNews";
 import { cn } from "../../lib/cn";
 import { fmtShortDate, fmtTime, sameDay } from "../../lib/dates";
@@ -35,7 +36,7 @@ export function NewsView() {
         <p className="text-[13px] font-semibold uppercase tracking-wide text-muted">Noticias</p>
         {data && <RefreshButton digest={data} busy={refresh.isPending} onRefresh={() => refresh.mutate()} />}
       </div>
-      <h1 className="text-[34px] font-bold leading-tight tracking-tight text-ink">Lo más importante</h1>
+      <h1 className="flex items-center gap-3 text-[34px] font-bold leading-tight tracking-tight text-ink"><AreaIcon view="news" size="lg" />Lo más importante</h1>
       <p className="mb-6 mt-1 text-[15px] text-muted">
         {refresh.isPending
           ? "Buscando las noticias de ahora…"

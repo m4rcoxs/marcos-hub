@@ -1,4 +1,5 @@
 import { motion } from "motion/react";
+import { AreaIcon } from "../Menu/Menu";
 import { useEffect, useRef, useState } from "react";
 import { useSubscriptionActions, useSubscriptions } from "../../hooks/useSubscriptions";
 import { cn } from "../../lib/cn";
@@ -41,7 +42,7 @@ export function SubscriptionsView() {
 
   return (
     <div className="mx-auto max-w-3xl">
-      <p className="text-[13px] font-semibold uppercase tracking-wide text-muted">Suscripciones</p>
+      <p className="flex items-center gap-1.5 text-[13px] font-semibold uppercase tracking-wide text-muted"><AreaIcon view="subscriptions" size="sm" />Suscripciones</p>
       <h1 className="mb-6 flex flex-wrap items-baseline gap-x-6 text-[34px] font-bold leading-tight tracking-tight text-ink tabular-nums">
         <span>
           {euros(data?.monthly_total ?? 0)}

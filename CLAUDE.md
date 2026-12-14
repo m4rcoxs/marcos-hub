@@ -509,6 +509,14 @@ ayudas, columnas del Tablero, ficha de proyecto) usan `.section` en vez de
 queda para las listas agrupadas de Ajustes y las tarjetas de proyectos.
 En modo claro, el texto secundario y los separadores van algo más oscuros.
 
+**Un color por área** (diciembre de 2026; Marcos quería "algo más de
+color, sin saturar"): `color` de cada entrada de `SECTIONS` en `Menu.tsx`
+(colores del sistema de iOS; Inicio usa el acento). Solo se ve en
+`<AreaIcon>`, el icono en un cuadradito de color como en Ajustes del iPhone:
+en el menú lateral, en "Más" de la barra de abajo, junto al título de cada
+sección y en la cabecera de los widgets de Inicio. Los fondos siguen
+neutros; no lo lleves a fondos ni textos. Un área nueva necesita su color.
+
 Estilo Apple (usa la skill `apple-design` si está disponible): tokens de color
 en `frontend/src/index.css` (`--color-*` y `[data-task-color]`). El acento
 (`accent`) lo elige Marcos (`data-accent` en `<html>`); los **eventos de Apple

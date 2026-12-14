@@ -21,14 +21,20 @@ interface Item {
   view: View;
   label: string;
   icon: ReactNode;
+  /** Color del área (los del sistema de iOS): su icono va en un cuadradito
+   *  de ese color, como en Ajustes del iPhone, en el menú, en los títulos y
+   *  en los widgets de Inicio. Solo ahí: los fondos siguen neutros. */
+  color: string;
   /** Apartados que cuelgan de este (siempre a la vista, colgando de su icono). */
   children?: Item[];
 }
 
+const ORANGE = "#ff9500";
+
 /** Secciones del menú lateral. Para añadir un área nueva basta con sumar
  *  una entrada aquí (o un `children` dentro de un área) y su vista en App.tsx. */
 export const SECTIONS: { title?: string; items: Item[] }[] = [
-  { items: [{ view: "dashboard", label: "Inicio", icon: <HomeIcon /> }] },
+  { items: [{ view: "dashboard", label: "Inicio", icon: <HomeIcon />, color: "var(--color-accent)" }] },
   {
     title: "Áreas",
     items: [
@@ -36,23 +42,24 @@ export const SECTIONS: { title?: string; items: Item[] }[] = [
         view: "school",
         label: "Escolar",
         icon: <BookIcon />,
+        color: ORANGE,
         children: [
-          { view: "grades", label: "Notas", icon: <GradeIcon width={17} height={17} /> },
-          { view: "tasks", label: "Centro de tareas", icon: <ChecklistIcon width={17} height={17} /> },
-          { view: "taskboard", label: "Tablero", icon: <BoardIcon width={17} height={17} /> },
+          { view: "grades", label: "Notas", icon: <GradeIcon />, color: ORANGE },
+          { view: "tasks", label: "Centro de tareas", icon: <ChecklistIcon />, color: ORANGE },
+          { view: "taskboard", label: "Tablero", icon: <BoardIcon />, color: ORANGE },
         ],
       },
-      { view: "subscriptions", label: "Suscripciones", icon: <CardIcon /> },
-      { view: "news", label: "Noticias", icon: <NewsIcon /> },
-      { view: "projects", label: "Proyectos", icon: <FolderIcon /> },
-      { view: "habits", label: "Hábitos", icon: <RingIcon /> },
-      { view: "aids", label: "Ayudas", icon: <AidIcon /> },
+      { view: "subscriptions", label: "Suscripciones", icon: <CardIcon />, color: "#af52de" },
+      { view: "news", label: "Noticias", icon: <NewsIcon />, color: "#ff3b30" },
+      { view: "projects", label: "Proyectos", icon: <FolderIcon />, color: "#30b0c7" },
+      { view: "habits", label: "Hábitos", icon: <RingIcon />, color: "#34c759" },
+      { view: "aids", label: "Ayudas", icon: <AidIcon />, color: "#ffb300" },
     ],
   },
   {
     title: "General",
     items: [
-      { view: "settings", label: "Ajustes", icon: <GearIcon /> },
+      { view: "settings", label: "Ajustes", icon: <GearIcon />, color: "#8e8e93" },
     ],
   },
 ];
@@ -69,6 +76,28 @@ export const orderAreas = (order: string[]) => {
   };
   return [...AREAS].sort((a, b) => rank(a) - rank(b));
 };
+
+const ALL = SECTIONS.flatMap((s) => s.items.flatMap((i) => [i, ...(i.children ?? [])]));
+const SIZES = {
+  sm: "size-5 rounded-[5px] [&>svg]:size-3.5",
+  md: "size-7 rounded-[7px] [&>svg]:size-[18px]",
+  lg: "size-9 rounded-[9px] [&>svg]:size-[23px]",
+};
+
+/** El icono de un área en su cuadradito de color. */
+export function AreaIcon({ view, size = "md", className }: { view: View; size?: keyof typeof SIZES; className?: string }) {
+  const item = ALL.find((i) => i.view === view);
+  if (!item) return null;
+  return (
+    <span
+      aria-hidden
+      style={{ background: item.color }}
+      className={cn("grid shrink-0 place-items-center text-white [&>svg]:stroke-[1.9]", SIZES[size], className)}
+    >
+      {item.icon}
+    </span>
+  );
+}
 
 export function MenuButton() {
   const { sidebarOpen, setSidebarOpen } = useUI();
@@ -166,7 +195,7 @@ export function Sidebar() {
                         aria-current={active ? "page" : undefined}
                         className="flex min-w-0 flex-1 items-center gap-3 rounded-xl px-3 py-2.5 text-left text-[15px] active:opacity-60"
                       >
-                        <span className={active ? "text-white" : "text-accent"}>{item.icon}</span>
+                        <AreaIcon view={item.view} className={cn(active && "ring-1 ring-white/80")} />
                         {item.label}
                       </button>
                     </div>
@@ -175,7 +204,7 @@ export function Sidebar() {
                         (Marcos no quería tener que desplegarla): unos hilos
                         bajan del icono del área y se curvan hasta cada uno. */}
                     {item.children?.map((child, index, list) => (
-                      <div key={child.view} className="relative ml-[22px] pt-0.5">
+                      <div key={child.view} className="relative ml-[26px] pt-0.5">
                         {/* El hilo sigue hacia el siguiente apartado… */}
                         {index < list.length - 1 && (
                           <span aria-hidden className="absolute inset-y-0 left-0 border-l-[1.5px] border-accent/35" />
@@ -196,7 +225,7 @@ export function Sidebar() {
                             view === child.view ? "bg-accent text-white" : "text-ink hover:bg-fill",
                           )}
                         >
-                          <span className={view === child.view ? "text-white" : "text-accent"}>{child.icon}</span>
+                          <AreaIcon view={child.view} className={cn(view === child.view && "ring-1 ring-white/80")} />
                           {child.label}
                         </button>
                       </div>
