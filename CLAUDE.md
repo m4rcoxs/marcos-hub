@@ -349,7 +349,8 @@ falso) sí hay bucles: polling de Telegram, sync de iCloud y SSE en vivo.
   `media:content`, `media:thumbnail`, `enclosure` o el primer `<img>` del
   texto; solo https). En Noticias la primera va grande encima y las demás
   pequeñas a la derecha (`News/NewsPhoto.tsx`: sin `Referer` y, si no carga,
-  desaparece sin dejar hueco); en Inicio, pequeña en el widget. Por eso la
+  desaparece sin dejar hueco). En Inicio no (Marcos la probó y prefirió el
+  widget solo con el titular). Por eso la
   CSP de `vercel.json` deja `img-src https:`. Los resúmenes guardados antes
   no tienen foto: salen como siempre.
   En Inicio, un widget enseña el primer titular y lleva a Noticias (antes

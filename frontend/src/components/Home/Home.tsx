@@ -13,7 +13,6 @@ import { AreaIcon } from "../Menu/Menu";
 import { Calendar } from "../Calendar/Calendar";
 import { Rings } from "../Habits/Rings";
 import { SparkleIcon } from "../icons";
-import { NewsPhoto } from "../News/NewsPhoto";
 import { TodoList } from "../TodoList/TodoList";
 
 const WEEKDAYS = ["domingo", "lunes", "martes", "miércoles", "jueves", "viernes", "sábado"];
@@ -83,10 +82,8 @@ function Widgets({ today }: { today: Date }) {
         <Label view="news">Noticias</Label>
         {headline ? (
           <>
-            {/* La foto, pequeña y arriba: el titular sigue leyéndose entero. */}
-            <NewsPhoto src={headline.image} className="my-1 aspect-[16/9] w-full rounded-xl" />
             <span className="truncate text-[12px] font-semibold uppercase tracking-wide text-accent">{headline.category}</span>
-            <span className={cn("text-[15px] font-medium leading-snug text-ink", headline.image ? "line-clamp-2" : "line-clamp-3")}>
+            <span className="line-clamp-3 text-[15px] font-medium leading-snug text-ink">
               {headline.title}
             </span>
           </>
