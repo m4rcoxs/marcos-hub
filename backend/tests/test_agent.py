@@ -129,6 +129,17 @@ def test_chat_without_key_explains(client):
     assert line["type"] == "error" and "LLM_API_KEY" in line["message"]
 
 
+def test_what_now_without_ai_says_what_is_due_first(client):
+    from datetime import date
+
+    from app.agent.checkin import DayFacts, now_fallback
+
+    assert now_fallback(DayFacts(today=date.today())) == "No tienes nada pendiente: aprovecha para descansar."
+    client.post("/api/tasks", json={"title": "Práctica de Redes", "due_date": date.today().isoformat()})
+    text = client.post("/api/now").json()["text"]  # la BD la comparten los tests: puede haber algo vencido antes
+    assert "se entrega hoy" in text or "ya tenía que estar entregado" in text
+
+
 def test_replies_are_tidied_for_plain_text():
     """Ejemplos reales de Groq: ni marcas de tiempo, ni negritas, ni fechas técnicas."""
     from app.agent.runner import tidy

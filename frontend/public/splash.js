@@ -22,12 +22,17 @@
   let done = false;
   let stopped = false;
 
+  // La app ya se ve: sus animaciones de entrada (lib/motion.ts) esperan a esto.
+  const open = () => {
+    el.classList.add("sp-out");
+    window.dispatchEvent(new Event("hub:open"));
+  };
   const finish = () => {
     if (done) return;
     done = true;
     const go = () => {
       if (calm) {
-        el.classList.add("sp-out");
+        open();
         setTimeout(() => el.remove(), 600);
         return;
       }
@@ -37,7 +42,7 @@
         el.classList.add("sp-in"); // …aparece el icono…
         tween(500, (v) => (fade = 1 - v), (t) => 1 - Math.pow(1 - t, 3));
       }, 1610);
-      setTimeout(() => el.classList.add("sp-out"), 2460); // …y se abre la app.
+      setTimeout(open, 2460); // …y se abre la app.
       setTimeout(() => {
         stopped = true;
         el.remove();

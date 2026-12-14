@@ -5,6 +5,7 @@ from fastapi import APIRouter, Depends
 from fastapi.responses import StreamingResponse
 from sqlmodel import Session
 
+from app.agent.checkin import write
 from app.agent.prompts import build_system_prompt
 from app.agent.runner import run_agent
 from app.agent.tools import ToolExecutor
@@ -45,6 +46,13 @@ async def chat(
             yield _line(event)
 
     return StreamingResponse(stream(), media_type="application/x-ndjson")
+
+
+@router.post("/api/now")
+async def what_now(cal: CalendarService = Depends(get_calendar_service)) -> dict:
+    """«¿Qué hago ahora?» de Inicio: una o dos frases con lo que toca ya.
+    Sin IA (o si falla), lo primero que vence."""
+    return {"text": await write("now", get_llm(), cal, channel="web")}
 
 
 def _line(obj: dict) -> str:

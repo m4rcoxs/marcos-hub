@@ -75,6 +75,17 @@ INSTRUCTION = {
         "No le preguntes por el sueño: lo marca aparte con un botón. No uses "
         "herramientas ni inventes nada que no esté en los datos.\n\nDatos:\n{facts}"
     ),
+    # «¿Qué hago ahora?» de Inicio (lo pidió Marcos: que la IA trabaje dentro
+    # de la app sin tener que hablarle). Lo mismo que mira el plan de la
+    # mañana, pero para este momento y mucho más corto.
+    "now": (
+        "Marcos ha tocado «¿Qué hago ahora?» en la web. Mira la hora que es y dile en 1 o 2 "
+        "frases cortas qué le conviene hacer AHORA y durante cuánto rato, y en pocas palabras "
+        "por qué (lo que vence antes, un examen cerca, cómo va en esa asignatura). Una sola "
+        "cosa, la más importante. Si es muy tarde o no tiene nada pendiente, díselo y que "
+        "descanse. No saludes, no uses herramientas ni inventes nada que no esté en los "
+        "datos.\n\nDatos:\n{facts}"
+    ),
     "evening": (
         "Es la hora del check-in de la noche. Escribe TÚ el mensaje para Marcos: "
         "pregúntale qué tal ha ido el día; si ha completado tareas hoy, reconóceselo con "
@@ -218,6 +229,8 @@ def facts_text(facts: DayFacts) -> str:
 
 def fallback_text(kind: str, facts: DayFacts) -> str:
     """Mensaje que se envía si no hay LLM o falla."""
+    if kind == "now":
+        return now_fallback(facts)
     if kind == "morning":
         lines = ["☀️ Buenos días, Marcos."]
         if facts.events:
@@ -249,6 +262,24 @@ def fallback_text(kind: str, facts: DayFacts) -> str:
     else:
         lines += ["", "¿Cuáles has terminado? Las que no, las muevo a otro día si la entrega lo permite."]
     return "\n".join(lines)
+
+
+def now_fallback(facts: DayFacts) -> str:
+    """«¿Qué hago ahora?» sin IA: lo primero que vence."""
+    if facts.overdue:
+        return f"Lo primero: {facts.overdue[0].title}, que ya tenía que estar entregado."
+    if facts.due_today:
+        return f"Ahora toca {facts.due_today[0].title}: se entrega hoy."
+    if facts.planned:
+        return f"Ahora toca {facts.planned[0].title}, que lo tenías pensado para hoy."
+    if facts.due_tomorrow:
+        return f"Adelanta {facts.due_tomorrow[0].title}: se entrega mañana."
+    ahead = facts.exams_ahead + [f"{t.title} ({human_day(t.due_date, facts.today)})" for t in facts.deliveries_ahead]
+    if ahead:
+        return f"Puedes adelantar {ahead[0]}."
+    if facts.undated:
+        return f"Puedes avanzar con {facts.undated[0].title}."
+    return "No tienes nada pendiente: aprovecha para descansar."
 
 
 # ── Resumen de la semana ────────────────────────────────────────────

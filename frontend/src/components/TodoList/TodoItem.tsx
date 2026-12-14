@@ -1,10 +1,11 @@
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { motion } from "motion/react";
+import { motion, useReducedMotion } from "motion/react";
 import { useState, type ReactNode } from "react";
 import { cn } from "../../lib/cn";
+import { EASE } from "../../lib/motion";
 import type { Task } from "../../lib/types";
-import { CalendarIcon, CheckIcon, XIcon } from "../icons";
+import { CalendarIcon, XIcon } from "../icons";
 import { SwipeBackdrop, useSwipeActions } from "../Swipe";
 import { DateChip } from "./DateChip";
 
@@ -29,13 +30,14 @@ interface Props {
   plain?: boolean;
 }
 
-const COMPLETE_DELAY_MS = 380;
+const COMPLETE_DELAY_MS = 300; // lo que tarda en dibujarse la marca (D1, la eligió Marcos)
 
 export function TodoItem({ task, onComplete, onRename, onDates, onDelete, detail, onTitleClick, trailing, children, plain }: Props) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: task.id });
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(task.title);
   const [checking, setChecking] = useState(false);
+  const reduceMotion = useReducedMotion();
   // Como en Recordatorios: a la derecha, completar; a la izquierda, borrar.
   // Mantener pulsado (sin deslizar) sigue sirviendo para ordenar.
   const swipe = useSwipeActions<HTMLDivElement>({
@@ -81,7 +83,7 @@ export function TodoItem({ task, onComplete, onRename, onDates, onDelete, detail
       <motion.div
         initial={{ opacity: 0, height: 0 }}
         animate={{ opacity: 1, height: "auto" }}
-        exit={{ opacity: 0, height: 0, transition: { duration: 0.22 } }}
+        exit={{ opacity: 0, height: 0, transition: { duration: 0.3, ease: EASE } }}
         transition={{ duration: 0.18 }}
         // isolate: sin él, Safari no recorta bien lo que se desplaza dentro.
         className="relative isolate overflow-hidden rounded-xl"
@@ -100,17 +102,29 @@ export function TodoItem({ task, onComplete, onRename, onDates, onDelete, detail
             touch && !editing && "select-none",
           )}
         >
-          <button
+          <motion.button
             onClick={check}
             onPointerDown={(e) => e.stopPropagation()}
             aria-label="Completar tarea"
+            animate={checking && !reduceMotion ? { scale: [0.8, 1] } : undefined}
+            transition={{ duration: 0.26, ease: EASE }}
             className={cn(
-              "grid size-[22px] shrink-0 place-items-center rounded-full border-[1.5px] transition",
+              "grid size-[22px] shrink-0 place-items-center rounded-full border-[1.5px] transition-colors",
               checking ? "border-accent bg-accent text-white" : "border-faint hover:border-accent",
             )}
           >
-            {checking && <CheckIcon width={13} height={13} strokeWidth={3} />}
-          </button>
+            {checking && (
+              // La marca se dibuja de un trazo.
+              <svg width={13} height={13} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={3} strokeLinecap="round" strokeLinejoin="round">
+                <motion.path
+                  d="M20 6 9 17l-5-5"
+                  initial={{ pathLength: reduceMotion ? 1 : 0 }}
+                  animate={{ pathLength: 1 }}
+                  transition={{ duration: 0.24, delay: 0.06, ease: EASE }}
+                />
+              </svg>
+            )}
+          </motion.button>
 
           {editing ? (
             <input
@@ -137,7 +151,7 @@ export function TodoItem({ task, onComplete, onRename, onDates, onDelete, detail
                 className={cn(
                   "block select-none transition-colors",
                   plain ? "text-[17px] font-medium" : "text-[15px]",
-                  checking ? "text-muted line-through" : "text-ink",
+                  "text-ink",
                   onTitleClick && "cursor-pointer",
                 )}
               >

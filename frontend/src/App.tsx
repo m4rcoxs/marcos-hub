@@ -1,4 +1,5 @@
 import { useIsFetching, useQuery, useQueryClient } from "@tanstack/react-query";
+import { motion, useReducedMotion } from "motion/react";
 import { lazy, Suspense, useEffect, useRef } from "react";
 import { Calendar } from "./components/Calendar/Calendar";
 import { EntregaMenu } from "./components/Calendar/EntregaMenu";
@@ -18,6 +19,7 @@ import { useServerEvents } from "./hooks/useServerEvents";
 import { useToday } from "./hooks/useToday";
 import { api, setUnauthorizedHandler } from "./lib/api";
 import { fmtLongDate, sameDay } from "./lib/dates";
+import { EASE, useAppOpen } from "./lib/motion";
 import { hideSplash } from "./lib/splash";
 import { applyTheme, useUI } from "./stores/uiStore";
 
@@ -132,6 +134,11 @@ function Shell() {
   usePreferenceSync();
   const qc = useQueryClient();
   const { view, sidebarOpen } = useUI();
+  const open = useAppOpen();
+  const reduceMotion = useReducedMotion();
+  // La primera sección (al abrir la app) aparece con un fundido; las
+  // siguientes, con un fundido y una leve subida (las eligió Marcos: C1 y A2).
+  const entered = useRef(false);
 
   // Con la app abierta de un día para otro, la fecha de Inicio avanza sola y
   // el calendario, si estaba en "hoy", pasa al nuevo hoy.
@@ -206,6 +213,12 @@ function Shell() {
         <main className="mx-auto max-w-6xl px-4 pb-44 sm:px-8 max-md:pt-[calc(max(env(safe-area-inset-top),12px)+1.5rem)]">
           {/* `key`: al cambiar de sección se vuelve a intentar aunque la anterior fallara. */}
           <ErrorBoundary key={view}>
+            <motion.div
+              initial={{ opacity: 0, y: entered.current && !reduceMotion ? 10 : 0 }}
+              animate={open ? { opacity: 1, y: 0 } : undefined}
+              transition={{ duration: 0.32, ease: EASE }}
+              onAnimationComplete={() => (entered.current = true)}
+            >
             <Suspense fallback={<SectionLoading />}>
               {view === "dashboard" && (
                 <>
@@ -259,6 +272,7 @@ function Shell() {
               {view === "settings" && <SettingsView />}
               <SplashGate />
             </Suspense>
+            </motion.div>
           </ErrorBoundary>
         </main>
 

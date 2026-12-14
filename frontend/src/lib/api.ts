@@ -63,6 +63,7 @@ const json = (body: unknown) => JSON.stringify(body);
 
 export const api = {
   // ── Tareas ──
+  whatNow: () => request<{ text: string }>("/api/now", { method: "POST" }),
   listTasks: (archived = false) => request<Task[]>(`/api/tasks?archived=${archived}`),
   createTask: (task: {
     title: string;

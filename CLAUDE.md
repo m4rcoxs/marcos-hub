@@ -407,7 +407,14 @@ falso) sí hay bucles: polling de Telegram, sync de iCloud y SSE en vivo.
   (`<Calendar widget>`: siempre en Mes, sin selector de vista; en el móvil
   compacto, con un punto por entrega, y lo del día tocado debajo; "Ver día"
   lleva al calendario de Escolar), los anillos de la semana
-  (`Habits/Rings.tsx`), el primer titular y las Tareas. Quitó el de pasos;
+  (`Habits/Rings.tsx`), el primer titular y las Tareas. Bajo la próxima
+  entrega, **«¿Qué hago ahora?»** (`WhatNow`; lo pidió Marcos el 14 de
+  diciembre de 2026: apenas habla con la IA, prefiere que trabaje dentro de
+  la app): al tocarlo, `POST /api/now` pasa a la IA lo mismo que el plan de
+  la mañana (`write("now")` e `INSTRUCTION["now"]` en `checkin.py`) y
+  contesta en 1-2 frases qué hacer ya y cuánto rato; sin IA, lo primero que
+  vence (`now_fallback`). Solo pregunta al tocarlo (no gasta cuota sola) y la
+  respuesta se queda, con su hora, mientras la app está abierta. Quitó el de pasos;
   "Próximos" y el plan de hoy están en Escolar. En pantallas anchas, el mes
   a la izquierda.
 - Menú lateral: áreas con apartados (`SECTIONS` en `components/Menu/Menu.tsx`).
@@ -576,6 +583,19 @@ un calendario al estilo de iOS (el de Windows le parecía feísimo) cuyo título
 abre también las ruedas de mes y año. `required` quita "Borrar" (entregas).
 Un menú que se abre desde dentro de otro (o de algo con `transform`) va con
 `<Popover portal>`, pintado en `<body>`.
+
+**Animaciones** (las eligió Marcos el 14 de diciembre de 2026 entre varias
+de una demo: A2, B2, C1, D1 y E1; el resto se descartó): al abrir la app, la
+sección aparece con un fundido; al cambiar de sección, fundido con una leve
+subida (`motion.div` en `App.tsx`); los anillos se llenan uno detrás de otro
+cuando se ven (`Rings.tsx`); las cifras cuentan desde cero (`CountUp.tsx`:
+totales de Suscripciones y % de proyectos) a la vez que se llenan las barras;
+al completar una tarea (`TodoItem`) el círculo se marca con la marca
+dibujada y la fila se desvanece cerrando el hueco (sin tachar). Todo espera
+a que se vaya la pantalla de carga (`useAppOpen` de `lib/motion.ts`, que
+escucha el evento `hub:open` de `splash.js`): si no, pasaban debajo sin
+verse. Curva `EASE` de `lib/motion.ts` (la de iOS) y sin movimiento con
+"Reducir movimiento".
 
 **Pantalla de carga** (diciembre de 2026; Marcos: "o ni aparece o se quita
 antes de tiempo y no hay nada cargado"; le dio libertad, pidió algo animado

@@ -1,14 +1,18 @@
+import { useQuery } from "@tanstack/react-query";
+import { motion } from "motion/react";
 import type { ReactNode } from "react";
 import { useHabits } from "../../hooks/useHabits";
 import { useNews } from "../../hooks/useNews";
 import { useTasks } from "../../hooks/useTasks";
 import { useToday } from "../../hooks/useToday";
+import { api } from "../../lib/api";
 import { cn } from "../../lib/cn";
-import { isoDate, startOfWeek } from "../../lib/dates";
+import { fmtTime, isoDate, startOfWeek } from "../../lib/dates";
 import { anchorOf, useUI, type View } from "../../stores/uiStore";
 import { AreaIcon } from "../Menu/Menu";
 import { Calendar } from "../Calendar/Calendar";
 import { Rings } from "../Habits/Rings";
+import { SparkleIcon } from "../icons";
 import { NewsPhoto } from "../News/NewsPhoto";
 import { TodoList } from "../TodoList/TodoList";
 
@@ -26,8 +30,9 @@ export function Home() {
       <div className="order-2 lg:order-1 lg:row-span-3">
         <Calendar widget />
       </div>
-      <div className="order-1 lg:order-2">
+      <div className="order-1 flex flex-col gap-3 lg:order-2 lg:gap-4">
         <NextEntrega today={today} />
+        <WhatNow />
       </div>
       <div className="order-3">
         <Widgets today={today} />
@@ -90,6 +95,45 @@ function Widgets({ today }: { today: Date }) {
         )}
       </Tile>
     </div>
+  );
+}
+
+/** «¿Qué hago ahora?»: la IA mira entregas, exámenes, notas y tareas y dice
+ *  en una o dos frases qué toca ya (lo pidió Marcos: que la IA trabaje dentro
+ *  de la app sin tener que hablarle). Solo pregunta al tocarlo; la respuesta
+ *  se queda mientras la app esté abierta, con la hora a la que se dio. */
+function WhatNow() {
+  const { data, isFetching, isError, dataUpdatedAt, refetch } = useQuery({
+    queryKey: ["now"],
+    queryFn: api.whatNow,
+    enabled: false,
+    staleTime: Infinity,
+    gcTime: 60 * 60_000,
+    retry: false,
+  });
+  return (
+    <Tile onClick={() => !isFetching && refetch()} aria-busy={isFetching} className="gap-1.5">
+      <span className="flex items-center gap-1.5 self-stretch text-[13px] font-semibold text-muted">
+        <span aria-hidden className="grid size-5 place-items-center rounded-[5px] bg-accent text-white">
+          <SparkleIcon width={14} height={14} />
+        </span>
+        ¿Qué hago ahora?
+        {data && !isFetching && (
+          <span className="ml-auto font-medium tabular-nums text-faint">{fmtTime(new Date(dataUpdatedAt))}</span>
+        )}
+      </span>
+      {isFetching ? (
+        <span className="animate-pulse text-[15px] text-muted">Mirando lo que tienes…</span>
+      ) : isError ? (
+        <span className="text-[15px] text-muted">No he podido mirarlo. Toca para probar otra vez.</span>
+      ) : data ? (
+        <motion.span initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="text-[15px] leading-snug text-ink">
+          {data.text}
+        </motion.span>
+      ) : (
+        <span className="text-[15px] text-muted">Toca y te digo qué te conviene hacer ya.</span>
+      )}
+    </Tile>
   );
 }
 

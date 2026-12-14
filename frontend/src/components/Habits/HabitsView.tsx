@@ -359,7 +359,7 @@ function StepsCard({
                 iso === picked ? "bg-fill" : "pointer-fine:hover:bg-fill/70",
               )}
             >
-              <ProgressRing size={30} stroke={5} progress={Math.min((n ?? 0) / goal, 1)} />
+              <ProgressRing size={30} stroke={5} index={i + 1} progress={Math.min((n ?? 0) / goal, 1)} />
               <span
                 className={cn(
                   "text-[12px] tabular-nums",

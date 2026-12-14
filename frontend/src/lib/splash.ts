@@ -23,6 +23,7 @@ export function hideSplash() {
   if (window.hubSplash) return window.hubSplash.finish();
   // Si splash.js no llegó a cargarse, la quita con un fundido.
   splash.classList.add("sp-out");
+  window.dispatchEvent(new Event("hub:open"));
   setTimeout(() => splash.remove(), 600);
 }
 

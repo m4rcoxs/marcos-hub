@@ -1,4 +1,5 @@
 import { motion } from "motion/react";
+import { CountUp } from "../CountUp";
 import { AreaIcon } from "../Menu/Menu";
 import { useEffect, useRef, useState } from "react";
 import { useSubscriptionActions, useSubscriptions } from "../../hooks/useSubscriptions";
@@ -45,11 +46,11 @@ export function SubscriptionsView() {
       <p className="flex items-center gap-1.5 text-[13px] font-semibold uppercase tracking-wide text-muted"><AreaIcon view="subscriptions" size="sm" />Suscripciones</p>
       <h1 className="mb-6 flex flex-wrap items-baseline gap-x-6 text-[34px] font-bold leading-tight tracking-tight text-ink tabular-nums">
         <span>
-          {euros(data?.monthly_total ?? 0)}
+          <CountUp value={data?.monthly_total ?? 0} format={euros} />
           <span className="ml-1.5 text-[17px] font-semibold tracking-normal text-muted">al mes</span>
         </span>
         <span>
-          {euros(data?.yearly_total ?? 0)}
+          <CountUp value={data?.yearly_total ?? 0} format={euros} />
           <span className="ml-1.5 text-[17px] font-semibold tracking-normal text-muted">al año</span>
         </span>
       </h1>

@@ -3,6 +3,8 @@ import { AreaIcon } from "../Menu/Menu";
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { useProjectActions, useProjects } from "../../hooks/useProjects";
 import { cn } from "../../lib/cn";
+import { EASE, useAppOpen } from "../../lib/motion";
+import { CountUp } from "../CountUp";
 import { colorAttrs } from "../../lib/colors";
 import { titleOf } from "../../lib/routes";
 import { TASK_COLORS } from "../../lib/taskDays";
@@ -176,7 +178,7 @@ function ProjectCard({ project, onOpen }: { project: Project; onOpen: () => void
             <ProgressBar value={project.progress} />
           </div>
           <span className="shrink-0 whitespace-nowrap text-[13px] font-semibold tabular-nums text-[var(--tc)]">
-            {project.progress} %
+            <CountUp value={project.progress} format={(n) => `${Math.round(n)} %`} />
           </span>
         </div>
       </div>
@@ -198,6 +200,7 @@ function ProjectCard({ project, onOpen }: { project: Project; onOpen: () => void
 
 function ProgressBar({ value, thick }: { value: number; thick?: boolean }) {
   const reduceMotion = useReducedMotion();
+  const open = useAppOpen(); // se llena al verse, no detrás de la pantalla de carga
   return (
     <div
       role="progressbar"
@@ -208,9 +211,10 @@ function ProgressBar({ value, thick }: { value: number; thick?: boolean }) {
     >
       <motion.div
         className="h-full rounded-full bg-[var(--tc-solid)]"
-        initial={false}
-        animate={{ width: `${value}%` }}
-        transition={reduceMotion ? { duration: 0 } : { type: "spring", bounce: 0, duration: 0.5 }}
+        initial={{ width: reduceMotion ? `${value}%` : "0%" }}
+        animate={{ width: `${open ? value : 0}%` }}
+        // La gruesa es el deslizador de la ficha: sigue al dedo como antes.
+        transition={reduceMotion ? { duration: 0 } : thick ? { type: "spring", bounce: 0, duration: 0.5 } : { duration: 0.6, ease: EASE }}
       />
     </div>
   );
