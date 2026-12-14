@@ -19,6 +19,8 @@ interface Props {
   onOpenDay: (d: Date) => void;
   /** Abre la hoja para gestionar una entrega. */
   onOpenEntrega: (id: number, from: Element) => void;
+  /** Widget de Inicio: en el móvil, filas bajas y sin líneas. */
+  compact?: boolean;
 }
 
 interface Cell {
@@ -30,7 +32,7 @@ interface Cell {
 const byStart = (a: ParsedEvent, b: ParsedEvent) =>
   Number(b.all_day) - Number(a.all_day) || +a.startDate - +b.startDate;
 
-export function MonthView({ gridStart, selected, events, tasks, onSelect, onOpenDay, onOpenEntrega }: Props) {
+export function MonthView({ gridStart, selected, events, tasks, onSelect, onOpenDay, onOpenEntrega, compact }: Props) {
   const today = new Date();
 
   const weeks = useMemo(() => {
@@ -70,7 +72,7 @@ export function MonthView({ gridStart, selected, events, tasks, onSelect, onOpen
       </div>
 
       {weeks.map((week) => (
-        <div key={week[0].day.toISOString()} className="grid grid-cols-7 border-t border-line">
+        <div key={week[0].day.toISOString()} className={cn("grid grid-cols-7 border-line", compact ? "sm:border-t" : "border-t")}>
           {week.map(({ day, events: list, tasks: dayTasks }) => {
             const isToday = sameDay(day, today);
             const isSelected = sameDay(day, selected);
@@ -98,7 +100,7 @@ export function MonthView({ gridStart, selected, events, tasks, onSelect, onOpen
                   (dayTasks.length ? `, ${dayTasks.length} entregas` : "")
                 }
                 aria-pressed={isSelected}
-                className="flex min-h-14 min-w-0 flex-col items-center gap-1 rounded-lg px-0.5 pb-1.5 pt-1.5 transition-colors active:bg-fill sm:min-h-24 sm:items-stretch pointer-fine:hover:bg-fill/60"
+                className={cn(compact ? "min-h-11 py-1" : "min-h-14 py-1.5", "flex min-w-0 flex-col items-center gap-1 rounded-lg px-0.5 transition-colors active:bg-fill sm:min-h-24 sm:items-stretch pointer-fine:hover:bg-fill/60")}
               >
                 <span
                   className={cn(

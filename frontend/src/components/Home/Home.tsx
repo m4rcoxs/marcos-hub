@@ -7,27 +7,30 @@ import { cn } from "../../lib/cn";
 import { isoDate, startOfWeek } from "../../lib/dates";
 import { anchorOf, useUI } from "../../stores/uiStore";
 import { Calendar } from "../Calendar/Calendar";
-import { Upcoming } from "../Calendar/Upcoming";
 import { Rings } from "../Habits/Rings";
 import { TodoList } from "../TodoList/TodoList";
 
 const WEEKDAYS = ["domingo", "lunes", "martes", "miércoles", "jueves", "viernes", "sábado"];
 const MONTHS = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sept", "oct", "nov", "dic"];
 
-/** Inicio: el mes entero a la izquierda (Marcos: "tenía todo de un
- *  vistazo") y, a la derecha, los widgets (la próxima entrega con su cuenta
- *  atrás, los anillos y una noticia), lo próximo y las tareas. En el móvil,
- *  primero la columna de la derecha. */
+/** Inicio: todo son widgets, como la pantalla de inicio del iPhone (lo
+ *  eligió Marcos). El mes entero, compacto, con un punto por entrega y lo del
+ *  día tocado debajo; la próxima entrega, los anillos, una noticia y las
+ *  tareas. En pantallas anchas, el mes a la izquierda. */
 export function Home() {
   const today = useToday();
   return (
-    <div className="grid grid-cols-1 items-start gap-10 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)] lg:gap-12">
-      <div className="order-2 lg:order-1">
-        <Calendar />
+    <div className="grid grid-cols-1 items-start gap-3 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)] lg:grid-rows-[auto_auto_1fr] lg:gap-4">
+      <div className="order-2 lg:order-1 lg:row-span-3">
+        <Calendar widget />
       </div>
-      <div className="order-1 space-y-10 lg:order-2">
+      <div className="order-1 lg:order-2">
+        <NextEntrega today={today} />
+      </div>
+      <div className="order-3">
         <Widgets today={today} />
-        <Upcoming />
+      </div>
+      <div className="widget order-4">
         <TodoList />
       </div>
     </div>
@@ -36,13 +39,7 @@ export function Home() {
 
 function Tile({ children, className, ...rest }: { children: ReactNode; className?: string } & React.ButtonHTMLAttributes<HTMLButtonElement>) {
   return (
-    <button
-      {...rest}
-      className={cn(
-        "flex min-w-0 flex-col rounded-3xl bg-surface p-4 text-left shadow-[0_1px_2px_rgb(0_0_0/0.04)] transition active:scale-[0.98]",
-        className,
-      )}
-    >
+    <button {...rest} className={cn("widget flex min-w-0 flex-col text-left transition active:scale-[0.98]", className)}>
       {children}
     </button>
   );
@@ -58,7 +55,6 @@ function Widgets({ today }: { today: Date }) {
 
   return (
     <div className="grid grid-cols-2 gap-3">
-      <NextEntrega today={today} />
       <Tile onClick={() => setView("habits")} aria-label={`Hábitos: ${closed} de ${habits.length} anillos cerrados`} className="items-center gap-2">
         <Rings habits={habits} size={76} />
         <span className="text-[13px] font-medium tabular-nums text-muted">
@@ -91,7 +87,7 @@ function NextEntrega({ today }: { today: Date }) {
 
   if (!next) {
     return (
-      <div className="col-span-2 rounded-3xl bg-surface p-4 text-[15px] text-muted shadow-[0_1px_2px_rgb(0_0_0/0.04)]">
+      <div className="widget text-[15px] text-muted">
         Ninguna entrega a la vista.
       </div>
     );
@@ -107,7 +103,7 @@ function NextEntrega({ today }: { today: Date }) {
     <Tile
       data-task-color={next.color}
       onClick={(e) => openEntrega({ id: next.id, anchor: anchorOf(e.currentTarget) })}
-      className="col-span-2 bg-[var(--tc-soft)] shadow-none"
+      className="w-full bg-[var(--tc-soft)] shadow-none"
     >
       <span className="text-[13px] font-semibold text-[var(--tc)]">Próxima entrega</span>
       <span className="mt-0.5 truncate text-[17px] font-semibold text-ink">{next.title}</span>

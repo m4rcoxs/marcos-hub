@@ -40,8 +40,10 @@ const isTouch = typeof matchMedia !== "undefined" && matchMedia("(pointer: coars
 
 /** El calendario solo MUESTRA: los eventos vienen de iCloud y se gestionan
  *  en la app Calendario. Lo propio del HUB son las tareas, en naranja. */
-export function Calendar() {
-  const { calendarMode: mode, setCalendarMode, cursorDate, setCursorDate, openEntrega } = useUI();
+export function Calendar({ widget = false }: { widget?: boolean }) {
+  const { calendarMode, setCalendarMode, cursorDate, setCursorDate, openEntrega, setView } = useUI();
+  // De widget en Inicio, siempre el mes; abrir un día lleva al calendario de Escolar.
+  const mode = widget ? "month" : calendarMode;
   // El menú de una entrega sale del elemento que se ha pulsado.
   const openEntregaById = (id: number, from: Element) => openEntrega({ id, anchor: anchorOf(from) });
   const reduceMotion = useReducedMotion();
@@ -102,13 +104,14 @@ export function Calendar() {
     direction.current = 0;
     setCursorDate(d);
     setCalendarMode("day");
+    if (widget) setView("school");
   };
   // Cambia al pasar de página (otro día, semana o mes), no al elegir un día del mes.
   const pageKey = `${mode}-${rangeStart.getTime()}`;
   const enterFrom = (dir: number) => (reduceMotion ? { opacity: 0 } : { opacity: 0, x: dir * 48 });
 
   return (
-    <section className="section relative flex min-h-0 flex-col overflow-hidden">
+    <section className={cn(widget ? "widget isolate" : "section", "relative flex min-h-0 flex-col overflow-hidden")}>
       {/* Dos filas fijas, como en Calendario de iOS: título y flechas arriba,
           y el selector de vista debajo a todo lo ancho. Nada cambia de sitio
           al pasar de una vista a otra, por largo que sea el título. */}
@@ -200,7 +203,7 @@ export function Calendar() {
           </div>
         </div>
 
-        <Segmented
+        {!widget && <Segmented
           stretch
           label="Vista del calendario"
           options={MODES}
@@ -209,7 +212,7 @@ export function Calendar() {
             direction.current = 0;
             setCalendarMode(next);
           }}
-        />
+        />}
       </header>
 
       {error ? (
@@ -262,6 +265,7 @@ export function Calendar() {
                 onSelect={setCursorDate}
                 onOpenDay={openDay}
                 onOpenEntrega={openEntregaById}
+                compact={widget}
               />
             )}
           </motion.div>

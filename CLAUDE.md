@@ -386,13 +386,17 @@ falso) sí hay bucles: polling de Telegram, sync de iCloud y SSE en vivo.
   llegan como `callback_query`: el cron amplía una vez el webhook
   (`ensure_updates`). El resumen del domingo incluye anillos cerrados y rachas.
 - **Inicio** (`components/Home/Home.tsx`; rediseño de diciembre de 2026):
-  el calendario del mes a la izquierda, como siempre (Marcos probó una tira
-  de 7 días con la agenda del día y volvió al mes: "tenía todo de un
-  vistazo") y, a la derecha, los widgets, "Próximos" y Tareas. Widgets: la
-  próxima entrega con su cuenta atrás (abre su menú), los anillos de la
-  semana (`Habits/Rings.tsx`, los mismos de Hábitos) y el primer titular
-  (llevan a Hábitos y a Noticias). Quitó el de pasos. En el móvil, primero
-  la columna de la derecha.
+  todo son **widgets** (clase `.widget` de `index.css`), como la pantalla de
+  inicio del iPhone. Marcos probó antes una tira de 7 días con la agenda
+  (volvió al mes: "tenía todo de un vistazo") y luego el mes con widgets al
+  lado ("sigue exactamente igual"); eligió este. Widgets: la próxima
+  entrega con su cuenta atrás (abre su menú), el mes entero
+  (`<Calendar widget>`: siempre en Mes, sin selector de vista; en el móvil
+  compacto, con un punto por entrega, y lo del día tocado debajo; "Ver día"
+  lleva al calendario de Escolar), los anillos de la semana
+  (`Habits/Rings.tsx`), el primer titular y las Tareas. Quitó el de pasos;
+  "Próximos" y el plan de hoy están en Escolar. En pantallas anchas, el mes
+  a la izquierda.
 - Menú lateral: áreas con apartados (`SECTIONS` en `components/Menu/Menu.tsx`).
   Los apartados se ven siempre (Marcos no quería desplegar Escolar): cuelgan
   del icono del área con unos hilos finos que se curvan hasta cada uno.
