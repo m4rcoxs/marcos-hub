@@ -44,20 +44,14 @@ en el día a día **antes de hacer correcciones o implementaciones**:
   deja de ejecutarse (el anillo de pasos no avanza; se vuelve a crear con
   los pasos de `/api/health/steps`). En ningún caso se pierden datos.
 
-**Intención a futuro: abrirlo a unos amigos.** Hoy todo es de un solo
-usuario (una `APP_PASSWORD`, un chat de Telegram en `TELEGRAM_CHAT_ID`, un
-calendario de iCloud, datos sin dueño en cada tabla). Que lo usen otros
-pide cuentas por persona y separar sus datos, su Telegram y su
-calendario, además de cuidar los límites gratuitos de la IA con más gente.
-Es un cambio grande: no lo empieces hasta que Marcos lo pida, y entonces
-plantéaselo antes de tocar nada. Mientras tanto, no añadas nada que lo
-ponga más difícil (por ejemplo, más estado global de "el usuario").
-Para entonces hay preparada una rama **`migraciones`** (diciembre de 2026):
-pasa la base de datos de `SCHEMA_VERSION` a migraciones con Alembic (la
-de producción se "adopta" sin tocar sus datos; probado en un Postgres 17
-de prueba). Marcos decidió dejarla para cuando haga falta: separar los
-datos por persona exige cambiar tablas que ya tienen datos. Antes de
-usarla, actualízala con `main`.
+**Es un proyecto personal, de un solo usuario** (una `APP_PASSWORD`, un chat
+de Telegram, un calendario de iCloud, datos sin dueño). El 14 de diciembre
+de 2026 se planteó abrirlo a amigos (cuentas con Firebase, datos por
+persona) y Marcos decidió que no: el HUB es suyo, y lo que sea para más
+gente irá en proyectos nuevos. No propongas multicuentas. Queda la rama
+**`migraciones`** (Alembic en vez de `SCHEMA_VERSION`; la de producción se
+"adopta" sin tocar sus datos), sin usar: si algún día se usa, actualízala
+antes con `main`.
 
 ## Producción
 
