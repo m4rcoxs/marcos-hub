@@ -36,6 +36,11 @@ en el día a día **antes de hacer correcciones o implementaciones**:
   cada día y un historial de las semanas de hábitos (al probarlo, el
   historial le sobró: cambia de semana con las flechas o deslizando). Si
   vuelve a decir que no lo usa, menos es más: quita antes de añadir.
+- **Pendiente, solo cuando Marcos lo diga** (lo apuntó el 14 de diciembre
+  de 2026: "no hacerlo ahora mismo"): asignaturas por curso académico, sus
+  documentos en Google Drive y un mapa de todo lo que estudia. Todo el plan,
+  con lo ya comprobado y las preguntas que hacerle antes, está en
+  `docs/plan-asignaturas.md`. No lo empieces por tu cuenta.
 - Lo que puede romperse solo, sin que nadie toque nada: un modelo de Groq o
   Gemini retirado o con otros límites (el asistente deja de contestar, o los
   audios dan error: se cambia `GROQ_MODEL` o `GROQ_TRANSCRIBE_MODEL` en Vercel), un medio que cambia la dirección de su RSS
