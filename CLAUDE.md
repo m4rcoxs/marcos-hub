@@ -184,9 +184,9 @@ falso) sí hay bucles: polling de Telegram, sync de iCloud y SSE en vivo.
   sus subtareas, también las hechas (salen tachadas); `useTasks()` se
   queda solo con las tareas principales y `useAllTasks()` lo trae todo.
   Fuera de la web (IA, check-ins, Telegram) solo cuentan las tareas
-  principales (`list_tasks(subtasks=False)`). En Inicio solo sale la
-  tarea, con "1 de 2 subtareas" en pequeño debajo; en el Tablero ese
-  "› 1 de 2 subtareas" las despliega (ver Tablero).
+  principales (`list_tasks(subtasks=False)`). En Inicio (lo pidió
+  Marcos) y en el Tablero, "› 1 de 2 subtareas" las despliega; en Inicio,
+  como aquí, tocar el título también, y así se añade la primera.
   **Sin tarjeta** (Marcos: "sin fondo gris", como su dibujo): todo va sobre
   el fondo de la página (`plain` en `AddTask` y `TodoItem`: filas `bg-bg`,
   título más grande) y bajo cada título "› 1 de 2 subtareas" despliega.

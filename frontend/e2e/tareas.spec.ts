@@ -104,3 +104,18 @@ test("borrar dos seguidas: un solo aviso, y deshace la última", async ({ page }
   await expect(tareas(page).getByText(segunda, { exact: true })).toBeVisible();
   await expect(tareas(page).getByText(primera, { exact: true })).toHaveCount(0);
 });
+
+test("añadir una subtarea desde Inicio", async ({ page }) => {
+  const titulo = `Trabajo de Redes ${Date.now()}`;
+  await anadir(page, titulo);
+
+  // Tocar el título despliega sus subtareas y la línea para añadir otra.
+  await tareas(page).getByText(titulo, { exact: true }).click();
+  const campo = tareas(page).getByPlaceholder("Añadir subtarea");
+  await campo.fill("Buscar fuentes");
+  await campo.press("Enter");
+  await expect(tareas(page).getByText("Buscar fuentes", { exact: true })).toBeVisible();
+  await expect(tareas(page).getByText("0 de 1 subtarea", { exact: true })).toBeVisible();
+
+  await borrar(page, titulo);
+});

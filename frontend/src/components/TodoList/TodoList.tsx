@@ -18,7 +18,8 @@ import {
 } from "@dnd-kit/sortable";
 import { AnimatePresence } from "motion/react";
 import { useMemo } from "react";
-import { subtaskSummary, useAllTasks, useTaskActions } from "../../hooks/useTasks";
+import { subtasksOf, subtaskSummary, useAllTasks, useTaskActions } from "../../hooks/useTasks";
+import { Subtasks, SubtaskToggle, useOpenTasks } from "../TaskCenter/Subtasks";
 import { useConfirmDelete } from "../Popover";
 import { SkeletonRows } from "../Splash";
 import { AddTask } from "./AddTask";
@@ -26,12 +27,13 @@ import { TodoItem } from "./TodoItem";
 
 /** La lista del día a día: solo las tareas SIN fecha de entrega. Las
  *  entregas viven en el calendario y en "Próximos", y se gestionan desde allí.
- *  Las subtareas no salen (se ven en el Centro de tareas): solo cuántas lleva
- *  hechas cada tarea, en pequeño bajo su título. */
+ *  Como en el Centro de tareas, tocar el título despliega sus subtareas
+ *  (y la línea para añadir otra); "› 1 de 2 subtareas" también. */
 export function TodoList() {
   const { data: all = [], isLoading } = useAllTasks();
   const actions = useTaskActions();
   const confirmDelete = useConfirmDelete();
+  const open = useOpenTasks();
   const tasks = useMemo(() => all.filter((t) => !t.due_date && t.parent_id == null && !t.archived), [all]);
 
   const sensors = useSensors(
@@ -69,22 +71,45 @@ export function TodoList() {
           <SortableContext items={tasks.map((t) => t.id)} strategy={verticalListSortingStrategy}>
             <ul>
               <AnimatePresence initial={false}>
-                {tasks.map((task) => (
+                {tasks.map((task) => {
+                  const isOpen = open.isOpen(task.id);
+                  const summary = subtaskSummary(all, task.id);
+                  return (
                   <TodoItem
                     key={task.id}
                     task={task}
-                    detail={<SubtaskCount text={subtaskSummary(all, task.id)} />}
+                    detail={summary && <SubtaskToggle summary={summary} open={isOpen} onToggle={() => open.toggle(task.id)} />}
+                    onTitleClick={() => open.toggle(task.id)}
                     onComplete={() => actions.complete.mutate(task.id)}
                     onRename={(title) => actions.rename.mutate({ id: task.id, title })}
                     onDates={(dates) => actions.setDates.mutate({ id: task.id, ...dates })}
                     onDelete={(from) =>
                       confirmDelete.ask(from, {
                         title: `¿Eliminar «${task.title}»?`,
+                        message: subtasksOf(all, task.id).length ? "Se borrarán también sus subtareas." : undefined,
                         onConfirm: () => actions.remove.mutate(task.id),
                       })
                     }
-                  />
-                ))}
+                  >
+                    <AnimatePresence initial={false}>
+                      {isOpen && (
+                        <Subtasks
+                          key="subs"
+                          surface
+                          parent={task}
+                          subtasks={subtasksOf(all, task.id)}
+                          onDelete={(sub, from) =>
+                            confirmDelete.ask(from, {
+                              title: `¿Eliminar «${sub.title}»?`,
+                              onConfirm: () => actions.remove.mutate(sub.id),
+                            })
+                          }
+                        />
+                      )}
+                    </AnimatePresence>
+                  </TodoItem>
+                  );
+                })}
               </AnimatePresence>
             </ul>
           </SortableContext>
@@ -97,9 +122,4 @@ export function TodoList() {
       {confirmDelete.dialog}
     </section>
   );
-}
-
-/** "1 de 2 subtareas", en pequeño bajo el título (nada si no tiene). */
-export function SubtaskCount({ text }: { text: string | null }) {
-  return text ? <span className="mt-0.5 block text-[13px] text-muted">{text}</span> : null;
 }
