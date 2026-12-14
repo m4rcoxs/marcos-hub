@@ -176,6 +176,18 @@ falso) sí hay bucles: polling de Telegram, sync de iCloud y SSE en vivo.
   crean con el "+" del calendario y se gestionan con un menú emergente al
   pulsarlas en el calendario; en "Próximos" llevan su barra de color y un
   círculo para completarlas, y las vencidas quedan arriba en rojo.
+- **"Añadir tarea" escrito como se habla** (lo pidió Marcos el 14 de
+  diciembre de 2026: apunta a mano y quería que la IA trabajara dentro de la
+  app): si lo escrito parece llevar un día o una hora (`looksDated` en
+  `useTasks.ts`: "el lunes", "mañana", "el 20", "23:59"…), en vez de crearlo
+  tal cual va a `POST /api/tasks/quick` (`services/quick_task.py`): la IA
+  saca el título y si es una **entrega** (entregar, examen, vence… →
+  `due_date` y `due_time`) o algo para **hacer** ese día (`planned_date`).
+  Lo que devuelve se comprueba (fechas pasadas o mal escritas fuera; nunca
+  inventa) y, sin IA o si falla, se apunta el texto tal cual. Un aviso dice
+  lo entendido ("Entrega: lun 21 dic, 23:59"), porque una entrega no sale en
+  la lista de Tareas. Mientras espera, el campo dice "Apuntando…". Sin fecha
+  escrita va directo, sin esperar a la IA; las subtareas nunca pasan por aquí.
 - **Escolar → Centro de tareas** (`components/TaskCenter/TaskCenter.tsx`,
   `/tareas`; lo dibujó Marcos en el iPad en diciembre de 2026): las mismas
   tareas de la tarjeta "Tareas" (sin entregas), cada una con **subtareas**
@@ -438,7 +450,9 @@ falso) sí hay bucles: polling de Telegram, sync de iCloud y SSE en vivo.
   la barra. En el móvil no hay botón del menú lateral y la barra del
   asistente solo sale al tocar "IA" (`open` en `chatStore.ts`), encima de
   la barra y con la página atenuada (también se atenúa con "Más" abierto);
-  sin botón del menú, la cabecera no ocupa sitio en el móvil: la campana
+  sin botón del menú, la cabecera no ocupa sitio en el móvil (su franja
+  cruza la página sin recoger toques, `pointer-events-none`, salvo la
+  campana: tapaba el ↻ de Noticias): la campana
   va arriba a la derecha, a la altura del título, **sin fondo** (Marcos no
   quiso un círculo) y se desplaza con la página; todo empieza por debajo
   de la franja de arriba (si no, la tapaba y la campana se cortaba)

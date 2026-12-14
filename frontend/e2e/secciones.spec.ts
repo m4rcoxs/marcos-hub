@@ -30,3 +30,11 @@ for (const [ruta, titulo] of SECCIONES) {
     expect(errores).toEqual([]);
   });
 }
+
+// En el móvil, la franja de la campana tapaba el ↻ y no hacía nada al tocarlo.
+test("el botón de actualizar Noticias se puede pulsar", async ({ page }) => {
+  await page.goto("/noticias");
+  await expect(page.locator("#splash")).toBeHidden({ timeout: 20_000 });
+  // trial: comprueba que el toque le llega al botón sin pedir noticias de verdad.
+  await page.getByRole("button", { name: /Actualizar noticias|No quedan/ }).click({ trial: true, timeout: 10_000 });
+});

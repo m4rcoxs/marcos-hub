@@ -1,3 +1,4 @@
+import { useIsMutating } from "@tanstack/react-query";
 import { useRef, useState, type RefObject } from "react";
 import { cn } from "../../lib/cn";
 import { CalendarIcon } from "../icons";
@@ -14,6 +15,7 @@ export function AddTask({ onAdd, plain }: { onAdd: (task: NewTask) => void; plai
   const [value, setValue] = useState("");
   const input = useRef<HTMLInputElement>(null);
   const [planned, setPlanned] = useState<string | null>(null);
+  const adding = useIsMutating({ mutationKey: ["tasks", "add"] }) > 0;
 
   // El día aparece al empezar a escribir, para no ocupar sitio antes. No
   // depende del foco: al pulsar otra cosa (la ✕ de una tarea) la fila se
@@ -38,7 +40,8 @@ export function AddTask({ onAdd, plain }: { onAdd: (task: NewTask) => void; plai
           ref={input}
           value={value}
           onChange={(e) => setValue(e.target.value)}
-          placeholder="Añadir tarea"
+          // Mientras la IA lee la fecha ("el lunes a las 23:59") no se queda en blanco.
+          placeholder={adding ? "Apuntando…" : "Añadir tarea"}
           enterKeyHint="done"
           className={cn(
             "w-full bg-transparent py-2 text-ink outline-none placeholder:text-muted",

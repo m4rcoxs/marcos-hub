@@ -198,13 +198,15 @@ function Shell() {
             sección y se desplaza con la página. Todo empieza bajo la franja
             de arriba (≥ 12 px en la app instalada: si no, la tapaba). */}
         <header className="sticky top-0 z-20 bg-bg pt-[env(safe-area-inset-top)] max-md:static max-md:h-0 max-md:bg-transparent max-md:pt-0">
-          <div className="flex h-14 items-center px-3 sm:px-5 max-md:absolute max-md:inset-x-0 max-md:z-20 max-md:top-[calc(max(env(safe-area-inset-top),12px)+0.8rem)] max-md:h-10 max-md:px-2">
+          <div className="flex h-14 items-center px-3 sm:px-5 max-md:absolute max-md:inset-x-0 max-md:z-20 max-md:top-[calc(max(env(safe-area-inset-top),12px)+0.8rem)] max-md:pointer-events-none max-md:h-10 max-md:px-2">
             {!sidebarOpen && (
               <div className="max-md:hidden">
                 <MenuButton />
               </div>
             )}
-            <div className="ml-auto">
+            {/* En el móvil la franja cruza la página: solo la campana recoge
+                toques (si no, tapaba el ↻ de Noticias). */}
+            <div className="pointer-events-auto ml-auto">
               <NoticeBell />
             </div>
           </div>

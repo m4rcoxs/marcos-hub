@@ -1,9 +1,12 @@
 from fastapi import APIRouter, Depends, HTTPException, Response
+from pydantic import BaseModel
 from sqlmodel import Session
 
 from app.db import get_session
-from app.schemas import TaskCreate, TaskMove, TaskOut, TaskUpdate
-from app.services import task_service
+from app.runtime import get_llm
+from app.schemas import TaskCreate, TaskMove, TaskOut, Title, TaskUpdate
+from app.services import quick_task, task_service
+from app.timeutil import now_local
 from app.services.task_service import TaskNotFound, TaskRuleError
 
 router = APIRouter(prefix="/api/tasks", tags=["tasks"])
@@ -33,6 +36,18 @@ def create_task(body: TaskCreate, session: Session = Depends(get_session)):
         raise _404(exc) from exc
     except TaskRuleError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+class QuickTask(BaseModel):
+    text: Title
+
+
+@router.post("/quick", response_model=TaskOut, status_code=201)
+async def quick_add(body: QuickTask, session: Session = Depends(get_session)):
+    """«Añadir tarea» con la fecha escrita como se habla: la IA saca el
+    título, y si es entrega o algo para un día (`quick_task.py`)."""
+    parsed = await quick_task.understand(get_llm(), body.text, now_local().date())
+    return task_service.create_task(session, **parsed)
 
 
 @router.patch("/{task_id}", response_model=TaskOut)

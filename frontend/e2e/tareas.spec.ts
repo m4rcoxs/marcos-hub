@@ -119,3 +119,9 @@ test("añadir una subtarea desde Inicio", async ({ page }) => {
 
   await borrar(page, titulo);
 });
+
+// Con fecha escrita ("el lunes") pasa por la IA; sin IA se apunta tal cual.
+test("una tarea con fecha escrita se apunta aunque no haya IA", async ({ page }) => {
+  await anadir(page, "Llamar al dentista el lunes");
+  await borrar(page, "Llamar al dentista el lunes");
+});

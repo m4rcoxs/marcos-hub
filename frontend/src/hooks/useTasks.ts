@@ -1,9 +1,23 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "../lib/api";
+import { fmtShortDate, fmtWeekday } from "../lib/dates";
 import type { Task, TaskColor } from "../lib/types";
 import { showToast } from "../stores/toastStore";
 
 const ACTIVE = ["tasks", "active"] as const;
+
+/** "entregar práctica el lunes a las 23:59", "repasar tema 3 mañana": si lo
+ *  escrito parece llevar un día o una hora, la IA lo entiende y lo apunta
+ *  como entrega o para ese día (lo pidió Marcos). Si no, va directo, sin
+ *  esperar a la IA. */
+const DATED =
+  /\b(hoy|mañana|pasado|lunes|martes|mi[eé]rcoles|jueves|viernes|s[aá]bado|domingo|semana|finde|enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|octubre|noviembre|diciembre)\b|\bel (d[ií]a )?\d{1,2}\b|\b\d{1,2}[/:.]\d{1,2}\b|\ba las \d/i;
+export const looksDated = (text: string) => DATED.test(text);
+// Corto: el aviso es una píldora de una línea ("lun 21 dic").
+const shortDay = (iso: string) => {
+  const d = new Date(`${iso}T00:00:00`);
+  return `${fmtWeekday(d).toLowerCase()} ${fmtShortDate(d)}`;
+};
 const ARCHIVED = ["tasks", "archived"] as const;
 
 /** El servidor manda las pendientes con sus subtareas (también las ya
@@ -57,20 +71,29 @@ export function useTaskActions() {
   // Sin optimismo: el id real lo da el servidor y la respuesta local es
   // inmediata; así la tarea no "parpadea" al cambiar de id provisional.
   const add = useMutation({
+    mutationKey: ["tasks", "add"],
     mutationFn: (task: {
       title: string;
       planned_date?: string | null;
       due_date?: string | null;
       color?: TaskColor;
       parent_id?: number | null;
-    }) => api.createTask(task),
-    onSuccess: (task) =>
+    }) =>
+      !task.planned_date && !task.due_date && task.parent_id == null && looksDated(task.title)
+        ? api.quickTask(task.title)
+        : api.createTask(task),
+    onSuccess: (task, sent) => {
+      // Lo que ha entendido la IA (una entrega no sale en la lista de Tareas).
+      if (!sent.due_date && task.due_date)
+        showToast(`Entrega: ${shortDay(task.due_date)}${task.due_time ? `, ${task.due_time}` : ""}`);
+      else if (!sent.planned_date && task.planned_date) showToast(`Para el ${shortDay(task.planned_date)}`);
       qc.setQueryData<Task[]>(ACTIVE, (old = []) =>
         // Una subtarea nueva en una tarea ya hecha la vuelve a dejar pendiente.
         [task, ...old.filter((t) => t.id !== task.id)].map((t) =>
           t.id === task.parent_id ? { ...t, archived: false, completed_at: null } : t,
         ),
-      ),
+      );
+    },
     onSettled: () => qc.invalidateQueries({ queryKey: ["tasks"] }),
   });
 

@@ -38,6 +38,7 @@ AREAS = (
     ("app.api.news", "Noticias"),
     ("app.agent.llm", "IA"),
     ("app.agent.runner", "Asistente"),
+    ("app.services.quick_task", "Añadir tarea"),
     ("app.agent.checkin", "Aviso de la mañana"),
     ("app.api.hooks", "Cron"),
     ("app.integrations.calendar", "Calendario (iCloud)"),
