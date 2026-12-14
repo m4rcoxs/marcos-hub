@@ -3,16 +3,15 @@ import { lazy, Suspense, useEffect, useRef } from "react";
 import { Calendar } from "./components/Calendar/Calendar";
 import { EntregaMenu } from "./components/Calendar/EntregaMenu";
 import { ErrorBoundary } from "./components/ErrorBoundary";
+import { Home } from "./components/Home/Home";
 import { Upcoming } from "./components/Calendar/Upcoming";
 import { ChatBar } from "./components/ChatBar/ChatBar";
 import { Login } from "./components/Login";
 import { MenuButton, Sidebar } from "./components/Menu/Menu";
-import { HeadlinesWidget } from "./components/News/HeadlinesWidget";
 import { NoticeBell } from "./components/Notices/NoticeBell";
 import { SkeletonRows } from "./components/Splash";
 import { TabBar } from "./components/TabBar/TabBar";
 import { ToastHost } from "./components/Toast";
-import { TodoList } from "./components/TodoList/TodoList";
 import { usePreferenceSync } from "./hooks/usePreferences";
 import { useServerEvents } from "./hooks/useServerEvents";
 import { useToday } from "./hooks/useToday";
@@ -215,16 +214,7 @@ function Shell() {
                   <h1 className="mb-6 text-[34px] font-bold leading-tight tracking-tight text-ink">
                     {greeting()}, Marcos
                   </h1>
-                  <div className="grid grid-cols-1 items-start gap-10 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)] lg:gap-12">
-                    <div className="order-2 lg:order-1">
-                      <Calendar />
-                    </div>
-                    <div className="order-1 space-y-10 lg:order-2">
-                      <Upcoming />
-                      <TodoList />
-                      <HeadlinesWidget />
-                    </div>
-                  </div>
+                  <Home />
                 </>
               )}
               {view === "school" && (

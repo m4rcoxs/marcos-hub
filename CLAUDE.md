@@ -383,6 +383,18 @@ falso) sí hay bucles: polling de Telegram, sync de iCloud y SSE en vivo.
   viejos (`m:…`) contestan "Ese botón ya no vale" y desaparecen. Los toques
   llegan como `callback_query`: el cron amplía una vez el webhook
   (`ensure_updates`). El resumen del domingo incluye anillos cerrados y rachas.
+- **Inicio** (`components/Home/Home.tsx`; rediseño de diciembre de 2026,
+  la propuesta "Hoy con widgets" que eligió Marcos entre tres): sin el
+  calendario del mes (sigue en Escolar). Arriba, hoy y los 6 días
+  siguientes con un punto por entrega (su color) y uno azul si hay eventos;
+  tocar uno cambia la agenda. Widgets: la próxima entrega con su cuenta
+  atrás (abre su menú), los anillos de la semana y los pasos de hoy (llevan
+  a Hábitos; los anillos están en `Habits/Rings.tsx`). Después, "Tu plan de
+  hoy" (el aviso de la mañana de hoy, si hay), la agenda del día elegido
+  (`<Upcoming day>`: sus eventos y entregas, y las vencidas si es hoy), las
+  Tareas y los titulares. En el móvil, en ese orden (`order-*` con
+  `contents`); en pantallas anchas, el día a la izquierda y los widgets a
+  la derecha.
 - Menú lateral: áreas con apartados (`SECTIONS` en `components/Menu/Menu.tsx`).
   Los apartados se ven siempre (Marcos no quería desplegar Escolar): cuelgan
   del icono del área con unos hilos finos que se curvan hasta cada uno.

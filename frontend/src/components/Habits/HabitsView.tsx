@@ -13,6 +13,7 @@ import { Segmented } from "../Segmented";
 import { SkeletonRows } from "../Splash";
 import { DECIDE, SwipeBackdrop, useSwipeActions } from "../Swipe";
 import { ColorDots } from "../TodoList/ColorDots";
+import { ProgressRing, Rings, thousands } from "./Rings";
 
 const LETTERS = ["L", "M", "X", "J", "V", "S", "D"];
 const WEEKDAYS = ["lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo"];
@@ -22,10 +23,6 @@ const ASKS: { value: Exclude<HabitAsk, "health">; label: string }[] = [
 ];
 const GOALS = [1, 2, 3, 4, 5, 6, 7].map((n) => ({ value: String(n), label: String(n) }));
 
-const spring = { type: "spring", bounce: 0, duration: 0.9 } as const;
-const progressOf = (h: Habit) => Math.min(h.days.length / h.goal, 1);
-/** 8432 → "8.432" (toLocaleString no separa los miles de 4 cifras en español). */
-const thousands = (n: number) => String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ".");
 
 /** Hábitos: cada uno es un anillo, como los de Actividad del Apple Watch, que
  *  se cierra al cumplirlo los días de su objetivo en la semana. Debajo, la
@@ -268,41 +265,6 @@ function useWeekSwipe(onChange: (step: -1 | 1) => void, canNext: boolean) {
 // ── Anillos ─────────────────────────────────────────────────────────
 /** Anillos concéntricos, el primer hábito por fuera. La pista es el mismo
  *  color, tenue; el progreso entra girando desde arriba. */
-function Rings({ habits, size, stroke: fixed }: { habits: Habit[]; size: number; stroke?: number }) {
-  const reduceMotion = useReducedMotion();
-  const R = size / 2;
-  const gap = fixed ? 0 : 2.5;
-  // Grosor para que quepan todos dejando un hueco en el centro.
-  const stroke = fixed ?? Math.max(6, Math.min(18, (R * 0.84) / Math.max(habits.length, 1) - gap));
-
-  return (
-    <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} aria-hidden className="shrink-0">
-      {habits.map((h, i) => {
-        const r = R - stroke / 2 - i * (stroke + gap);
-        if (r < stroke / 2) return null;
-        const progress = progressOf(h);
-        return (
-          <g key={h.id} data-task-color={h.color} transform={`rotate(-90 ${R} ${R})`}>
-            <circle cx={R} cy={R} r={r} fill="none" stroke="var(--tc-solid)" strokeOpacity={0.2} strokeWidth={stroke} />
-            <motion.circle
-              cx={R}
-              cy={R}
-              r={r}
-              fill="none"
-              stroke="var(--tc-solid)"
-              strokeWidth={stroke}
-              strokeLinecap="round"
-              initial={{ pathLength: 0, opacity: 0 }}
-              animate={{ pathLength: progress, opacity: progress > 0 ? 1 : 0 }}
-              transition={reduceMotion ? { duration: 0 } : spring}
-            />
-          </g>
-        );
-      })}
-    </svg>
-  );
-}
-
 function RingsCard({ habits, loading }: { habits: Habit[]; loading: boolean }) {
   const closed = habits.filter((h) => h.days.length >= h.goal).length;
   return (
@@ -336,33 +298,6 @@ function RingsCard({ habits, loading }: { habits: Habit[]; loading: boolean }) {
         </div>
       )}
     </section>
-  );
-}
-
-// ── Pasos ───────────────────────────────────────────────────────────
-/** Un anillo que se llena hasta `progress` (0-1), con la pista tenue debajo. */
-function ProgressRing({ size, stroke, progress }: { size: number; stroke: number; progress: number }) {
-  const reduceMotion = useReducedMotion();
-  const R = size / 2;
-  const r = R - stroke / 2;
-  return (
-    <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} aria-hidden className="shrink-0">
-      <g transform={`rotate(-90 ${R} ${R})`}>
-        <circle cx={R} cy={R} r={r} fill="none" stroke="var(--tc-solid)" strokeOpacity={0.2} strokeWidth={stroke} />
-        <motion.circle
-          cx={R}
-          cy={R}
-          r={r}
-          fill="none"
-          stroke="var(--tc-solid)"
-          strokeWidth={stroke}
-          strokeLinecap="round"
-          initial={{ pathLength: 0, opacity: 0 }}
-          animate={{ pathLength: progress, opacity: progress > 0 ? 1 : 0 }}
-          transition={reduceMotion ? { duration: 0 } : spring}
-        />
-      </g>
-    </svg>
   );
 }
 
