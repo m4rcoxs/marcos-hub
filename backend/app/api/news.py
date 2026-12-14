@@ -18,6 +18,7 @@ class NewsItemOut(BaseModel):
     category: str
     summary: str
     published: str
+    image: str | None = None
 
 
 class DigestOut(BaseModel):

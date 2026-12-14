@@ -7,6 +7,7 @@ import type { NewsDigest, NewsItem } from "../../lib/types";
 import { showToast } from "../../stores/toastStore";
 import { ArrowUpRight, RefreshIcon } from "../icons";
 import { SkeletonRows } from "../Splash";
+import { NewsPhoto } from "./NewsPhoto";
 
 /** Cuándo se preparó el resumen, dicho como lo diría una persona. */
 const updatedLabel = (iso: string | null) => {
@@ -54,7 +55,7 @@ export function NewsView() {
               : "Las noticias del día llegan cada mañana a las 8:30."}
           </p>
         )}
-        <NewsList items={items} />
+        <NewsList items={items} featured />
       </Group>
 
       {/* Su campo, aparte. Hasta que haya alguna, no ocupa sitio. */}
@@ -105,36 +106,50 @@ function Group({ title, className = "", children }: { title: string; className?:
   );
 }
 
-function NewsList({ items }: { items: NewsItem[] }) {
+function NewsList({ items, featured }: { items: NewsItem[]; featured?: boolean }) {
   return (
     <ul className="-my-1 divide-y divide-line">
-      {items.map((item) => (
-        <NewsRow key={item.link} item={item} />
+      {items.map((item, i) => (
+        <NewsRow key={item.link} item={item} big={featured && i === 0} />
       ))}
     </ul>
   );
 }
 
-function NewsRow({ item }: { item: NewsItem }) {
+/** Como en la app Noticias: la primera, con la foto grande encima; las
+ *  demás, con la foto pequeña a la derecha (menos texto a la vista). */
+function NewsRow({ item, big }: { item: NewsItem; big?: boolean }) {
   return (
     <li>
       <a
         href={item.link}
         target="_blank"
         rel="noopener noreferrer"
-        className="group -mx-3 flex gap-3 rounded-2xl px-3 py-3.5 transition-colors active:bg-fill pointer-fine:hover:bg-fill/60"
+        className={cn(
+          "group -mx-3 flex gap-3 rounded-2xl px-3 py-3.5 transition-colors active:bg-fill pointer-fine:hover:bg-fill/60",
+          big && "flex-col",
+        )}
       >
+        {big && <NewsPhoto src={item.image} className="aspect-[16/9] w-full rounded-2xl sm:aspect-[21/9]" />}
         <div className="min-w-0 flex-1">
           <p className="text-[12px] font-semibold uppercase tracking-wide text-accent">{item.category}</p>
           <h3 className="mt-0.5 text-[17px] font-semibold leading-snug text-ink">{item.title}</h3>
-          {item.summary && <p className="mt-1 text-[15px] leading-snug text-muted">{item.summary}</p>}
+          {item.summary && (
+            <p className={cn("mt-1 text-[15px] leading-snug text-muted", !big && item.image && "line-clamp-3")}>{item.summary}</p>
+          )}
           <p className="mt-1.5 text-[13px] font-medium text-muted">{item.source}</p>
         </div>
-        <ArrowUpRight
-          width={18}
-          height={18}
-          className="mt-0.5 shrink-0 text-faint transition-colors pointer-fine:group-hover:text-accent"
-        />
+        {big || !item.image ? (
+          !big && (
+            <ArrowUpRight
+              width={18}
+              height={18}
+              className="mt-0.5 shrink-0 text-faint transition-colors pointer-fine:group-hover:text-accent"
+            />
+          )
+        ) : (
+          <NewsPhoto src={item.image} className="mt-1 size-20 rounded-xl sm:size-24" />
+        )}
       </a>
     </li>
   );

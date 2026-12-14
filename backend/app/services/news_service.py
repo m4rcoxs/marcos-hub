@@ -15,7 +15,7 @@ import json
 import logging
 import re
 import xml.etree.ElementTree as ET
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 from datetime import datetime, timedelta, timezone
 from email.utils import parsedate_to_datetime
 
@@ -77,6 +77,7 @@ class Article:
     category: str
     summary: str
     published: datetime  # con zona
+    image: str | None = None  # la foto que manda el medio (siempre https)
 
 
 # ── Lectura de los RSS ──────────────────────────────────────────────
@@ -91,6 +92,33 @@ def _short(text: str, limit: int) -> str:
     if len(text) <= limit:
         return text
     return text[:limit].rsplit(" ", 1)[0].rstrip(",.;:") + "…"
+
+
+MEDIA = "{http://search.yahoo.com/mrss/}"
+CONTENT = "{http://purl.org/rss/1.0/modules/content/}encoded"
+IMG_SRC = re.compile(r"""<img[^>]+src=["'](https://[^"']+)""", re.I)
+
+
+def _image(item: ET.Element) -> str | None:
+    """La foto de la noticia: la que el medio pone aparte (media:content,
+    media:thumbnail o enclosure) o, si no, la primera del texto. Solo https:
+    la web publicada no carga nada sin cifrar."""
+    for tag in ("content", "thumbnail"):
+        for el in item.iter(MEDIA + tag):
+            url = el.get("url") or ""
+            kind = f"{el.get('medium', '')} {el.get('type', '')}"
+            if url.startswith("https://") and "video" not in kind and "audio" not in kind:
+                return url
+    enclosure = item.find("enclosure")
+    if enclosure is not None and (enclosure.get("type") or "").startswith("image/"):
+        url = enclosure.get("url") or ""
+        if url.startswith("https://"):
+            return url
+    for text in (item.findtext(CONTENT), item.findtext("description")):
+        found = IMG_SRC.search(html.unescape(text or ""))
+        if found:
+            return html.unescape(found.group(1))
+    return None
 
 
 def parse_feed(xml: bytes, source: str, category: str) -> list[Article]:
@@ -111,7 +139,7 @@ def parse_feed(xml: bytes, source: str, category: str) -> list[Article]:
         summary = _clean(item.findtext("description"))
         summary = re.sub(r"\s*(Leer|The (article|post) .{0,300}? appeared first on .*)\s*$", "", summary)
         summary = _short(summary, 300)
-        articles.append(Article(title, link, source, category, summary, published))
+        articles.append(Article(title, link, source, category, summary, published, _image(item)))
     return articles
 
 
@@ -225,7 +253,7 @@ def _entries(chosen, articles: list[Article]):
 
 def _with_summary(article: Article, entry: dict, category: str) -> Article:
     summary = _short(_clean(str(entry.get("resumen") or "")), 260) or _short(article.summary, 200)
-    return Article(article.title, article.link, article.source, category, summary, article.published)
+    return replace(article, category=category, summary=summary)
 
 
 def pick_without_ai(articles: list[Article], already: list[Article] = ()) -> list[Article]:
@@ -242,10 +270,7 @@ def pick_without_ai(articles: list[Article], already: list[Article] = ()) -> lis
         for category in CATEGORIES:
             if by_category[category] and len(picked) < HOW_MANY:
                 article = by_category[category].pop(0)
-                picked.append(
-                    Article(article.title, article.link, article.source, category, _short(article.summary, 200),
-                            article.published)
-                )
+                picked.append(replace(article, category=category, summary=_short(article.summary, 200)))
     return picked
 
 
@@ -261,7 +286,7 @@ def complete_field(field: list[Article], articles: list[Article]) -> list[Articl
             if not mine:
                 continue  # ese medio no ha publicado (o no se ha podido leer)
             a = mine[0]
-            by_source[source] = Article(a.title, a.link, a.source, a.category, _short(a.summary, 200), a.published)
+            by_source[source] = replace(a, summary=_short(a.summary, 200))
         result.append(by_source[source])
     return result
 

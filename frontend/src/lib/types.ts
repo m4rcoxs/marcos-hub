@@ -146,6 +146,8 @@ export interface NewsItem {
   category: NewsCategory;
   summary: string;
   published: string;
+  /** La foto que manda el medio (los resúmenes antiguos no la tienen). */
+  image?: string | null;
 }
 
 /** El resumen del día: se prepara cada mañana a la hora del check-in. */

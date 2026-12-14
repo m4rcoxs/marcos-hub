@@ -66,6 +66,24 @@ def test_parse_feed_cleans_html_and_skips_undated():
     assert (articles[0].source, articles[0].category) == ("El País", "Deportes")
 
 
+def test_parse_feed_takes_each_photo_in_https_only():
+    recent = format_datetime(datetime.now(timezone.utc))
+    item = "<item><title>T{i}</title><link>https://m.example/{i}</link><pubDate>{d}</pubDate>{extra}</item>"
+    extras = [
+        '<media:content url="https://img.example/video.mp4" medium="video"/><media:content url="https://img.example/a.jpg" medium="image"/>',
+        '<enclosure url="https://img.example/b.jpg" type="image/jpeg"/>',
+        '<description>&lt;img src="https://img.example/c.jpg?w=1&amp;amp;h=2"&gt; Texto</description>',
+        '<media:thumbnail url="http://img.example/inseguro.jpg"/>',
+    ]
+    xml = (
+        '<rss xmlns:media="http://search.yahoo.com/mrss/"><channel>'
+        + "".join(item.format(i=i, d=recent, extra=e) for i, e in enumerate(extras))
+        + "</channel></rss>"
+    )
+    images = [a.image for a in news_service.parse_feed(xml.encode(), "Medio", "España")]
+    assert images == ["https://img.example/a.jpg", "https://img.example/b.jpg", "https://img.example/c.jpg?w=1&h=2", None]
+
+
 def test_ai_choice_keeps_real_titles_and_links():
     reply = json.dumps(
         {

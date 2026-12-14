@@ -332,6 +332,14 @@ falso) sí hay bucles: polling de Telegram, sync de iCloud y SSE en vivo.
   petición a Gemini (también las del chat cuando Groq falla) en `kv`
   (`gemini.usage`, `app/services/ai_quota.py`), y un 429 "PerDay" de
   Gemini lo pone a 0. Con 0, el botón solo dice cuándo vuelve a haber.
+  **Fotos** (lo pidió Marcos en diciembre de 2026: "demasiado texto"): cada
+  noticia guarda la foto que manda su medio (`_image` en `news_service.py`:
+  `media:content`, `media:thumbnail`, `enclosure` o el primer `<img>` del
+  texto; solo https). En Noticias la primera va grande encima y las demás
+  pequeñas a la derecha (`News/NewsPhoto.tsx`: sin `Referer` y, si no carga,
+  desaparece sin dejar hueco); en Inicio, pequeña en el widget. Por eso la
+  CSP de `vercel.json` deja `img-src https:`. Los resúmenes guardados antes
+  no tienen foto: salen como siempre.
   En Inicio, un widget enseña el primer titular y lleva a Noticias (antes
   había una lista de 3, "Titulares de hoy"; se quitó con el rediseño).
   Marcos decidió no "reestructurar" más: Noticias sigue como sección propia.
