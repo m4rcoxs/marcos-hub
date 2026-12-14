@@ -312,7 +312,7 @@ falso) sí hay bucles: polling de Telegram, sync de iCloud y SSE en vivo.
   de semana), valen las de 3 días. Una al Día a veces pasa semanas sin
   publicar: entonces el bloque sale sin ella, no es un fallo. Los dos últimos están en inglés y su titular se queda en
   inglés. En la web va en su propio grupo, debajo de "Actualidad"; en
-  `/noticias`, tras los titulares; el widget de Inicio no lo enseña.
+  `/noticias`, tras los titulares; Inicio no lo enseña.
   En Telegram los titulares salen **solo** con el botón
   "📰 Noticias" (`/noticias`), no en el check-in. Si el cron falla, `GET /api/news` lo prepara al abrir la sección.
   **Botón de actualizar** (↻ arriba a la derecha en Noticias; lo pidió
@@ -325,8 +325,8 @@ falso) sí hay bucles: polling de Telegram, sync de iCloud y SSE en vivo.
   petición a Gemini (también las del chat cuando Groq falla) en `kv`
   (`gemini.usage`, `app/services/ai_quota.py`), y un 429 "PerDay" de
   Gemini lo pone a 0. Con 0, el botón solo dice cuándo vuelve a haber.
-  En Inicio, el widget "Titulares de hoy" (`News/HeadlinesWidget.tsx`) enseña 3
-  titulares de temas distintos, sin resumen, y "Ver todas" lleva a Noticias.
+  En Inicio, un widget enseña el primer titular y lleva a Noticias (antes
+  había una lista de 3, "Titulares de hoy"; se quitó con el rediseño).
   Marcos decidió no "reestructurar" más: Noticias sigue como sección propia.
 - **Asistente** (web y Telegram, mismas herramientas en `app/agent/tools.py`):
   tareas y entregas, consultar el calendario, suscripciones (añadir, cambiar,
@@ -383,25 +383,23 @@ falso) sí hay bucles: polling de Telegram, sync de iCloud y SSE en vivo.
   viejos (`m:…`) contestan "Ese botón ya no vale" y desaparecen. Los toques
   llegan como `callback_query`: el cron amplía una vez el webhook
   (`ensure_updates`). El resumen del domingo incluye anillos cerrados y rachas.
-- **Inicio** (`components/Home/Home.tsx`; rediseño de diciembre de 2026,
-  la propuesta "Hoy con widgets" que eligió Marcos entre tres): sin el
-  calendario del mes (sigue en Escolar). Arriba, hoy y los 6 días
-  siguientes con un punto por entrega (su color) y uno azul si hay eventos;
-  tocar uno cambia la agenda. Widgets: la próxima entrega con su cuenta
-  atrás (abre su menú), los anillos de la semana y los pasos de hoy (llevan
-  a Hábitos; los anillos están en `Habits/Rings.tsx`). Después, "Tu plan de
-  hoy" (el aviso de la mañana de hoy, si hay), la agenda del día elegido
-  (`<Upcoming day>`: sus eventos y entregas, y las vencidas si es hoy), las
-  Tareas y los titulares. En el móvil, en ese orden (`order-*` con
-  `contents`); en pantallas anchas, el día a la izquierda y los widgets a
-  la derecha.
+- **Inicio** (`components/Home/Home.tsx`; rediseño de diciembre de 2026):
+  el calendario del mes a la izquierda, como siempre (Marcos probó una tira
+  de 7 días con la agenda del día y volvió al mes: "tenía todo de un
+  vistazo") y, a la derecha, los widgets, "Próximos" y Tareas. Widgets: la
+  próxima entrega con su cuenta atrás (abre su menú), los anillos de la
+  semana (`Habits/Rings.tsx`, los mismos de Hábitos) y el primer titular
+  (llevan a Hábitos y a Noticias). Quitó el de pasos. En el móvil, primero
+  la columna de la derecha.
 - Menú lateral: áreas con apartados (`SECTIONS` en `components/Menu/Menu.tsx`).
   Los apartados se ven siempre (Marcos no quería desplegar Escolar): cuelgan
   del icono del área con unos hilos finos que se curvan hasta cada uno.
   Marcos reordena las
   áreas en Ajustes (`Settings/MenuOrder.tsx`); Inicio arriba y General abajo
-  son fijos. **Escolar** (la página del área) muestra solo "Próximos" arriba y
-  el calendario debajo: Marcos quitó de ahí la lista de tareas.
+  son fijos. **Escolar** (la página del área) muestra "Tu plan de hoy" (el
+  aviso de la mañana de hoy, si hay: `Notices/TodayPlan.tsx`; Marcos no lo
+  quiso en Inicio), "Próximos" y el calendario debajo: Marcos quitó de ahí
+  la lista de tareas.
 - **Barra de pestañas del móvil** (`components/TabBar/`, por debajo de 768
   px; pedida por Marcos en diciembre de 2026, "como la de WhatsApp"; al
   verla pidió el efecto Liquid Glass: clase `.glass` de `index.css`, el

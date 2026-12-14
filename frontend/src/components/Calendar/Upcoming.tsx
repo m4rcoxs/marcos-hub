@@ -37,10 +37,8 @@ interface Item {
  *  calendario de Apple y las entregas. Las entregas vencidas se quedan
  *  arriba, en rojo, hasta que se marcan como hechas: son las que no hay que
  *  perder de vista. Una entrega se completa aquí con su círculo, y al
- *  tocarla se abre el mismo menú que en el calendario (fecha, color, borrar).
- *  Con `day`, la agenda de ese día (Inicio): sus eventos y entregas, y las
- *  vencidas si es hoy. */
-export function Upcoming({ day }: { day?: Date }) {
+ *  tocarla se abre el mismo menú que en el calendario (fecha, color, borrar). */
+export function Upcoming() {
   const { complete } = useTaskActions();
   const openEntrega = useUI((s) => s.openEntrega);
   // Como en la lista de tareas: primero se marca y se tacha, luego desaparece.
@@ -53,18 +51,15 @@ export function Upcoming({ day }: { day?: Date }) {
 
   // Con la app abierta de un día para otro (en el móvil pasa a menudo), "hoy"
   // tiene que avanzar solo: si no, lo vencido y lo próximo salían del día anterior.
-  const todayDate = useToday();
-  const start = day ?? todayDate;
-  const end = useMemo(() => addDays(start, day ? 1 : DAYS_AHEAD), [start, day]);
+  const start = useToday();
+  const end = useMemo(() => addDays(start, DAYS_AHEAD), [start]);
   const { data: events = [], isLoading } = useEvents(start, end);
   const { data: tasks = [] } = useTasks();
 
   const now = new Date();
-  const today = isoDate(todayDate);
-  // En la agenda de otro día no salen las vencidas: solo las de ese día.
-  const from = day && !sameDay(day, todayDate) ? isoDate(day) : "";
+  const today = isoDate(start);
   const entregas: Item[] = tasks
-    .filter((t) => t.due_date && t.due_date >= from && t.due_date < isoDate(end))
+    .filter((t) => t.due_date && t.due_date < isoDate(end))
     .map((t) => {
       const day = new Date(`${t.due_date}T00:00:00`);
       const overdue = t.due_date! < today;
@@ -103,17 +98,15 @@ export function Upcoming({ day }: { day?: Date }) {
   ].sort((a, b) => a.sortAt - b.sortAt);
 
   // Las vencidas no cuentan para el límite: siempre se ven todas.
-  const items = [...overdue, ...(day ? upcoming : upcoming.slice(0, MAX_ITEMS))];
+  const items = [...overdue, ...upcoming.slice(0, MAX_ITEMS)];
 
   return (
     <section className="section">
-      <h2 className="mb-3 text-[13px] font-semibold uppercase tracking-wide text-muted">
-        {day ? "Agenda" : "Próximos eventos y entregas"}
-      </h2>
+      <h2 className="mb-3 text-[13px] font-semibold uppercase tracking-wide text-muted">Próximos eventos y entregas</h2>
 
       {isLoading && items.length === 0 && <SkeletonRows />}
       {!isLoading && items.length === 0 && (
-        <p className="py-4 text-[15px] text-muted">{day ? "Nada este día." : "Nada en las próximas dos semanas."}</p>
+        <p className="py-4 text-[15px] text-muted">Nada en las próximas dos semanas.</p>
       )}
 
       <ul className="divide-y divide-line">
@@ -134,11 +127,9 @@ export function Upcoming({ day }: { day?: Date }) {
                 {item.subtitle && <div className="truncate text-[13px] text-muted">{item.subtitle}</div>}
               </div>
               <div className="shrink-0 text-right">
-                {(!day || item.overdue) && (
-                  <div className={cn("text-[13px] font-medium", item.overdue ? "text-danger" : "text-ink")}>
-                    {item.overdue ? fmtShortDate(item.day) : dayLabel(item.day, now)}
-                  </div>
-                )}
+                <div className={cn("text-[13px] font-medium", item.overdue ? "text-danger" : "text-ink")}>
+                  {item.overdue ? fmtShortDate(item.day) : dayLabel(item.day, now)}
+                </div>
                 <div
                   className={cn(
                     "text-[13px] tabular-nums",

@@ -9,6 +9,7 @@ import { ChatBar } from "./components/ChatBar/ChatBar";
 import { Login } from "./components/Login";
 import { MenuButton, Sidebar } from "./components/Menu/Menu";
 import { NoticeBell } from "./components/Notices/NoticeBell";
+import { TodayPlan } from "./components/Notices/TodayPlan";
 import { SkeletonRows } from "./components/Splash";
 import { TabBar } from "./components/TabBar/TabBar";
 import { ToastHost } from "./components/Toast";
@@ -221,8 +222,9 @@ function Shell() {
                 <>
                   <h1 className="mb-6 text-[34px] font-bold leading-tight tracking-tight text-ink">Escolar</h1>
                   {/* Sin la lista de tareas (están en Inicio y en el Centro de tareas):
-                      lo próximo arriba y el calendario debajo. */}
+                      el plan de hoy, lo próximo y el calendario debajo. */}
                   <div className="space-y-10">
+                    <TodayPlan />
                     <Upcoming />
                     <Calendar />
                   </div>

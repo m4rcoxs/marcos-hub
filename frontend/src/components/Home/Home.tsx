@@ -1,102 +1,35 @@
-import { useQuery } from "@tanstack/react-query";
-import { useState, type ReactNode } from "react";
-import { useEvents } from "../../hooks/useEvents";
+import type { ReactNode } from "react";
 import { useHabits } from "../../hooks/useHabits";
+import { useNews } from "../../hooks/useNews";
 import { useTasks } from "../../hooks/useTasks";
 import { useToday } from "../../hooks/useToday";
-import { api } from "../../lib/api";
 import { cn } from "../../lib/cn";
-import { addDays, isoDate, startOfWeek } from "../../lib/dates";
-import { entregasOn } from "../../lib/taskDays";
+import { isoDate, startOfWeek } from "../../lib/dates";
 import { anchorOf, useUI } from "../../stores/uiStore";
+import { Calendar } from "../Calendar/Calendar";
 import { Upcoming } from "../Calendar/Upcoming";
-import { ProgressRing, Rings, thousands } from "../Habits/Rings";
-import { HeadlinesWidget } from "../News/HeadlinesWidget";
+import { Rings } from "../Habits/Rings";
 import { TodoList } from "../TodoList/TodoList";
 
-const LETTERS = ["D", "L", "M", "X", "J", "V", "S"];
 const WEEKDAYS = ["domingo", "lunes", "martes", "miércoles", "jueves", "viernes", "sábado"];
 const MONTHS = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sept", "oct", "nov", "dic"];
 
-/** Inicio (diciembre de 2026, la propuesta "Hoy con widgets" que eligió
- *  Marcos): los próximos 7 días, unos widgets (la próxima entrega con su
- *  cuenta atrás, los anillos y los pasos), el plan de la mañana, la agenda
- *  del día elegido, las tareas y los titulares. En el móvil, en ese orden;
- *  en pantallas anchas, el día a la izquierda y los widgets a la derecha. */
+/** Inicio: el mes entero a la izquierda (Marcos: "tenía todo de un
+ *  vistazo") y, a la derecha, los widgets (la próxima entrega con su cuenta
+ *  atrás, los anillos y una noticia), lo próximo y las tareas. En el móvil,
+ *  primero la columna de la derecha. */
 export function Home() {
   const today = useToday();
-  // Días desde hoy: así a medianoche la tira avanza sola.
-  const [offset, setOffset] = useState(0);
-  const day = addDays(today, offset);
-
   return (
-    <div className="flex flex-col gap-8 lg:grid lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)] lg:items-start lg:gap-12">
-      <div className="contents lg:flex lg:flex-col lg:gap-8">
-        <div className="order-1 lg:order-none">
-          <DayStrip today={today} offset={offset} onPick={setOffset} />
-        </div>
-        <div className="order-4 lg:order-none">
-          <Upcoming day={day} />
-        </div>
-        <div className="order-5 lg:order-none">
-          <TodoList />
-        </div>
+    <div className="grid grid-cols-1 items-start gap-10 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)] lg:gap-12">
+      <div className="order-2 lg:order-1">
+        <Calendar />
       </div>
-      <div className="contents lg:flex lg:flex-col lg:gap-8">
-        <div className="order-2 lg:order-none">
-          <Widgets today={today} />
-        </div>
-        <div className="order-3 empty:hidden lg:order-none">
-          <Plan today={today} />
-        </div>
-        <div className="order-6 lg:order-none">
-          <HeadlinesWidget />
-        </div>
+      <div className="order-1 space-y-10 lg:order-2">
+        <Widgets today={today} />
+        <Upcoming />
+        <TodoList />
       </div>
-    </div>
-  );
-}
-
-/** Hoy y los 6 días siguientes, con un punto por entrega (su color) y uno
- *  azul si hay eventos. Tocar un día enseña su agenda. */
-function DayStrip({ today, offset, onPick }: { today: Date; offset: number; onPick: (n: number) => void }) {
-  const end = addDays(today, 7);
-  const { data: events = [] } = useEvents(today, end);
-  const { data: tasks = [] } = useTasks();
-  const days = Array.from({ length: 7 }, (_, i) => addDays(today, i));
-
-  return (
-    <div className="grid grid-cols-7 gap-1" role="group" aria-label="Próximos 7 días">
-      {days.map((d, i) => {
-        const entregas = entregasOn(tasks, d);
-        const hasEvents = events.some((e) => e.startDate < addDays(d, 1) && e.endDate > d);
-        const picked = i === offset;
-        return (
-          <button
-            key={isoDate(d)}
-            onClick={() => onPick(i)}
-            aria-pressed={picked}
-            aria-label={`${WEEKDAYS[d.getDay()]} ${d.getDate()}${entregas.length ? `, ${entregas.length} entregas` : ""}`}
-            className="flex flex-col items-center gap-1 rounded-2xl py-1.5 transition-colors active:bg-fill pointer-fine:hover:bg-fill/60"
-          >
-            <span className="text-[12px] font-medium text-muted">{LETTERS[d.getDay()]}</span>
-            <span
-              className={cn(
-                "grid size-9 place-items-center rounded-full text-[17px] font-semibold tabular-nums transition-colors",
-                picked ? "bg-accent text-white" : i === 0 ? "text-accent" : "text-ink",
-              )}
-            >
-              {d.getDate()}
-            </span>
-            <span className="flex h-1.5 gap-0.5">
-              {entregas.slice(0, 3).map((t) => (
-                <span key={t.id} data-task-color={t.color} className="size-1.5 rounded-full bg-[var(--tc-solid)]" />
-              ))}
-              {hasEvents && <span className="size-1.5 rounded-full bg-event" />}
-            </span>
-          </button>
-        );
-      })}
     </div>
   );
 }
@@ -120,9 +53,8 @@ function Widgets({ today }: { today: Date }) {
   const { data } = useHabits(isoDate(startOfWeek(today)));
   const habits = data?.habits ?? [];
   const closed = habits.filter((h) => h.days.length >= h.goal).length;
-  const steps = data?.steps[isoDate(today)] ?? 0;
-  const goal = data?.steps_goal ?? 10_000;
-  const stepsColor = habits.find((h) => h.ask === "health")?.color ?? "green";
+  const { data: news } = useNews();
+  const headline = news?.items[0];
 
   return (
     <div className="grid grid-cols-2 gap-3">
@@ -133,13 +65,16 @@ function Widgets({ today }: { today: Date }) {
           {habits.length ? `${closed} de ${habits.length} cerrados` : "Hábitos"}
         </span>
       </Tile>
-      <Tile onClick={() => setView("habits")} data-task-color={stepsColor} aria-label={`Pasos de hoy: ${thousands(steps)}`} className="justify-between">
-        <span className="text-[13px] font-medium text-muted">Pasos</span>
-        <span className="text-[26px] font-bold leading-tight tabular-nums text-ink">{thousands(steps)}</span>
-        <span className="flex items-center gap-2 text-[13px] font-medium tabular-nums text-muted">
-          <ProgressRing size={22} stroke={4} progress={Math.min(steps / goal, 1)} />
-          de {thousands(goal)}
-        </span>
+      <Tile onClick={() => setView("news")} aria-label="Abrir Noticias" className="gap-1">
+        <span className="text-[13px] font-medium text-muted">Noticias</span>
+        {headline ? (
+          <>
+            <span className="truncate text-[12px] font-semibold uppercase tracking-wide text-accent">{headline.category}</span>
+            <span className="line-clamp-3 text-[15px] font-medium leading-snug text-ink">{headline.title}</span>
+          </>
+        ) : (
+          <span className="text-[15px] text-muted">Aún no hay titulares.</span>
+        )}
       </Tile>
     </div>
   );
@@ -181,18 +116,5 @@ function NextEntrega({ today }: { today: Date }) {
         <span className="shrink-0 text-[26px] font-bold leading-none tabular-nums text-[var(--tc)]">{left}</span>
       </span>
     </Tile>
-  );
-}
-
-/** El plan de la mañana (el aviso de hoy), también aquí y no solo en la campana. */
-function Plan({ today }: { today: Date }) {
-  const { data } = useQuery({ queryKey: ["notices"], queryFn: api.notices });
-  const plan = data?.items.find((n) => n.kind === "morning" && n.day === isoDate(today));
-  if (!plan) return null;
-  return (
-    <section className="section">
-      <h2 className="mb-2 text-[13px] font-semibold uppercase tracking-wide text-muted">Tu plan de hoy</h2>
-      <p className="whitespace-pre-line text-[15px] leading-relaxed text-ink">{plan.body}</p>
-    </section>
   );
 }
