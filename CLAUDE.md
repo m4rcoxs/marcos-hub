@@ -441,8 +441,7 @@ falso) sí hay bucles: polling de Telegram, sync de iCloud y SSE en vivo.
   la lista de tareas.
 - **Barra de pestañas del móvil** (`components/TabBar/`, por debajo de 768
   px; pedida por Marcos en diciembre de 2026, "como la de WhatsApp"; al
-  verla pidió el efecto Liquid Glass: clase `.glass` de `index.css`, el
-  contenido pasa por detrás difuminado): cinco huecos, Inicio siempre en el centro.
+  verla pidió el efecto Liquid Glass; ver **Cristal líquido** más abajo): cinco huecos, Inicio siempre en el centro.
   Los otros cuatro (por defecto IA, Noticias, Más y Ajustes) se eligen en
   Ajustes → Barra de abajo (`TabBarSettings.tsx`; elegir algo que ya está
   en otro hueco los cambia de sitio; "Más" no se puede quitar, que es por
@@ -462,8 +461,22 @@ falso) sí hay bucles: polling de Telegram, sync de iCloud y SSE en vivo.
   enfoca el campo (`#chat-input`: si no, el iPhone no saca el teclado). La
   burbuja de la pestaña elegida se desliza de una a otra y se puede
   arrastrar con el dedo por la barra (al soltar se abre la de debajo), como
-  en iOS; al arrastrarla se hace lupa (`.glass-lens`, crece y se sale de la
-  barra). En el iPad y el portátil todo sigue como antes.
+  en iOS; al arrastrarla se hace lupa (`GlassLens`). En el iPad y el portátil
+  todo sigue como antes (`App.tsx` ni la descarga: `useMobile`).
+- **Cristal líquido** (`components/GlassSurface/GlassSurface.tsx`; lo eligió
+  Marcos el 29 de diciembre de 2026: reactbits.dev/components/glass-surface,
+  en vez del hecho a mano con CSS). Es código **copiado** de React Bits (MIT +
+  Commons Clause: se deja `LICENSE.md` al lado); no lo edites salvo lo marcado
+  con "HUB:". Vuelve a dibujar en un lienzo lo que hay detrás y lo dobla con
+  WebGL, así que no depende de `backdrop-filter: url()`, que Safari no tiene.
+  Va con los valores de serie (con menos `tintOpacity` los titulares se
+  mezclan con los nombres de las pestañas). Si detrás hay una foto cuyo
+  medio no deja leerla (sin CORS), o no hay WebGL, se queda en un desenfoque
+  normal: no es un fallo. Con "Reducir transparencia" se vuelve casi opaco
+  (**este Windows lo tiene así**: para verlo como en el iPhone, emula
+  `prefers-reduced-transparency: no-preference` por CDP). El toque llega a la
+  vez a la burbuja y al botón: lo atiende el clic del botón, y `onChange` de
+  `GlassLens` solo cuando se suelta en otra pestaña (si no, abriría dos veces).
 - **El teclado del iPhone no encoge la página**: lo fijo abajo se queda
   detrás de él, y a veces el iPhone desplaza la página de más y lo fijo
   queda flotando a media pantalla (le pasó a la barra de pestañas).

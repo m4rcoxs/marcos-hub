@@ -1,5 +1,6 @@
 import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useRef, useState } from "react";
+import { useMobile } from "../../hooks/useMobile";
 import { cn } from "../../lib/cn";
 import { useChat } from "../../stores/chatStore";
 import { useUI } from "../../stores/uiStore";
@@ -237,18 +238,6 @@ function useKeyboard() {
     };
   }, []);
   return state;
-}
-
-/** Por debajo de 768 px, donde está la barra de pestañas. */
-function useMobile() {
-  const [mobile, setMobile] = useState(() => matchMedia("(max-width: 767px)").matches);
-  useEffect(() => {
-    const mq = matchMedia("(max-width: 767px)");
-    const onChange = () => setMobile(mq.matches);
-    mq.addEventListener("change", onChange);
-    return () => mq.removeEventListener("change", onChange);
-  }, []);
-  return mobile;
 }
 
 function Thinking() {

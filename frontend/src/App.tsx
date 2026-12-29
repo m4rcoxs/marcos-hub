@@ -12,8 +12,8 @@ import { AreaIcon, MenuButton, Sidebar } from "./components/Menu/Menu";
 import { NoticeBell } from "./components/Notices/NoticeBell";
 import { TodayPlan } from "./components/Notices/TodayPlan";
 import { SkeletonRows } from "./components/Splash";
-import { TabBar } from "./components/TabBar/TabBar";
 import { ToastHost } from "./components/Toast";
+import { useMobile } from "./hooks/useMobile";
 import { usePreferenceSync } from "./hooks/usePreferences";
 import { useServerEvents } from "./hooks/useServerEvents";
 import { useToday } from "./hooks/useToday";
@@ -36,6 +36,8 @@ const HabitsView = named(() => import("./components/Habits/HabitsView"), "Habits
 const SubscriptionsView = named(() => import("./components/Subscriptions/SubscriptionsView"), "SubscriptionsView");
 const AidsView = named(() => import("./components/Aids/AidsView"), "AidsView");
 const SettingsView = named(() => import("./components/Settings/SettingsView"), "SettingsView");
+// Solo en el móvil: el cristal de la barra pesa y el portátil no lo usa.
+const TabBar = named(() => import("./components/TabBar/TabBar"), "TabBar");
 
 /** Mientras llega una sección: el mismo esqueleto que usan las listas. */
 const SectionLoading = () => (
@@ -135,6 +137,7 @@ function Shell() {
   const qc = useQueryClient();
   const { view, sidebarOpen } = useUI();
   const open = useAppOpen();
+  const mobile = useMobile();
   const reduceMotion = useReducedMotion();
   // La primera sección (al abrir la app) aparece con un fundido; las
   // siguientes, con un fundido y una leve subida (las eligió Marcos: C1 y A2).
@@ -279,7 +282,11 @@ function Shell() {
         </main>
 
         <ChatBar />
-        <TabBar />
+        {mobile && (
+          <Suspense>
+            <TabBar />
+          </Suspense>
+        )}
       </div>
 
       <EntregaMenu />

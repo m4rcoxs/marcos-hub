@@ -1,16 +1,14 @@
-import { animate, AnimatePresence, motion, useMotionValue, useReducedMotion } from "motion/react";
+import { AnimatePresence } from "motion/react";
 import { AreaIcon } from "../Menu/Menu";
-import { useLayoutEffect, useRef, useState, type PointerEvent, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { usePreferences } from "../../hooks/usePreferences";
 import { cn } from "../../lib/cn";
 import { useChat } from "../../stores/chatStore";
 import { anchorOf, useUI, type Anchor, type View } from "../../stores/uiStore";
+import GlassSurface, { GlassLens } from "../GlassSurface/GlassSurface";
 import { CheckIcon, HomeIcon } from "../icons";
 import { Popover } from "../Popover";
 import { allTabs, normalizeTabs, type Tab, type TabId } from "./tabs";
-
-const PAD = 4; // hueco entre el borde de la barra y los botones (p-1)
-const SPRING = { type: "spring", bounce: 0, duration: 0.38 } as const;
 
 interface Item {
   id: TabId | "dashboard";
@@ -19,13 +17,25 @@ interface Item {
   action: (el: HTMLElement) => void;
 }
 
-/** Barra de pestañas del móvil (como la de WhatsApp en iOS, pero opaca):
- *  cuatro huecos que se eligen en Ajustes e Inicio siempre en el centro.
+/** Icono y nombre de una pestaña: en la barra y, en el color de la app, en
+ *  la copia que se ve dentro de la burbuja. */
+function Face({ item }: { item: Item }) {
+  return (
+    <>
+      <span className="[&>svg]:size-6">{item.icon}</span>
+      <span className="max-w-full truncate px-1 text-[10px] font-medium leading-tight">{item.label}</span>
+    </>
+  );
+}
+const SLOT = "flex h-full min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-full";
+
+/** Barra de pestañas del móvil, de cristal líquido (GlassSurface): cuatro
+ *  huecos que se eligen en Ajustes e Inicio siempre en el centro.
  *  "IA" abre el asistente encima de la barra; "Más", el resto de secciones.
- *  La burbuja de la pestaña elegida se desliza de una a otra y, como en iOS,
- *  se puede arrastrar con el dedo por la barra: al soltar, se abre la de
- *  debajo. Solo por debajo de 768 px: en el iPad y el portátil sigue el menú
- *  lateral. */
+ *  La burbuja de la pestaña elegida (GlassLens) se desliza de una a otra y,
+ *  como en iOS, se puede arrastrar con el dedo por la barra: al soltar, se
+ *  abre la de debajo. App.tsx solo la monta por debajo de 768 px: en el iPad
+ *  y el portátil sigue el menú lateral. */
 export function TabBar() {
   const { view, setView } = useUI();
   const { open: chatOpen, setOpen: setChatOpen, turns, setExpanded, typing } = useChat();
@@ -67,82 +77,15 @@ export function TabBar() {
     })),
   ];
   items.splice(2, 0, { id: "dashboard", label: "Inicio", icon: <HomeIcon />, action: () => go("dashboard") });
-  const active = items.findIndex((item) => selected(item.id));
+  // "Más" abierto, o el asistente si no está en la barra: la burbuja, en "Más".
+  const current = more ? -1 : items.findIndex((item) => selected(item.id));
+  const active = current < 0 ? items.findIndex((item) => item.id === "more") : current;
 
-  // La burbuja: su posición es un valor de Motion (sin repintar React a cada
-  // píxel). Se mide el ancho de un hueco para colocarla.
-  const barRef = useRef<HTMLDivElement>(null);
   const buttons = useRef<(HTMLButtonElement | null)[]>([]);
-  const [slotWidth, setSlotWidth] = useState(0);
-  const x = useMotionValue(0);
-  const reduceMotion = useReducedMotion();
-  useLayoutEffect(() => {
-    const bar = barRef.current;
-    if (!bar) return;
-    const measure = () => setSlotWidth((bar.clientWidth - PAD * 2) / items.length);
-    measure();
-    const observer = new ResizeObserver(measure);
-    observer.observe(bar);
-    return () => observer.disconnect();
-  }, [items.length]);
+  // Un toque lo atiende el clic del botón (el teclado y los lectores de
+  // pantalla también); la burbuja solo abre algo si se soltó en otra pestaña.
+  const pressed = useRef(-1);
 
-  // Arrastre por la barra: `hover` es el hueco bajo el dedo mientras se arrastra.
-  const [hover, setHover] = useState<number | null>(null);
-  const gesture = useRef<{ startX: number; dragging: boolean } | null>(null);
-  const swallowClick = useRef(false);
-
-  const placed = useRef(false);
-  useLayoutEffect(() => {
-    if (!slotWidth || hover !== null || active < 0) return;
-    const target = active * slotWidth;
-    // La primera vez, sin animación: ya está donde toca.
-    if (!placed.current || reduceMotion) {
-      x.set(target);
-      placed.current = true;
-    } else animate(x, target, SPRING);
-  }, [active, slotWidth, hover, reduceMotion, x]);
-
-  const indexAt = (clientX: number) => {
-    const left = barRef.current!.getBoundingClientRect().left + PAD;
-    const pos = Math.min(Math.max(clientX - left - slotWidth / 2, 0), slotWidth * (items.length - 1));
-    return { pos, index: Math.round(pos / slotWidth) };
-  };
-  const onPointerDown = (e: PointerEvent) => {
-    if (e.pointerType === "mouse") return; // con ratón, solo clics
-    gesture.current = { startX: e.clientX, dragging: false };
-  };
-  const onPointerMove = (e: PointerEvent) => {
-    const g = gesture.current;
-    if (!g || !slotWidth) return;
-    if (!g.dragging) {
-      if (Math.abs(e.clientX - g.startX) < 8) return;
-      g.dragging = true;
-      barRef.current!.setPointerCapture(e.pointerId);
-    }
-    const { pos, index } = indexAt(e.clientX);
-    x.set(pos);
-    setHover(index);
-  };
-  const onPointerUp = (e: PointerEvent) => {
-    const g = gesture.current;
-    gesture.current = null;
-    if (!g?.dragging) return;
-    // Lo de debajo del dedo se abre al soltar (dentro del mismo toque, para
-    // que "IA" pueda sacar el teclado); el clic que viene detrás se ignora.
-    const { index } = indexAt(e.clientX);
-    swallowClick.current = true;
-    setTimeout(() => (swallowClick.current = false), 0);
-    setHover(null);
-    const item = items[index];
-    if (index === active && item.id !== "more" && item.id !== "assistant") animate(x, index * slotWidth, SPRING);
-    else item.action(buttons.current[index]!);
-  };
-  const onPointerCancel = () => {
-    gesture.current = null;
-    setHover(null);
-  };
-
-  const highlighted = hover ?? active;
   // Con el asistente o "Más" abiertos, la página se atenúa (la barra no).
   const dim = chatOpen || !!more;
 
@@ -153,20 +96,20 @@ export function TabBar() {
     <div
       aria-hidden
       className={cn(
-        "pointer-events-none fixed inset-0 z-[25] bg-black/30 transition-opacity duration-300 md:hidden",
+        "pointer-events-none fixed inset-0 z-[25] bg-black/30 transition-opacity duration-300",
         more ? "opacity-100" : "opacity-0",
       )}
     />
     <nav
       aria-label="Secciones"
       className={cn(
-        "fixed inset-x-0 bottom-0 z-30 px-4 pb-[var(--tab-pad)] transition-[translate,opacity] duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] md:hidden",
+        "fixed inset-x-0 bottom-0 z-30 px-4 pb-[var(--tab-pad)] transition-[translate,opacity] duration-300 ease-[cubic-bezier(0.32,0.72,0,1)]",
         // Escribiendo al asistente se aparta: el teclado y la conversación
         // necesitan el sitio (y el iPhone la dejaba flotando sobre el teclado).
         typing && "pointer-events-none translate-y-[150%] opacity-0",
       )}
     >
-      {/* La barra es de cristal: el contenido pasa por detrás, difuminado.
+      {/* La barra es de cristal: el contenido pasa por detrás.
           Solo en Safari (no en la app instalada) hace falta una franja lisa
           bajo ella: Safari de iOS 26 pinta bajo su barra flotante el color
           del elemento fijo que encuentra junto al borde (fijo, de lado a lado,
@@ -180,59 +123,45 @@ export function TabBar() {
         )}
       />
 
-      <div
-        ref={barRef}
-        onPointerDown={onPointerDown}
-        onPointerMove={onPointerMove}
-        onPointerUp={onPointerUp}
-        onPointerCancel={onPointerCancel}
-        onClickCapture={(e) => {
-          if (!swallowClick.current) return;
-          e.stopPropagation();
-          e.preventDefault();
+      <GlassSurface
+        width="100%"
+        height={64}
+        borderRadius={32}
+        onPointerDown={(e) => {
+          pressed.current = buttons.current.findIndex((b) => b?.contains(e.target as Node));
         }}
-        className="glass relative mx-auto flex h-16 max-w-md touch-none items-stretch rounded-full p-1 select-none"
+        className="mx-auto max-w-md touch-none text-ink select-none"
       >
-        {/* La burbuja, detrás de los botones. Al arrastrarla se hace lupa,
-            como en iOS: crece, se sale de la barra y se vuelve de cristal. */}
-        {slotWidth > 0 && active >= 0 && (
-          <motion.div
-            aria-hidden
-            style={{ x, width: slotWidth }}
-            animate={hover !== null ? { scaleX: 1.22, scaleY: 1.3 } : { scaleX: 1, scaleY: 1 }}
-            transition={SPRING}
-            className={cn(
-              "absolute inset-y-1 left-1 rounded-full transition-[background-color,box-shadow] duration-200",
-              hover !== null ? "glass-lens" : "bg-ink/[0.08] dark:bg-white/[0.12]",
-            )}
-          />
-        )}
-        {items.map((item, i) => (
-          <button
-            key={item.id}
-            ref={(el) => {
-              buttons.current[i] = el;
-            }}
-            onClick={(e) => item.action(e.currentTarget)}
-            aria-current={selected(item.id) ? "page" : undefined}
-            aria-expanded={item.id === "more" ? !!more : undefined}
-            className={cn(
-              "relative flex h-full min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-full transition-colors duration-200",
-              i === highlighted ? "text-accent" : "text-ink",
-            )}
-          >
-            <span
-              className={cn(
-                "transition-transform duration-200 [&>svg]:size-6",
-                hover === i && "scale-[1.18]",
-              )}
+        <div className="flex h-full w-full p-1">
+          {items.map((item, i) => (
+            <button
+              key={item.id}
+              ref={(el) => {
+                buttons.current[i] = el;
+              }}
+              onClick={(e) => item.action(e.currentTarget)}
+              aria-current={selected(item.id) ? "page" : undefined}
+              aria-expanded={item.id === "more" ? !!more : undefined}
+              className={SLOT}
             >
-              {item.icon}
-            </span>
-            <span className="max-w-full truncate px-1 text-[10px] font-medium leading-tight">{item.label}</span>
-          </button>
-        ))}
-      </div>
+              <Face item={item} />
+            </button>
+          ))}
+        </div>
+        <GlassLens
+          value={active}
+          vibrant
+          onChange={(i) => i !== pressed.current && items[i].action(buttons.current[i]!)}
+        >
+          <div className="flex h-full w-full p-1 text-accent">
+            {items.map((item) => (
+              <span key={item.id} className={SLOT}>
+                <Face item={item} />
+              </span>
+            ))}
+          </div>
+        </GlassLens>
+      </GlassSurface>
 
       <AnimatePresence>
         {more && (

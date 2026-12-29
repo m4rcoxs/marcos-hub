@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type ConsoleMessage } from "@playwright/test";
 
 /** Cada sección se abre por su dirección, con su nombre en la pestaña y su
  *  título grande (algunas dicen otra cosa: "Lo más importante", el gasto…),
@@ -20,7 +20,12 @@ for (const [ruta, titulo] of SECCIONES) {
   test(`${titulo} se abre sin errores`, async ({ page }) => {
     const errores: string[] = [];
     page.on("pageerror", (e) => errores.push(e.message));
-    page.on("console", (m) => m.type() === "error" && errores.push(m.text()));
+    // Fotos de periódicos que no dejan leerlas a otra web: el cristal de la
+    // barra del móvil lo intenta y, si no puede, solo desenfoca.
+    const fotoAjena = (m: ConsoleMessage) =>
+      /^Access to image at .* blocked by CORS policy/.test(m.text()) ||
+      (/ERR_FAILED/.test(m.text()) && !m.location().url.startsWith("http://localhost"));
+    page.on("console", (m) => m.type() === "error" && !fotoAjena(m) && errores.push(m.text()));
 
     await page.goto(ruta);
     await expect(page).toHaveTitle(new RegExp(`^${titulo}`));
